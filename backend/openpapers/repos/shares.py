@@ -94,9 +94,14 @@ async def recompute_readers(session: AsyncSession, document_ids: Sequence[int] |
     await session.execute(added)
 
 
-def opened_by_visibility() -> Query:
-    """The documents whose readers depend on who is in a team."""
-    return select(Document.id).where(Document.visibility.in_(("family", "household")))
+def opened_to_a_team() -> Query:
+    """The documents whose readers depend on who is in a team: by visibility or by a share
+    (``ix_share_team_id``); their attachments come with the recompute. A whole-table statement
+    for the admin's account script."""
+    shared = select(Share.document_id).where(Share.team_id.is_not(None))
+    return select(Document.id).where(
+        or_(Document.visibility.in_(("family", "household")), Document.id.in_(shared))
+    )
 
 
 def list_statement(document_id: int) -> Query:

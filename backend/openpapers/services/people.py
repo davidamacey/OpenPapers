@@ -103,5 +103,5 @@ async def create_account(db: AsyncSession, account: NewAccount, password: str) -
         ),
     )
     await people.join_team(db, person_id, "kids" if account.role == "child" else "family")
-    await shares.recompute_readers(db, shares.opened_by_visibility())
+    await shares.recompute_readers(db, shares.opened_to_a_team())
     await db.commit()
