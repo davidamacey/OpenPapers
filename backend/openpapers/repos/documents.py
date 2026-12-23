@@ -26,6 +26,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ..db.models import (
     Blob,
@@ -41,6 +42,8 @@ from ..db.models import (
     TeamMember,
 )
 from . import Query
+
+SENSITIVE_TAG = "sensitive"
 
 # The expression of ``ix_document_date_sort``; literal so that the planner matches the index.
 _DATE_SORT = func.coalesce(Document.doc_date, literal_column("'0001-01-01'"))
@@ -80,6 +83,8 @@ class ListFilter:
     kind: str | None = None
     date_from: date | None = None
     date_to: date | None = None
+    # For a program: only what may leave the house.
+    outward: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,8 +145,51 @@ def _midnight(day: date) -> datetime:
     return datetime.combine(day, time(), tzinfo=UTC)
 
 
+def tagged_sensitive() -> ColumnElement[bool]:
+    """Whether the document carries the ``sensitive`` tag (``pk_document_tag``)."""
+    return exists(
+        select(DocumentTag.tag_id)
+        .join(Tag, Tag.id == DocumentTag.tag_id)
+        .where(DocumentTag.document_id == Document.id, func.lower(Tag.name) == SENSITIVE_TAG)
+        .correlate(Document)
+    )
+
+
+def may_leave(reader_id: int | None) -> list[ColumnElement[bool]]:
+    """What may go to Ask or to a program: not sensitive, and its owner has not turned Ask off.
+
+    Pages belong to content, not to a document: content that is also held as a sensitive document
+    stays in, whichever document found it. ``reader_id`` narrows that second look to the reader's
+    own documents; None looks at everybody's (the household feed).
+    """
+    twin = aliased(Document, name="twin")
+    twins = select(twin.id).where(
+        twin.current_blob_id == Document.current_blob_id,
+        twin.sensitive.is_(True),
+        twin.deleted_at.is_(None),
+    )
+    if reader_id is not None:
+        twin_reader = aliased(DocReader, name="twin_reader")
+        twins = twins.join(
+            twin_reader,
+            and_(twin_reader.document_id == twin.id, twin_reader.person_id == reader_id),
+        )
+    return [
+        Document.sensitive.is_(False),
+        ~tagged_sensitive(),
+        ~exists(twins.correlate(Document)),
+        exists(
+            select(Person.id)
+            .where(Person.id == Document.owner_id, Person.ask_enabled.is_(True))
+            .correlate(Document)
+        ),
+    ]
+
+
 def library_filters(person_id: int, wanted: ListFilter) -> list[ColumnElement[bool]]:
     where: list[ColumnElement[bool]] = [Document.deleted_at.is_(None)]
+    if wanted.outward:
+        where += may_leave(person_id)
     if wanted.scope == "mine":
         where.append(Document.owner_id == person_id)
     elif wanted.scope == "shared":
@@ -217,6 +265,20 @@ async def get(
 ) -> Row[Any] | None:
     """The document, or nothing when it is not there or not this person's to read."""
     statement = one_statement(person_id, public_id, include_deleted=include_deleted, lock=lock)
+    return (await session.execute(statement)).first()
+
+
+def content_statement(person_id: int, public_id: UUID, *, outward: bool) -> Query:
+    """A document whose pages or bytes are about to be sent; ``outward``: to a program."""
+    statement = one_statement(person_id, public_id)
+    return statement.where(*may_leave(person_id)) if outward else statement
+
+
+async def content(
+    session: AsyncSession, person_id: int, public_id: UUID, *, outward: bool
+) -> Row[Any] | None:
+    """The document, when this person, or the program reading for them, may have its content."""
+    statement = content_statement(person_id, public_id, outward=outward)
     return (await session.execute(statement)).first()
 
 

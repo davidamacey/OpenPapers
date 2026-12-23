@@ -10,7 +10,7 @@ The tables are those of plan section 9, named here with only the columns these q
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 from uuid import UUID
@@ -27,14 +27,12 @@ from sqlalchemy import (
     bindparam,
     case,
     cast,
-    exists,
     func,
     literal,
     select,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from ..db.models import (
     EMBEDDING_DIM,
@@ -50,7 +48,7 @@ from ..db.models import (
 )
 from ..schemas.search import SearchFilters
 from . import Query
-from .documents import ListFilter, library_filters
+from .documents import ListFilter, library_filters, may_leave, tagged_sensitive
 
 # Control characters around a match in a headline; they are turned into ranges, never sent.
 MARK_START, MARK_STOP = "\x02", "\x03"
@@ -58,7 +56,6 @@ _HEADLINE = f'StartSel="{MARK_START}", StopSel="{MARK_STOP}", MaxWords=35, MinWo
 # Matches of a word that are ranked: the newest. Ranking reads every match's tsvector, so a
 # common word is bounded; the value measured in OpenSuite's index reader.
 RANK_WINDOW = 10_000
-SENSITIVE_TAG = "sensitive"
 
 
 @dataclass(frozen=True)
@@ -68,6 +65,8 @@ class Reading:
     person_id: int
     filters: SearchFilters
     for_ask: bool = False
+    # For a program: only what may leave the house.
+    outward: bool = False
 
 
 @dataclass(frozen=True)
@@ -86,6 +85,7 @@ class Candidate:
     year: int
     sensitive: bool
     owner_ask_enabled: bool
+    doc_date: date | None = None
 
 
 @dataclass(frozen=True)
@@ -100,15 +100,6 @@ class Detail:
 
 def _document_date() -> ColumnElement[date]:
     return func.coalesce(Document.doc_date, cast(Document.added_at, Date))
-
-
-def _tagged_sensitive() -> ColumnElement[bool]:
-    return exists(
-        select(DocumentTag.tag_id)
-        .join(Tag, Tag.id == DocumentTag.tag_id)
-        .where(DocumentTag.document_id == Document.id, func.lower(Tag.name) == SENSITIVE_TAG)
-        .correlate(Document)
-    )
 
 
 def _filter_clauses(person_id: int, filters: SearchFilters) -> list[ColumnElement[bool]]:
@@ -127,36 +118,8 @@ def _filter_clauses(person_id: int, filters: SearchFilters) -> list[ColumnElemen
 
 
 def _ask_clauses(person_id: int) -> list[ColumnElement[bool]]:
-    """What Ask never sends: sensitive documents, and those whose owner turned Ask off.
-
-    A chunk belongs to content, not to a document: content the person also reads through a
-    sensitive document is left out whichever document found it.
-    """
-    twin = aliased(Document, name="twin")
-    twin_reader = aliased(DocReader, name="twin_reader")
-    return [
-        Document.sensitive.is_(False),
-        ~_tagged_sensitive(),
-        ~exists(
-            select(twin.id)
-            .join(
-                twin_reader,
-                and_(twin_reader.document_id == twin.id, twin_reader.person_id == person_id),
-            )
-            .where(
-                twin.current_blob_id == Document.current_blob_id,
-                twin.sensitive.is_(True),
-                twin.deleted_at.is_(None),
-            )
-            .correlate(Document)
-        ),
-        exists(
-            select(Person.id)
-            .where(Person.id == Document.owner_id, Person.ask_enabled.is_(True))
-            .correlate(Document)
-        ),
-        Chunk.kind != "title",
-    ]
+    """What Ask never sends: what may not leave the house, and the title chunks."""
+    return [*may_leave(person_id), Chunk.kind != "title"]
 
 
 def _reader(person_id: int) -> ColumnElement[bool]:
@@ -179,6 +142,8 @@ def _where(statement: Query, reading: Reading) -> Query:
     clauses = _filter_clauses(reading.person_id, reading.filters)
     if reading.for_ask:
         clauses += _ask_clauses(reading.person_id)
+    elif reading.outward:
+        clauses += may_leave(reading.person_id)
     return statement.where(*clauses)
 
 
@@ -194,8 +159,9 @@ def _candidate_columns() -> Query:
         Person.public_id.label("owner_public_id"),
         Person.display_name.label("owner_name"),
         cast(func.extract("year", _document_date()), Integer).label("year"),
-        (Document.sensitive | _tagged_sensitive()).label("sensitive"),
+        (Document.sensitive | tagged_sensitive()).label("sensitive"),
         Person.ask_enabled.label("owner_ask_enabled"),
+        Document.doc_date,
     )
 
 
@@ -308,8 +274,9 @@ class SqlSearchRepo:
     The statement limit of 2 s is the engine's (``db_statement_timeout_ms``).
     """
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, *, outward: bool = False) -> None:
         self._session = session
+        self._outward = outward
 
     async def _rows(self, statement: Query, *, prefilter: bool = False) -> Sequence[Row[Any]]:
         try:
@@ -327,13 +294,14 @@ class SqlSearchRepo:
 
     async def lexical(self, reading: Reading, q: str, limit: int) -> list[Candidate]:
         """Full-text matches, best first."""
-        statement = lexical_statement(reading, q, limit)
+        statement = lexical_statement(replace(reading, outward=self._outward), q, limit)
         return [_candidate(row) for row in await self._rows(statement)]
 
     async def nearest(
         self, reading: Reading, vector: Sequence[float], model: str, limit: int
     ) -> list[Candidate]:
         """The chunks whose vectors are closest, closest first."""
+        reading = replace(reading, outward=self._outward)
         statement = nearest_statement(reading, vector, model, limit)
         return [_candidate(row) for row in await self._rows(statement, prefilter=True)]
 
