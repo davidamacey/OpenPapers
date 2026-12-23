@@ -11,7 +11,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 from ..errors import not_found, not_ready
-from ..repos import documents, pages
+from ..repos import audit, documents, pages
 from .context import Context
 from .documents import readable
 
@@ -57,8 +57,14 @@ async def _first_file(*candidates: Path) -> Path:
     raise not_ready()
 
 
-async def document_file(ctx: Context, public_id: UUID, variant: Variant) -> StoredFile:
-    """The original, or the view PDF (the original itself when that is a PDF with text)."""
+async def document_file(
+    ctx: Context, public_id: UUID, variant: Variant, *, from_start: bool
+) -> StoredFile:
+    """The original, or the view PDF (the original itself when that is a PDF with text).
+
+    An original that is read from its start is on the audit log: ``view`` when the browser shows
+    it, ``download`` when it is sent as an attachment. The later ranges of one read are not.
+    """
     row = await readable(ctx.db, ctx.actor, public_id)
     name = await documents.filename(ctx.db, row.id, row.current_blob_id) or row.title
     await ctx.db.commit()
@@ -72,9 +78,14 @@ async def document_file(ctx: Context, public_id: UUID, variant: Variant) -> Stor
             candidates.append(original)
         path, media_type = await _first_file(*candidates), "application/pdf"
         name = f"{Path(name).stem}.pdf"
+    sent_as = disposition(media_type, name)
+    if variant == "original" and from_start:
+        action = "view" if sent_as.startswith("inline") else "download"
+        await audit.record(ctx.db, action, actor_person_id=ctx.actor.id, document_id=row.id)
+        await ctx.db.commit()
     headers = {
         **_PROTECT,
-        "Content-Disposition": disposition(media_type, name),
+        "Content-Disposition": sent_as,
         "Cache-Control": "private, no-cache",
     }
     return StoredFile(path, media_type, headers)

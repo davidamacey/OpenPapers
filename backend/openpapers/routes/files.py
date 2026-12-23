@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
 from ..services import files
@@ -21,10 +21,11 @@ router = APIRouter(prefix="/v1", tags=["files"], responses=REFUSALS)
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
 async def get_file(
-    document_id: UUID, signed: Signed, variant: files.Variant = "original"
+    document_id: UUID, request: Request, signed: Signed, variant: files.Variant = "original"
 ) -> FileResponse:
     """The original or the view PDF, with Range."""
-    found = await files.document_file(signed, document_id, variant)
+    from_start = request.headers.get("range", "bytes=0-").startswith("bytes=0-")
+    found = await files.document_file(signed, document_id, variant, from_start=from_start)
     return FileResponse(found.path, media_type=found.media_type, headers=dict(found.headers))
 
 
