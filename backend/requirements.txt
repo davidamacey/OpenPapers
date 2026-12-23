@@ -26,3 +26,9 @@ ocrmypdf==17.15.1
 zstandard==0.26.0
 # Sanitises e-mail HTML before the API sends it (https://nh3.readthedocs.io/).
 nh3==0.3.8
+# The classify stage: dates, tag rules (rapidfuzz for the fuzzy ones, regex for its timeout) and a
+# PDF's creation date (pikepdf, which ocrmypdf brings).
+dateparser==1.5.1
+rapidfuzz==3.14.7
+regex==2026.12.19
+pikepdf==10.18.6

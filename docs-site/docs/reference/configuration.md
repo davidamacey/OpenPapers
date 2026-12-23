@@ -60,6 +60,7 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 | `OPENPAPERS_WORKER_CPUS` | `6` | whole number | CPUs of the worker, and the number of documents it processes at once. |
 | `OPENPAPERS_MAX_UPLOAD_MB` | `512` | whole number | Largest file that can be uploaded, in megabytes. |
 | `OPENPAPERS_MAX_PAGES` | `3000` | whole number | Most pages of one document. |
+| `OPENPAPERS_DATE_ORDER` | `MDY` | `MDY` or `DMY` | How a date like 03/04/2025 in a document is read: MDY (March 4th) or DMY (3 April). |
 | `OPENPAPERS_ENGINE_TIMEOUT_S` | `300` | whole number | Seconds one call of the engine may take. |
 | `OPENPAPERS_ENGINE_MEMORY_MB` | `2048` | whole number | Memory one call of the engine may use, in megabytes. |
 | `OPENPAPERS_GOTENBERG_URL` | `http://gotenberg:3000` | text | Address of Gotenberg, which turns Office files and web pages into PDF. |

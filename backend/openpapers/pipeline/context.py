@@ -20,6 +20,7 @@ from ..clients.gotenberg import GotenbergClient
 from ..db.session import database_url
 from ..ocr_plugin import run_ocr
 from ..settings import Settings
+from .catalogue import Catalogue, SqlCatalogue
 from .embedder import Embedder, FastEmbedder, load_tokenizer
 from .paths import StorePaths
 from .records import Records, SqlRecords
@@ -72,6 +73,7 @@ class Context:
     """The pipeline's dependencies."""
 
     records: Records
+    catalogue: Catalogue
     paths: StorePaths
     engine: Engine
     gotenberg: Converter
@@ -80,6 +82,7 @@ class Context:
     tokenizer: Callable[[], BaseTokenizer]
     embedder: Callable[[], Embedder]
     enqueue: Enqueue
+    date_order: str = "MDY"
     ocr: Ocr = run_ocr
     layout_slot: Callable[[], AbstractContextManager[None]] = nullcontext
 
@@ -121,8 +124,10 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
     def embedder() -> Embedder:
         return FastEmbedder(settings)
 
+    sessions = sessionmaker(database, expire_on_commit=False)
     return Context(
-        records=SqlRecords(sessionmaker(database, expire_on_commit=False)),
+        records=SqlRecords(sessions),
+        catalogue=SqlCatalogue(sessions),
         paths=StorePaths(Path(settings.store_dir)),
         engine=EngineClient(
             settings.store_dir,
@@ -138,5 +143,6 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
         tokenizer=tokenizer,
         embedder=embedder,
         enqueue=enqueue,
+        date_order=settings.date_order,
         layout_slot=layout_slot,
     )

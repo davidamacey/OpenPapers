@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Literal
 
 # In order. ``store`` comes first and is started by the upload, not by the planner.
-STAGES = ("analyze", "convert", "ocr", "layout", "chunk", "embed")
+STAGES = ("analyze", "convert", "ocr", "layout", "chunk", "classify", "embed")
 QUEUES = {
     "store": "ingest",
     "analyze": "cpu",
@@ -16,6 +16,7 @@ QUEUES = {
     "ocr": "ocr",
     "layout": "layout",
     "chunk": "cpu",
+    "classify": "cpu",
     "embed": "embed",
 }
 # The longest one run of a stage can take: the task's hard limit, after which it counts as dead.
@@ -26,12 +27,14 @@ TIME_LIMITS = {
     "ocr": timedelta(hours=6),
     "layout": timedelta(hours=1),
     "chunk": timedelta(minutes=30),
+    "classify": timedelta(minutes=30),
     "embed": timedelta(hours=1),
 }
 MAX_RETRIES = 8
 MAX_ATTEMPTS = MAX_RETRIES + 1
-# Without Docling the chunk stage uses the engine's lines, so a failed layout stops nothing.
-NON_BLOCKING = frozenset({"layout"})
+# Without Docling the chunk stage uses the engine's lines, so a failed layout stops nothing; a
+# document without a date, tags or pairs can still be searched.
+NON_BLOCKING = frozenset({"layout", "classify"})
 CONVERTED_KINDS = frozenset({"office", "email", "text"})
 _FINISHED = frozenset({"done", "skipped"})
 
@@ -63,7 +66,7 @@ def applies(stage: str, facts: Facts) -> bool:
         return facts.kind == "image" or facts.pages_to_ocr > 0
     if stage == "layout":
         return facts.layout_enabled and facts.page_count > 0
-    if stage in ("chunk", "embed"):
+    if stage in ("chunk", "classify", "embed"):
         return facts.page_count > 0
     return True
 

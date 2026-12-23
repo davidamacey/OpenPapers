@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from ..context import Context
 from ..rows import BlobFacts
-from . import analyze, chunk, convert, embed, layout, ocr
+from . import analyze, chunk, classify, convert, embed, layout, ocr
 
 HANDLERS: dict[str, Callable[[Context, BlobFacts], None]] = {
     "analyze": analyze.run,
@@ -17,5 +17,6 @@ HANDLERS: dict[str, Callable[[Context, BlobFacts], None]] = {
     "ocr": ocr.run,
     "layout": layout.run,
     "chunk": chunk.run,
+    "classify": classify.run,
     "embed": embed.run,
 }
