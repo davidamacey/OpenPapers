@@ -33,9 +33,10 @@ _FAILED = ProcessingRun.state == literal_column("'failed'")
 
 
 def _stale(limits: Mapping[str, timedelta]) -> ColumnElement[bool]:
-    """Runs that have been ``running`` or ``queued`` longer than their stage can take."""
+    """Runs that have been ``running``, ``queued`` or waiting for a graphics card longer than
+    their stage can take: their task is lost."""
     return and_(
-        ProcessingRun.state.in_(("running", "queued")),
+        ProcessingRun.state.in_(("running", "queued", "waiting_gpu")),
         or_(
             *(
                 and_(ProcessingRun.stage == stage, ProcessingRun.started_at < func.now() - limit)

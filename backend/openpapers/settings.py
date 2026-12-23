@@ -75,12 +75,20 @@ class Settings(BaseSettings):
     ocr_engine: Literal["tesseract", "openprocessor"] = "tesseract"
     openprocessor_url: str = "http://openprocessor-api:4603"
     op_inference_key: SecretStr | None = None
+    # The card OpenProcessor runs on, as ``gpu_lease.py status`` numbers it.
+    openprocessor_gpu: int = Field(default=0, ge=0)
     ocr_max_wait_h: float = Field(default=12.0, ge=0)
     gpu_lease_status_cmd: str = ""
     scan_interval_s: int = Field(default=900, ge=60)
     backfill_docs_per_hour: int = Field(default=600, ge=1)
 
     # Embeddings, search and Ask
+    embed_backend: Literal["fastembed", "http"] = "fastembed"
+    rerank_backend: Literal["off", "fastembed", "http"] = "off"
+    # A local OpenAI-compatible model server; empty: off.
+    local_llm_url: str = ""
+    local_llm_model: str = ""
+    facts_llm: bool = False
     embed_model: str = "BAAI/bge-small-en-v1.5"
     embed_revision: str = ""
     models_dir: Path = Path("/mnt/nas/ai/models/opensuite")

@@ -14,9 +14,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from . import __version__
+from .clients import backends
 from .clients.anthropic_llm import AnthropicLlm
 from .errors import PapersError, bad_request, busy
-from .pipeline.embedder import FastEmbedder
 from .resources import Resources, build_resources
 from .routes import ROUTERS
 from .schemas.common import ErrorBody
@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 async def _query_vectors(resources: Resources) -> QueryVectors | None:
     # Loading reads the weights and takes seconds: once, off the event loop.
     try:
-        embedder = await asyncio.to_thread(FastEmbedder, resources.settings)
+        embedder = await asyncio.to_thread(backends.embedder, resources.settings)
     except (OSError, RuntimeError, ValueError) as error:
         # The type alone: the message names folders.
         log.warning("search is by words only: no embedding model (%s)", type(error).__name__)
