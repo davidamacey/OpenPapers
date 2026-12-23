@@ -32,3 +32,6 @@ engine/target/
 
 # Per-server compose choices.
 docker-compose.override.yaml
+
+# Editor settings of whoever has the folder open.
+.vscode/
