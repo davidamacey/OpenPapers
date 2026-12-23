@@ -7,13 +7,14 @@ from datetime import date
 
 import pytest
 from pg_database import migrated_database
-from sqlalchemy import delete, func, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import create_engine, delete, func, insert, select, text
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
 from openpapers.db.models import Blob, Document
-from openpapers.repos import documents, people, shares
+from openpapers.repos import documents, people, shares, trash
 from openpapers.repos.documents import ListFilter
 
 pytestmark = pytest.mark.db
@@ -96,3 +97,29 @@ async def test_deleting_a_document_takes_its_readers(db: AsyncSession) -> None:
         text("SELECT count(*) FROM doc_reader WHERE document_id = :d"), {"d": key}
     )
     assert left.scalar_one() == 0
+
+
+def test_a_content_whose_original_is_being_deleted_is_recorded_only_afterwards(url: str) -> None:
+    content = b"z" * 32
+    engine = create_engine(url, poolclass=NullPool)
+    removed: list[bytes] = []
+
+    def record() -> None:
+        with engine.begin() as other:
+            other.execute(text("SET LOCAL lock_timeout = '500ms'"))
+            other.execute(insert(Blob).values(sha256=content, size_bytes=1))
+
+    def remove(wanted: bytes) -> None:
+        with pytest.raises(OperationalError, match="lock timeout"):
+            record()
+        removed.append(wanted)
+
+    with Session(engine) as session:
+        trash.remove_originals(session, [content], remove)
+
+    assert removed == [content]
+    # The hold is gone and left no row, so the same content can be recorded now.
+    record()
+    with engine.begin() as connection:
+        connection.execute(delete(Blob).where(Blob.sha256 == content))
+    engine.dispose()

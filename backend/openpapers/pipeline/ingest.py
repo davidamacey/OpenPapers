@@ -92,6 +92,14 @@ def add_document(session: Session, stored: StoreOutput, new: NewFile) -> tuple[i
     return blob_id, sources.add_document(session, document, new.tags)
 
 
+def place_again(context: Context, sha256: str, source: Path) -> None:
+    """For bytes that were stored before the row that names them: a purge that deletes originals
+    may have removed them in between (``repos.trash.remove_originals``). The row holds them now,
+    so they are stored from their source once more."""
+    if not context.paths.blob(sha256).exists():
+        context.engine.store(source)
+
+
 def start(context: Context, blob_id: int) -> None:
     """The bytes are placed: queue what comes next. Call after the transaction that made the
     document; a lost call is picked up by ``resume_pending``."""

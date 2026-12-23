@@ -11,8 +11,16 @@ from typing import Concatenate, ParamSpec, Protocol, TypeVar
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from ..repos import audit, blobs, chunks, links, processing, trash
-from .rows import AttachmentBlob, BlobFacts, ChunkRow, Outcome, PageRow, PendingChunk
+from ..repos import audit, blobs, chunks, household, links, processing, trash
+from .rows import (
+    AttachmentBlob,
+    BlobFacts,
+    ChunkRow,
+    Outcome,
+    PageRow,
+    PendingChunk,
+    Purged,
+)
 
 Arguments = ParamSpec("Arguments")
 Answer = TypeVar("Answer")
@@ -52,9 +60,13 @@ class Records(Protocol):
     def touch_documents(self, blob_id: int) -> None: ...
     def expire_links(self) -> int: ...
     def prune_audit(self, before: datetime, limit: int) -> int: ...
+    def purge_originals(self) -> bool: ...
     def purge_trash(
         self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
-    ) -> int: ...
+    ) -> Purged: ...
+    def remove_originals(
+        self, contents: Sequence[bytes], remove_original: Callable[[bytes], None]
+    ) -> None: ...
 
 
 class SqlRecords:
@@ -149,7 +161,17 @@ class SqlRecords:
     def prune_audit(self, before: datetime, limit: int) -> int:
         return self._do(audit.prune, before, limit)
 
+    def purge_originals(self) -> bool:
+        return self._do(household.purge_originals)
+
     def purge_trash(
         self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
-    ) -> int:
+    ) -> Purged:
         return self._do(trash.purge, before, limit, remove_content)
+
+    def remove_originals(
+        self, contents: Sequence[bytes], remove_original: Callable[[bytes], None]
+    ) -> None:
+        # Never committed: the rows that hold the contents meanwhile go when the session closes.
+        with self.sessions() as session:
+            trash.remove_originals(session, contents, remove_original)

@@ -44,6 +44,7 @@ class FakeEngine:
     def __init__(self, store: Path) -> None:
         self.root = store
         self.mail_attachments: list[Attachment] = []
+        self.parts: dict[str, bytes] = {}
 
     def store(self, path: Path) -> StoreOutput:
         data = path.read_bytes()
@@ -65,6 +66,9 @@ class FakeEngine:
         raise NotImplementedError
 
     def mail(self, sha256: str) -> MailOutput:
+        # As the engine does, every call places the attachments the store lacks.
+        for part, data in self.parts.items():
+            self._place(part, data)
         return MailOutput(
             attachments=self.mail_attachments,
             body_html_path=None,
@@ -73,12 +77,16 @@ class FakeEngine:
             ),
         )
 
+    def _place(self, sha256: str, data: bytes) -> None:
+        target = blob_path(self.root, bytes.fromhex(sha256))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
     def attach(self, filename: str, data: bytes) -> str:
         """An attachment the engine has placed; its hash."""
         sha256 = hashlib.sha256(data).digest()
-        target = blob_path(self.root, sha256)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        self.parts[sha256.hex()] = data
+        self._place(sha256.hex(), data)
         self.mail_attachments.append(
             Attachment(sha256=sha256.hex(), filename=filename, mime="application/pdf")
         )

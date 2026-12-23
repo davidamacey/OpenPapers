@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import time
@@ -12,6 +13,8 @@ from pathlib import Path
 
 from ..clients.errors import Permanent
 from ..services.files import blob_path, derived_dir
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -47,13 +50,26 @@ class StorePaths:
     def remove_content(self, sha256: bytes) -> None:
         """What the store holds of a content nothing uses: everything made from it, and its blob
         when that is a link to a file of a library. A link is removed and never followed, so
-        nothing under a library changes; a stored original stays (plan section 8)."""
+        nothing under a library changes; a stored original stays (``remove_original``)."""
         original = blob_path(self.root, sha256)
         if original.is_symlink():
             original.unlink(missing_ok=True)
         # rmtree removes the links inside a tree without following them.
         with suppress(FileNotFoundError):
             shutil.rmtree(self.root / "derived" / sha256.hex())
+
+    def remove_original(self, sha256: bytes) -> None:
+        """The stored copy of a content, for a household that deletes originals. A link is not a
+        copy: whatever it names stays, and so does the link. One that cannot be deleted is left
+        behind and logged, so the others still go."""
+        original = blob_path(self.root, sha256)
+        if original.is_symlink():
+            return
+        try:
+            original.unlink(missing_ok=True)
+        except OSError as error:
+            # The type alone: the message names the file.
+            log.warning("a stored original could not be deleted: %s", type(error).__name__)
 
     def view(self, sha256: str, recipe: int) -> Path:
         return self.derived(sha256, recipe) / "view.pdf"

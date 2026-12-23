@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -12,7 +13,7 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.pool import NullPool
 from test_query_plans_core import explain
 
-from openpapers.repos import sources
+from openpapers.repos import sources, trash
 
 pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
 
@@ -24,6 +25,8 @@ SELECT 2, 'f/' || lpad(n::text, 7, '0') || '.pdf', 1000, now(), sha256(n::text::
   FROM generate_series(1, 300000) n;
 ANALYZE;
 """
+# As many contents as one batch of the purge asks about.
+PURGED = [hashlib.sha256(str(n).encode()).digest() for n in range(1, 201)]
 
 
 @pytest.fixture(scope="module")
@@ -52,6 +55,7 @@ def engine() -> Iterator[Engine]:
         (sources.pending_statement(10), "ix_library_file_pending"),
         (sources.same_content_statement(b"x" * 32, 1), "ix_library_file_sha256"),
         (sources.other_files_statement(1, 1), "ix_library_file_document_id"),
+        (trash.library_holds_statement(PURGED), "ix_library_file_sha256"),
     ],
 )
 def test_a_library_query_uses_its_index(engine: Engine, statement: Any, index: str) -> None:

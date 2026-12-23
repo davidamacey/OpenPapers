@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from sources_fakes import Sources
 
+from openpapers.clients.engine_models import StoreOutput
 from openpapers.pipeline.stages import analyze, mail, scan
 
 CONFIG = """
@@ -120,3 +121,42 @@ def test_an_account_may_not_name_another_secret(world: Sources) -> None:
     scan.declare(world.ingest)
 
     assert world.rows("SELECT secret_name FROM mail_account") == before
+
+
+def test_a_message_is_stored_again_when_a_purge_deleted_the_copy_before_its_row(
+    world: Sources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.mailbox.messages = [(1, message("billing@example.com", "Again"))]
+    store = world.engine.store
+    copies: list[Path] = []
+
+    def store_then_purge_once(path: Path) -> StoreOutput:
+        stored = store(path)
+        copies.append(world.ingest.pipeline.paths.blob(stored.sha256))
+        if len(copies) == 1:
+            copies[0].unlink()
+        return stored
+
+    monkeypatch.setattr(world.engine, "store", store_then_purge_once)
+
+    poll(world)
+
+    assert world.rows("SELECT count(*) FROM document") == [(1,)]
+    assert copies[0].is_file()
+
+
+def test_an_attachment_whose_original_was_deleted_is_unpacked_again(world: Sources) -> None:
+    sha256 = world.engine.attach("bill.pdf", b"the bill")
+    world.mailbox.messages = [(7, message("billing@example.com", "Your Invoice"))]
+    poll(world)
+    ((blob_id,),) = world.rows("SELECT current_blob_id FROM document")
+    facts = world.ingest.pipeline.records.blob(blob_id)
+    assert facts is not None
+    analyze.unpack_email(world.ingest.pipeline, facts)
+    part = world.ingest.pipeline.paths.blob(sha256)
+    # The attachment's document was purged while the e-mail stayed; then the e-mail came again.
+    part.unlink()
+
+    analyze.link_attachments(world.ingest.pipeline, facts)
+
+    assert part.read_bytes() == b"the bill"

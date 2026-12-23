@@ -13,12 +13,13 @@ import pytest
 from api_harness import Harness
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from openpapers.pipeline import maintenance
 from openpapers.pipeline.context import Context
 from openpapers.pipeline.paths import StorePaths
 from openpapers.pipeline.records import SqlRecords
+from openpapers.repos import household, shares
 
 
 def test_the_trash_lists_what_the_person_may_restore(harness: Harness, client: TestClient) -> None:
@@ -56,6 +57,10 @@ class Store:
         if trashed_days is not None:
             self.trash(key, trashed_days)
         return key, public_id
+
+    def delete_originals(self) -> None:
+        with Session(self.harness.engine) as session, session.begin():
+            household.set_purge_originals(session, True, self.ann)
 
     def trash(self, key: int, days: int) -> None:
         then = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S.%f")
@@ -153,10 +158,13 @@ def test_an_attachment_that_stays_loses_the_readers_it_had_through_the_email(
     assert [row[0] for row in readers] == [store.ann]
 
 
+@pytest.mark.parametrize("originals", [False, True], ids=["kept", "deleted"])
 @pytest.mark.parametrize("target_is_there", [True, False], ids=["present", "gone"])
 def test_the_purge_unlinks_a_link_into_a_library_and_never_follows_it(
-    store: Store, tmp_path: Path, target_is_there: bool
+    store: Store, tmp_path: Path, target_is_there: bool, originals: bool
 ) -> None:
+    if originals:
+        store.delete_originals()
     content = b"%PDF from a library"
     library = tmp_path / "library"
     library.mkdir()
@@ -188,9 +196,12 @@ def test_the_purge_unlinks_a_link_into_a_library_and_never_follows_it(
         )
 
 
+@pytest.mark.parametrize("originals", [False, True], ids=["kept", "deleted"])
 def test_a_link_into_a_library_stays_while_its_content_is_used(
-    store: Store, tmp_path: Path
+    store: Store, tmp_path: Path, originals: bool
 ) -> None:
+    if originals:
+        store.delete_originals()
     content = b"%PDF twin from a library"
     file = tmp_path / "deed.pdf"
     file.write_bytes(content)
@@ -203,3 +214,134 @@ def test_a_link_into_a_library_stays_while_its_content_is_used(
 
     assert store.original(content).is_symlink()
     assert file.read_bytes() == content
+
+
+def test_a_household_that_deletes_originals_loses_those_of_what_is_purged(store: Store) -> None:
+    store.document(b"%PDF old", trashed_days=31)
+    store.document(b"%PDF recent", trashed_days=29)
+    store.delete_originals()
+
+    store.purge()
+
+    assert not store.original(b"%PDF old").exists()
+    assert store.original(b"%PDF recent").is_file()
+    # What held the content while it was deleted is not a row.
+    assert store.count("blob") == 1
+
+
+def test_turning_it_off_again_keeps_the_originals(store: Store) -> None:
+    store.document(b"%PDF old", trashed_days=31)
+    store.delete_originals()
+    with Session(store.harness.engine) as session, session.begin():
+        household.set_purge_originals(session, False, store.ann)
+
+    store.purge()
+
+    assert store.count("document") == 0
+    assert store.original(b"%PDF old").is_file()
+
+
+def test_an_original_something_else_still_holds_is_never_deleted(store: Store) -> None:
+    contents = (b"%PDF twin", b"%PDF version", b"%PDF library", b"%PDF waiting")
+    for content in contents:
+        store.document(content, trashed_days=31)
+    # Another person's document, itself in the trash but not due yet.
+    other, _ = store.harness.document(store.bob, content=b"%PDF twin")
+    store.trash(other, 2)
+    holder, _ = store.document(b"%PDF holder")
+    store.run(
+        "INSERT INTO document_version (public_id, document_id, blob_id, version_no, filename) "
+        "SELECT x'0a', :d, b.id, 2, 'v' FROM blob b WHERE b.sha256 = :s",
+        d=holder,
+        s=hashlib.sha256(b"%PDF version").digest(),
+    )
+    store.run(
+        "INSERT INTO library_file (source_id, rel_path, size_bytes, mtime, blob_id) "
+        "SELECT 1, 'a.pdf', 1, '2020-01-01', b.id FROM blob b WHERE b.sha256 = :s",
+        s=hashlib.sha256(b"%PDF library").digest(),
+    )
+    # A library file the last scan read and nothing has brought in yet: a hash, no blob.
+    store.run(
+        "INSERT INTO library_file (source_id, rel_path, size_bytes, mtime, sha256, pending) "
+        "VALUES (1, 'b.pdf', 1, '2020-01-01', :s, 1)",
+        s=hashlib.sha256(b"%PDF waiting").digest(),
+    )
+    store.delete_originals()
+
+    store.purge()
+
+    for content in contents:
+        assert store.original(content).is_file(), content
+
+
+def test_the_original_of_an_attachment_that_stays_is_kept(store: Store) -> None:
+    mail, _ = store.document(b"Subject: visit")
+    attachment, _ = store.document(b"%PDF attachment")
+    store.run("UPDATE document SET parent_id = :m WHERE id = :a", m=mail, a=attachment)
+    store.trash(mail, 31)
+    store.delete_originals()
+
+    store.purge()
+
+    assert not store.original(b"Subject: visit").exists()
+    assert store.original(b"%PDF attachment").is_file()
+
+
+def test_no_original_is_deleted_when_the_purge_does_not_commit(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mail, _ = store.document(b"Subject: visit")
+    attachment, _ = store.document(b"%PDF attachment")
+    store.run("UPDATE document SET parent_id = :m WHERE id = :a", m=mail, a=attachment)
+    store.trash(mail, 31)
+    store.delete_originals()
+
+    def fail(*_args: object) -> None:
+        raise RuntimeError("the database went away")
+
+    # The last step of the purge's transaction.
+    monkeypatch.setattr(shares, "recompute_left_behind", fail)
+    with pytest.raises(RuntimeError):
+        store.purge()
+
+    assert store.count("document") == 2
+    assert store.original(b"Subject: visit").is_file()
+
+
+def test_an_original_that_is_uploaded_again_before_it_is_deleted_is_kept(
+    store: Store,
+) -> None:
+    content = b"%PDF twice"
+    store.document(content, trashed_days=31)
+    store.delete_originals()
+    records = SqlRecords(sessionmaker(store.harness.engine))
+    before = datetime.now(UTC) - timedelta(days=30)
+    paths = StorePaths(store.harness.settings.store_dir)
+
+    purged = records.purge_trash(before, 10, paths.remove_content)
+    # Between the purge's commit and the removal somebody sends the same file.
+    store.harness.document(store.bob, content=content)
+    records.remove_originals(purged.contents, paths.remove_original)
+
+    assert store.original(content).is_file()
+    assert store.count("blob") == 1
+
+
+def test_one_original_that_cannot_be_deleted_does_not_stop_the_others(
+    store: Store, caplog: pytest.LogCaptureFixture
+) -> None:
+    stuck, gone = b"%PDF stuck", b"%PDF gone"
+    for content in (stuck, gone):
+        store.document(content, trashed_days=31)
+    store.delete_originals()
+    folder = store.original(stuck).parent
+    folder.chmod(0o500)
+    try:
+        store.purge()
+    finally:
+        folder.chmod(0o700)
+
+    assert store.original(stuck).is_file()
+    assert not store.original(gone).exists()
+    assert "a stored original could not be deleted: PermissionError" in caplog.messages
+    assert store.original(stuck).name not in caplog.text

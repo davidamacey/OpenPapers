@@ -46,6 +46,7 @@ from openpapers.pipeline.rows import (
     Outcome,
     PageRow,
     PendingChunk,
+    Purged,
 )
 from openpapers.pipeline.stages.fallback import MAX_CHARS
 from openpapers.services.mail import body_html, load_mail, mail_file
@@ -206,10 +207,18 @@ class MemoryRecords:
     def prune_audit(self, before: datetime, limit: int) -> int:
         return 0
 
+    def purge_originals(self) -> bool:
+        return False
+
     def purge_trash(
         self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
-    ) -> int:
-        return 0
+    ) -> Purged:
+        return Purged(0, [])
+
+    def remove_originals(
+        self, contents: Sequence[bytes], remove_original: Callable[[bytes], None]
+    ) -> None:
+        raise NotImplementedError
 
 
 def _mail(

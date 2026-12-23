@@ -18,7 +18,14 @@ from ...clients.errors import Busy, Permanent, StepError
 from ...clients.imap import MailServer
 from ...repos import sources
 from ...services.uploads import clean_filename
-from ..ingest import IngestContext, NewFile, add_document, reraise_setup_fault, start
+from ..ingest import (
+    IngestContext,
+    NewFile,
+    add_document,
+    place_again,
+    reraise_setup_fault,
+    start,
+)
 
 POLL_LIMIT = 50
 POLL_HOLD_S = 1800
@@ -76,12 +83,13 @@ def _take(ingest: IngestContext, source: Any, rules: list[dict[str, Any]], raw: 
         file.write(raw)
         file.flush()
         stored = ingest.pipeline.engine.store(Path(file.name))
-    # A message with few header lines looks like text; it came as a message.
-    stored = stored.model_copy(update={"mime": "message/rfc822", "kind": "email"})
-    name = f"{PurePosixPath(clean_filename(title.replace('/', ' '))).name}.eml"
-    new = NewFile(source.owner_id, source.id, title, name, filed.visibility, filed.tags)
-    with ingest.sessions.begin() as session:
-        made = add_document(session, stored, new)
+        # A message with few header lines looks like text; it came as a message.
+        stored = stored.model_copy(update={"mime": "message/rfc822", "kind": "email"})
+        name = f"{PurePosixPath(clean_filename(title.replace('/', ' '))).name}.eml"
+        new = NewFile(source.owner_id, source.id, title, name, filed.visibility, filed.tags)
+        with ingest.sessions.begin() as session:
+            made = add_document(session, stored, new)
+        place_again(ingest.pipeline, stored.sha256, Path(file.name))
     if made is not None:
         start(ingest.pipeline, made[0])
 
