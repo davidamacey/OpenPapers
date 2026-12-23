@@ -1,11 +1,408 @@
 {
   "components": {
     "schemas": {
+      "Document": {
+        "description": "One document with everything its page shows.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "office",
+              "email",
+              "text",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "sensitive": {
+            "title": "Sensitive",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "new",
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "family",
+              "household"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "state",
+          "page_count",
+          "visibility",
+          "doc_date",
+          "added_at",
+          "owner",
+          "mine",
+          "mime",
+          "size_bytes",
+          "filename",
+          "updated_at",
+          "revision",
+          "sensitive",
+          "can_edit",
+          "can_manage"
+        ],
+        "title": "Document",
+        "type": "object"
+      },
+      "DocumentCard": {
+        "description": "One document in the library.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "office",
+              "email",
+              "text",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "state": {
+            "enum": [
+              "new",
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "family",
+              "household"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "state",
+          "page_count",
+          "visibility",
+          "doc_date",
+          "added_at",
+          "owner",
+          "mine"
+        ],
+        "title": "DocumentCard",
+        "type": "object"
+      },
+      "DocumentChange": {
+        "description": "What may be changed; a field left out stays. ``doc_date: null`` removes the date.",
+        "properties": {
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
+          "sensitive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitive"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "family",
+                  "household"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility"
+          }
+        },
+        "title": "DocumentChange",
+        "type": "object"
+      },
+      "DocumentEvent": {
+        "description": "The data of one server-sent ``state`` event.",
+        "properties": {
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageInfo"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "new",
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "stages"
+        ],
+        "title": "DocumentEvent",
+        "type": "object"
+      },
+      "DocumentList": {
+        "description": "A page of the library.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentCard"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DocumentList",
+        "type": "object"
+      },
+      "DuplicateBody": {
+        "description": "This person already holds these bytes; ``keep_both`` uploads them again.",
+        "properties": {
+          "code": {
+            "enum": [
+              "not_ready",
+              "bad_request",
+              "signin_required",
+              "signin_failed",
+              "rate_limited",
+              "not_found",
+              "forbidden",
+              "too_large",
+              "duplicate",
+              "busy"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Document"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "DuplicateBody",
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "What every refused request answers.",
         "properties": {
           "code": {
-            "const": "not_ready",
+            "enum": [
+              "not_ready",
+              "bad_request",
+              "signin_required",
+              "signin_failed",
+              "rate_limited",
+              "not_found",
+              "forbidden",
+              "too_large",
+              "duplicate",
+              "busy"
+            ],
             "title": "Code",
             "type": "string"
           },
@@ -32,6 +429,472 @@
           }
         },
         "title": "Health",
+        "type": "object"
+      },
+      "Me": {
+        "description": "The signed-in person.",
+        "properties": {
+          "ask_enabled": {
+            "title": "Ask Enabled",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "member",
+              "child"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "ask_enabled"
+        ],
+        "title": "Me",
+        "type": "object"
+      },
+      "PageInfo": {
+        "description": "One page's size and text.",
+        "properties": {
+          "height_pt": {
+            "title": "Height Pt",
+            "type": "number"
+          },
+          "ocr_state": {
+            "enum": [
+              "not_needed",
+              "pending",
+              "done",
+              "failed"
+            ],
+            "title": "Ocr State",
+            "type": "string"
+          },
+          "page_no": {
+            "title": "Page No",
+            "type": "integer"
+          },
+          "rotation": {
+            "title": "Rotation",
+            "type": "integer"
+          },
+          "text_source": {
+            "enum": [
+              "pdf",
+              "ocr",
+              "none"
+            ],
+            "title": "Text Source",
+            "type": "string"
+          },
+          "width_pt": {
+            "title": "Width Pt",
+            "type": "number"
+          }
+        },
+        "required": [
+          "page_no",
+          "width_pt",
+          "height_pt",
+          "rotation",
+          "text_source",
+          "ocr_state"
+        ],
+        "title": "PageInfo",
+        "type": "object"
+      },
+      "PageList": {
+        "description": "Pages in order.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PageInfo"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PageList",
+        "type": "object"
+      },
+      "PersonRef": {
+        "description": "A person as others see them.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonRef",
+        "type": "object"
+      },
+      "SessionIn": {
+        "description": "A local account's name and password.",
+        "properties": {
+          "login": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Login",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "login",
+          "password"
+        ],
+        "title": "SessionIn",
+        "type": "object"
+      },
+      "SessionOut": {
+        "description": "The token the web keeps in its cookie.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
+      "Share": {
+        "description": "One grantee: a person or a team.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "view",
+              "edit"
+            ],
+            "title": "Permission",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "team": {
+            "anyOf": [
+              {
+                "enum": [
+                  "family",
+                  "kids"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "required": [
+          "person",
+          "team",
+          "permission",
+          "created_at"
+        ],
+        "title": "Share",
+        "type": "object"
+      },
+      "ShareIn": {
+        "description": "Share with exactly one person or one team.",
+        "properties": {
+          "permission": {
+            "default": "view",
+            "enum": [
+              "view",
+              "edit"
+            ],
+            "title": "Permission",
+            "type": "string"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "enum": [
+                  "family",
+                  "kids"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "title": "ShareIn",
+        "type": "object"
+      },
+      "ShareList": {
+        "description": "A document's shares, and the household to share with.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "people"
+        ],
+        "title": "ShareList",
+        "type": "object"
+      },
+      "StageInfo": {
+        "description": "One stage of the processing.",
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "stage": {
+            "enum": [
+              "store",
+              "analyze",
+              "convert",
+              "ocr",
+              "layout",
+              "chunk",
+              "embed",
+              "classify"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "skipped",
+              "waiting_gpu"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "state",
+          "error_code"
+        ],
+        "title": "StageInfo",
+        "type": "object"
+      },
+      "UploadResult": {
+        "description": "An accepted file and how far its processing is.",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "state": {
+            "enum": [
+              "new",
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "state"
+        ],
+        "title": "UploadResult",
+        "type": "object"
+      },
+      "Version": {
+        "description": "One content the document has held.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "office",
+              "email",
+              "text",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version_no",
+          "filename",
+          "created_at",
+          "size_bytes",
+          "kind",
+          "current"
+        ],
+        "title": "Version",
+        "type": "object"
+      },
+      "VersionList": {
+        "description": "Versions, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "VersionList",
         "type": "object"
       }
     }
@@ -127,15 +990,179 @@
     },
     "/v1/documents": {
       "get": {
+        "description": "What the person may read, newest first.",
         "operationId": "list_documents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "mine",
+                "shared",
+                "family",
+                "all"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "added",
+              "enum": [
+                "added",
+                "date"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pdf",
+                    "image",
+                    "office",
+                    "email",
+                    "text",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -148,7 +1175,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List documents",
+        "summary": "List Documents",
         "tags": [
           "documents"
         ]
@@ -156,15 +1183,43 @@
     },
     "/v1/documents/{document_id}": {
       "delete": {
+        "description": "Move a document to the trash.",
         "operationId": "delete_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -177,21 +1232,56 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Delete document",
+        "summary": "Delete Document",
         "tags": [
           "documents"
         ]
       },
       "get": {
+        "description": "One document.",
         "operationId": "get_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -204,21 +1294,66 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get document",
+        "summary": "Get Document",
         "tags": [
           "documents"
         ]
       },
       "patch": {
+        "description": "Change the title, date, visibility or sensitive mark.",
         "operationId": "change_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentChange"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -231,7 +1366,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Change document",
+        "summary": "Change Document",
         "tags": [
           "documents"
         ]
@@ -268,19 +1403,72 @@
     },
     "/v1/documents/{document_id}/events": {
       "get": {
+        "description": "The processing stages as they change, as server-sent ``state`` events.",
         "operationId": "document_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentEvent"
+                }
               }
             },
             "description": "Successful Response"
           },
+          "4XX": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
           "503": {
             "content": {
-              "application/json": {
+              "text/event-stream": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -289,7 +1477,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Document events",
+        "summary": "Document Events",
         "tags": [
           "documents"
         ]
@@ -297,15 +1485,60 @@
     },
     "/v1/documents/{document_id}/file": {
       "get": {
+        "description": "The original or the view PDF, with Range.",
         "operationId": "get_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variant",
+            "required": false,
+            "schema": {
+              "default": "original",
+              "enum": [
+                "original",
+                "view"
+              ],
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
-              }
+              "application/octet-stream": {}
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -318,7 +1551,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get file",
+        "summary": "Get File",
         "tags": [
           "files"
         ]
@@ -355,15 +1588,84 @@
     },
     "/v1/documents/{document_id}/pages": {
       "get": {
+        "description": "Page sizes, text source and OCR state.",
         "operationId": "list_pages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PageList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -376,7 +1678,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List pages",
+        "summary": "List Pages",
         "tags": [
           "pages"
         ]
@@ -384,15 +1686,81 @@
     },
     "/v1/documents/{document_id}/pages/{page_no}/image": {
       "get": {
+        "description": "One page as a JPEG.",
         "operationId": "get_page_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_no",
+            "required": true,
+            "schema": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page No",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": "page",
+              "enum": [
+                "thumb",
+                "page"
+              ],
+              "title": "Size",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-none-match",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "If-None-Match",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
-              }
+              "image/jpeg": {}
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -405,7 +1773,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get page image",
+        "summary": "Get Page Image",
         "tags": [
           "pages"
         ]
@@ -413,15 +1781,50 @@
     },
     "/v1/documents/{document_id}/reprocess": {
       "post": {
+        "description": "Run the processing again.",
         "operationId": "reprocess_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -434,7 +1837,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Reprocess document",
+        "summary": "Reprocess Document",
         "tags": [
           "documents"
         ]
@@ -442,15 +1845,50 @@
     },
     "/v1/documents/{document_id}/restore": {
       "post": {
+        "description": "Take a document out of the trash.",
         "operationId": "restore_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -463,7 +1901,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Restore document",
+        "summary": "Restore Document",
         "tags": [
           "documents"
         ]
@@ -471,15 +1909,80 @@
     },
     "/v1/documents/{document_id}/shares": {
       "delete": {
+        "description": "Take back the share of one person or team.",
         "operationId": "remove_share",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "family",
+                    "kids"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -492,21 +1995,56 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Remove share",
+        "summary": "Remove Share",
         "tags": [
           "shares"
         ]
       },
       "get": {
+        "description": "Who the document is shared with.",
         "operationId": "list_shares",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ShareList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -519,21 +2057,66 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List shares",
+        "summary": "List Shares",
         "tags": [
           "shares"
         ]
       },
       "post": {
+        "description": "Share with a person or a team.",
         "operationId": "add_share",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ShareList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -546,7 +2129,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Add share",
+        "summary": "Add Share",
         "tags": [
           "shares"
         ]
@@ -554,15 +2137,84 @@
     },
     "/v1/documents/{document_id}/versions": {
       "get": {
+        "description": "The contents the document has held.",
         "operationId": "list_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -575,21 +2227,75 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List versions",
+        "summary": "List Versions",
         "tags": [
           "documents"
         ]
       },
       "post": {
+        "description": "A new content for the document.",
         "operationId": "add_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -602,7 +2308,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Add version",
+        "summary": "Add Version",
         "tags": [
           "documents"
         ]
@@ -668,15 +2374,40 @@
     },
     "/v1/me": {
       "get": {
+        "description": "The signed-in person.",
         "operationId": "me",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -871,15 +2602,33 @@
     },
     "/v1/session": {
       "delete": {
+        "description": "End the session.",
         "operationId": "sign_out",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -892,21 +2641,62 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Sign out",
+        "summary": "Sign Out",
         "tags": [
           "session"
         ]
       },
       "post": {
+        "description": "Exchange a name and password for a session token.",
         "operationId": "sign_in",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-forwarded-for",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forwarded-For"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -919,7 +2709,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Sign in",
+        "summary": "Sign In",
         "tags": [
           "session"
         ]
@@ -1440,15 +3230,94 @@
     },
     "/v1/uploads": {
       "post": {
+        "description": "Add one file; ``keep_both`` adds bytes the person already holds.",
         "operationId": "upload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "visibility",
+            "required": false,
+            "schema": {
+              "default": "private",
+              "enum": [
+                "private",
+                "family",
+                "household"
+              ],
+              "title": "Visibility",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep_both",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Keep Both",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {

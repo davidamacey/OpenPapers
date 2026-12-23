@@ -22,23 +22,22 @@ from . import (
     uploads,
 )
 
-ROUTERS: tuple[APIRouter, ...] = tuple(
-    module.router
-    for module in (
-        status,
-        session,
-        uploads,
-        documents,
-        files,
-        pages,
-        shares,
-        search,
-        ask,
-        links,
-        public,
-        tags,
-        sources,
-        suite,
-        service,
-    )
+ROUTERS: tuple[APIRouter, ...] = (
+    session.gate_router,
+    files.email_router,
+    status.router,
+    session.router,
+    uploads.router,
+    documents.router,
+    files.router,
+    pages.router,
+    shares.router,
+    search.router,
+    ask.router,
+    links.router,
+    public.router,
+    tags.router,
+    sources.router,
+    suite.router,
+    service.router,
 )
