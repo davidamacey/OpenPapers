@@ -67,9 +67,10 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 | `OPENPAPERS_DOCLING_TIMEOUT_S` | `900` | whole number | Seconds Docling may take for one document. |
 | `OPENPAPERS_TIKA_URL` | `http://tika:9998` | text | Address of Tika, for formats nothing else reads. Empty: off. |
 | `OPENPAPERS_OCR_ENGINE` | `tesseract` | `tesseract` or `openprocessor` | Who reads scans: tesseract (in the worker, CPU) or openprocessor. |
-| `OPENPAPERS_OPENPROCESSOR_URL` | `http://openprocessor-api:4603` | text | Address of OpenProcessor, used with OPENPAPERS_OCR_ENGINE=openprocessor. |
+| `OPENPAPERS_OPENPROCESSOR_URL` | `http://openprocessor-api:4603` | text | Address of OpenProcessor, used with OPENPAPERS_OCR_ENGINE=openprocessor. Its key (scope inference only) is the secret file op_inference_key. |
+| `OPENPAPERS_OPENPROCESSOR_GPU` | `0` | whole number | Number of the graphics card OpenProcessor runs on, as `gpu_lease.py status` numbers it. |
 | `OPENPAPERS_OCR_MAX_WAIT_H` | `12` | number | Hours a scan waits for a reserved graphics card before Tesseract reads it. |
-| `OPENPAPERS_GPU_LEASE_STATUS_CMD` | empty | text | Command that prints the GPU reservations as JSON. Empty: no check. |
+| `OPENPAPERS_GPU_LEASE_STATUS_CMD` | empty | text | Command that prints the GPU reservations as JSON (`python3 &#60;path&#62;/gpu_lease.py status --json`; its state folder must be writable). Empty: no check. |
 | `OPENPAPERS_SCAN_INTERVAL_S` | `900` | whole number | Seconds between two scans of the indexed folders. |
 | `OPENPAPERS_BACKFILL_DOCS_PER_HOUR` | `600` | whole number | Most documents per hour when a folder is read for the first time. |
 
@@ -77,6 +78,11 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 
 | Variable | Default | Type | Meaning |
 | --- | --- | --- | --- |
+| `OPENPAPERS_EMBED_BACKEND` | `fastembed` | `fastembed` or `http` | Who makes the text vectors: fastembed (in the app, CPU) or http (not built yet). |
+| `OPENPAPERS_RERANK_BACKEND` | `off` | `off` or `fastembed` or `http` | Who reorders the search results: off, fastembed or http (only off is built). |
+| `OPENPAPERS_LOCAL_LLM_URL` | empty | text | Address of a local OpenAI-compatible model server. Empty: off. |
+| `OPENPAPERS_LOCAL_LLM_MODEL` | empty | text | Model to ask it for; needed with an address. |
+| `OPENPAPERS_FACTS_LLM` | `false` | true or false | Let the local model propose facts of a document (nothing uses it yet). |
 | `OPENPAPERS_EMBED_MODEL` | `BAAI/bge-small-en-v1.5` | text | Text embedding model. |
 | `OPENPAPERS_EMBED_REVISION` | empty | text | Commit of the model weights: the folder name under the models folder. Empty: the revision that scripts/fetch_embed_model.sh downloads. |
 | `OPENPAPERS_SEARCH_CANDIDATES` | `200` | whole number | Candidates taken from each result list. |

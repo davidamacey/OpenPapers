@@ -12,7 +12,7 @@ from api_harness import Harness
 from fastapi.testclient import TestClient
 from search_fakes import FakeRepo, candidate, element
 
-from openpapers import main
+from openpapers.clients import backends
 from openpapers.routes.search import search_repo
 from openpapers.services.search import QUERY_PREFIX
 from openpapers.settings import Settings
@@ -49,7 +49,7 @@ def test_the_model_is_loaded_once_and_finds_by_meaning(
     harness: Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     Model.loaded = []
-    monkeypatch.setattr(main, "FastEmbedder", Model)
+    monkeypatch.setattr(backends, "FastEmbedder", Model)
     repo = FakeRepo(nearest=[candidate(1)], elements={1: [element("Serviced.")]})
 
     assert _search(harness, repo, times=2) == [1, 1]
