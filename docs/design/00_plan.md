@@ -241,7 +241,7 @@ store or search engine.
 | `docker/` | `postgres/Dockerfile` (copied from OpenSuite), `backend/Dockerfile` (multi-stage: Rust build → slim Python runtime with `papers-engine`, `libpdfium.so`, OCRmyPDF, Tesseract, Ghostscript, libheif), `gotenberg/` (config only, image pinned by digest) |
 | `compose/` | `extractors.yaml` (own CPU docling-serve + Tika for installs without Hearth), `docker-compose.gate.yaml` (phase 3) |
 | `config/` | `libraries.example.yaml` (folders indexed in place), `mail.example.yaml`; real copies git-ignored |
-| `scripts/` | `wave.sh`, `db_stack.sh`, `e2e.sh`, `suite_e2e.sh`, `make_secrets.sh`, `fetch_embed_model.sh`, `fetch_pdfium.sh` (pinned, checksummed), `make_fixtures.py`, `bench_search.py`, `bench_engine.sh`, `docs_reference.py`, `scan_images.sh`, `guards/`, `hooks/public_repo_scan.py`, `release/` |
+| `scripts/` | `wave.sh`, `db_stack.sh`, `e2e.sh`, `suite_e2e.sh`, `make_secrets.sh`, `fetch_embed_model.sh`, `fetch_pdfium.sh` (pinned, checksummed), `make_fixtures.py`, `bench_search.py`, `bench_engine.sh`, `docs_reference.py`, `guards/`, `hooks/public_repo_scan.py`, `release/` |
 | `tests/` | `unit/`, `contract/`, `db/`, `e2e/`, `suite/`, `fakes/`, `fixtures/` (generated synthetic documents, no family data), `corpus/` (GovDocs1 file list), `parity/` |
 | `docs/design/` | `00_plan.md` (copy of this file), `spike_results.md` |
 | `docs-site/` | Docusaurus (copied from OpenSuite) |

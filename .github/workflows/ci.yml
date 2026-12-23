@@ -7,8 +7,10 @@
 # The browser tests are not run here: they need the apps' stacks (scripts/e2e.sh).
 name: ci
 
+# A pull request runs once (its own trigger); a push runs only on the branches it lands on.
 on:
   push:
+    branches: [main, "int/**"]
   pull_request:
 
 permissions:
@@ -64,10 +66,9 @@ jobs:
         run: .venv/bin/pre-commit run --all-files --hook-stage pre-push --show-diff-on-failure
       - name: Tests
         run: .venv/bin/pytest -v
+      # The web app's build is the images job's (web), which builds it inside its image.
       - name: Web unit tests
         run: cd frontend && npm test
-      - name: Build the web app
-        run: cd frontend && npm run build
 
   engine:
     runs-on: ubuntu-latest

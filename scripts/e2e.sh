@@ -64,7 +64,7 @@ scripts/make_secrets.sh > /dev/null
 docker network inspect "$network" > /dev/null 2>&1 || docker network create "$network" > /dev/null
 
 if [[ "${OPENPAPERS_E2E_PREBUILT:-}" != 1 ]]; then
-    timeout 1800 "${stack[@]}" build api web postgres
+    timeout 1800 "${stack[@]}" build
 fi
 timeout 900 "${stack[@]}" up -d --wait --wait-timeout 600
 

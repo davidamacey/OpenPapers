@@ -53,8 +53,11 @@ step_bench() (
     trap 'scripts/db_stack.sh down' EXIT
     scripts/db_stack.sh up > /dev/null
     eval "$(scripts/db_stack.sh env)"
+    # The stack's database starts empty: migrate it, then seed it with words of the GovDocs1 sample.
+    timeout 300 .venv/bin/alembic -c backend/alembic.ini upgrade head
     timeout 7200 systemd-run --user --scope --quiet -p MemoryMax=16G \
-        nice -n 19 .venv/bin/python scripts/bench_search.py --chunks 2000000
+        nice -n 19 .venv/bin/python scripts/bench_search.py --seed --chunks 2000000 \
+        --corpus "${OPENPAPERS_CORPUS_DIR:-/mnt/nas/ai/datasets/documents/govdocs1}"
     timeout 700 scripts/fetch_pdfium.sh "$root/.claude/tmp/pdfium"
     timeout 3600 scripts/bench_engine.sh
 )
