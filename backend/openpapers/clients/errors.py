@@ -30,6 +30,10 @@ class Busy(StepError):
     """The one slot is taken: try later, with no attempt spent."""
 
 
+class Waiting(StepError):
+    """The graphics card or its service cannot be used now: the stage waits in ``waiting_gpu``."""
+
+
 class Permanent(StepError):
     """The same call will fail again (bad input, bad credentials, bad set-up)."""
 
