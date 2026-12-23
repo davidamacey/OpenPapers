@@ -21,6 +21,7 @@ const sidebars: SidebarsConfig = {
       'using/search',
       'using/ask',
     ]),
+    category('Suite', ['suite/hearth-tool']),
     category('Architecture', [
       'architecture/overview',
       'architecture/pipeline',
