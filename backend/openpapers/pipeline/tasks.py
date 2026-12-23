@@ -14,7 +14,7 @@ from celery import Task
 
 from ..clients.errors import Transient
 from ..settings import Settings
-from . import maintenance, runner
+from . import backup, maintenance, runner
 from .celery_app import RESUME_TASK, TASKS, app, stage_task
 from .context import Context, build_context
 from .planner import MAX_RETRIES, STAGES, TIME_LIMITS
@@ -94,6 +94,15 @@ def prune_audit() -> None:
 @app.task(name=f"{TASKS}.drop_failed_uploads")
 def drop_failed_uploads() -> None:
     maintenance.drop_failed_uploads(get_context())
+
+
+@app.task(
+    name=f"{TASKS}.backup_database",
+    time_limit=backup.TIME_LIMIT_S + GRACE_S,
+    soft_time_limit=backup.TIME_LIMIT_S + GRACE_S // 2,
+)
+def backup_database() -> None:
+    backup.backup_database(Settings())
 
 
 @app.task(

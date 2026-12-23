@@ -21,6 +21,7 @@ cp .env.example .env                       # then edit it
 scripts/make_secrets.sh                    # random secrets, never printed
 scripts/fetch_embed_model.sh               # the model folder must exist
 mkdir -p "<your store folder>/staging"     # the folder OPENPAPERS_STORE_DIR names
+mkdir -p "<your store folder>/../backups"  # the nightly database dumps go here
 docker compose up -d --build
 ```
 
