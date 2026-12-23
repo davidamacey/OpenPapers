@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
+from uuid import UUID
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Query, Request, status
 
 from ..schemas import documents as wire
 from ..services import uploads
@@ -51,11 +52,13 @@ async def upload(
     signed: Signed,
     visibility: wire.Visibility = "private",
     keep_both: bool = False,
+    tag: Annotated[list[UUID] | None, Query(max_length=50)] = None,
 ) -> wire.UploadResult:
-    """Add one file; ``keep_both`` adds bytes the person already holds."""
+    """Add one file; ``keep_both`` adds bytes the person already holds, ``tag`` tags it."""
     return await uploads.upload_document(
         signed,
         upload_of(request),
         visibility=visibility,
         keep_both=keep_both,
+        tag_ids=tag or [],
     )

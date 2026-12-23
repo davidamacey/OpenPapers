@@ -31,8 +31,14 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/documents/{document_id}/shares` | Who the document is shared with. | none |
 | POST | `/v1/documents/{document_id}/shares` | Share with a person or a team. | none |
 | DELETE | `/v1/documents/{document_id}/shares` | Take back the share of one person or team. | `person_id` (optional), `team` (optional) |
+| GET | `/v1/documents/{document_id}/tags` | A document's tags. | none |
+| PUT | `/v1/documents/{document_id}/tags` | Replace a document's tags. | none |
 | GET | `/v1/documents/{document_id}/versions` | The contents the document has held. | `cursor` (optional), `limit` (optional) |
 | POST | `/v1/documents/{document_id}/versions` | A new content for the document. | none |
+| GET | `/v1/duplicates` | Pairs of which the person reads both documents. | `cursor` (optional), `limit` (optional) |
+| POST | `/v1/duplicates/{pair_id}/dismiss` | Keep both. | none |
+| POST | `/v1/duplicates/{pair_id}/make-version` | Make the newer document a version of the older one. | none |
+| GET | `/v1/library/years` | The years that hold documents the person may read. | none |
 | GET | `/v1/links` | List links | none |
 | DELETE | `/v1/links/{link_id}` | Revoke link | none |
 | GET | `/v1/me` | The signed-in person. | none |
@@ -54,12 +60,12 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/suite/assets/{asset_id}` | Get suite asset | none |
 | GET | `/v1/suite/assets/{asset_id}/thumbnail` | Get suite thumbnail | none |
 | GET | `/v1/suite/deleted` | List suite deleted | none |
-| GET | `/v1/tag-rules` | List tag rules | none |
-| POST | `/v1/tag-rules` | Add tag rule | none |
-| PATCH | `/v1/tag-rules/{rule_id}` | Change tag rule | none |
-| DELETE | `/v1/tag-rules/{rule_id}` | Delete tag rule | none |
-| GET | `/v1/tags` | List tags | none |
-| POST | `/v1/tags` | Add tag | none |
-| PATCH | `/v1/tags/{tag_id}` | Change tag | none |
-| DELETE | `/v1/tags/{tag_id}` | Delete tag | none |
-| POST | `/v1/uploads` | Add one file; ``keep_both`` adds bytes the person already holds. | `visibility` (optional), `keep_both` (optional) |
+| GET | `/v1/tag-rules` | Every rule. | none |
+| POST | `/v1/tag-rules` | Make a rule (admins). | none |
+| PATCH | `/v1/tag-rules/{rule_id}` | Change a rule (admins). | none |
+| DELETE | `/v1/tag-rules/{rule_id}` | Remove a rule (admins). | none |
+| GET | `/v1/tags` | Every tag. | none |
+| POST | `/v1/tags` | Make a tag. | none |
+| PATCH | `/v1/tags/{tag_id}` | Rename or recolour a tag (admins). | none |
+| DELETE | `/v1/tags/{tag_id}` | Remove a tag from everything (admins). | none |
+| POST | `/v1/uploads` | Add one file; ``keep_both`` adds bytes the person already holds, ``tag`` tags it. | `visibility` (optional), `keep_both` (optional), `tag` (optional) |

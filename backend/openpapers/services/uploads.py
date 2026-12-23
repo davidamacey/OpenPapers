@@ -10,7 +10,7 @@ import asyncio
 import hashlib
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import IO, Any
@@ -22,11 +22,12 @@ from sqlalchemy import Row
 
 from ..errors import PapersError, bad_request, forbidden, not_ready
 from ..queue import INGEST_QUEUE, STORE_TASK, QueueUnavailable
-from ..repos import documents, shares
+from ..repos import documents, shares, tags
 from ..resources import Resources
 from ..schemas.documents import UploadResult, Visibility
 from .context import Context
 from .documents import can_edit, readable, view
+from .tags import resolve as resolve_tags
 
 log = logging.getLogger(__name__)
 
@@ -204,11 +205,15 @@ async def upload_document(
     *,
     visibility: Visibility,
     keep_both: bool,
+    tag_ids: Sequence[UUID] = (),
 ) -> UploadResult:
     """A new document from a file. 409 when this person already holds the same bytes."""
     db, resources, actor = ctx.db, ctx.resources, ctx.actor
     if actor.role == "child" and visibility == "family":
         raise forbidden()
+    # Refused before the body is read.
+    chosen = [t.id for t in await resolve_tags(db, tag_ids)]
+    await db.commit()
     staged = await _receive_into_store(resources, upload)
     try:
         blob = await documents.ensure_blob(db, staged.sha256, staged.size)
@@ -232,6 +237,7 @@ async def upload_document(
         )
         document_id, public_id = await documents.create(db, new)
         await shares.recompute_readers(db, [document_id])
+        await tags.put(db, [document_id], chosen)
         created = await view(db, actor, await readable(db, actor, public_id))
         await db.commit()
     except BaseException:

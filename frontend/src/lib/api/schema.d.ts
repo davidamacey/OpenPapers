@@ -297,6 +297,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{document_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Document Tags
+         * @description A document's tags.
+         */
+        get: operations["list_document_tags"];
+        /**
+         * Set Document Tags
+         * @description Replace a document's tags.
+         */
+        put: operations["set_document_tags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{document_id}/versions": {
         parameters: {
             query?: never;
@@ -315,6 +339,86 @@ export interface paths {
          * @description A new content for the document.
          */
         post: operations["add_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Duplicates
+         * @description Pairs of which the person reads both documents.
+         */
+        get: operations["list_duplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duplicates/{pair_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Duplicate
+         * @description Keep both.
+         */
+        post: operations["dismiss_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duplicates/{pair_id}/make-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Version
+         * @description Make the newer document a version of the older one.
+         */
+        post: operations["make_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Library Years
+         * @description The years that hold documents the person may read.
+         */
+        get: operations["list_library_years"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -668,10 +772,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List tag rules */
+        /**
+         * List Tag Rules
+         * @description Every rule.
+         */
         get: operations["list_tag_rules"];
         put?: never;
-        /** Add tag rule */
+        /**
+         * Add Tag Rule
+         * @description Make a rule (admins).
+         */
         post: operations["add_tag_rule"];
         delete?: never;
         options?: never;
@@ -689,11 +799,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete tag rule */
+        /**
+         * Delete Tag Rule
+         * @description Remove a rule (admins).
+         */
         delete: operations["delete_tag_rule"];
         options?: never;
         head?: never;
-        /** Change tag rule */
+        /**
+         * Change Tag Rule
+         * @description Change a rule (admins).
+         */
         patch: operations["change_tag_rule"];
         trace?: never;
     };
@@ -704,10 +820,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List tags */
+        /**
+         * List Tags
+         * @description Every tag.
+         */
         get: operations["list_tags"];
         put?: never;
-        /** Add tag */
+        /**
+         * Add Tag
+         * @description Make a tag.
+         */
         post: operations["add_tag"];
         delete?: never;
         options?: never;
@@ -725,11 +847,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete tag */
+        /**
+         * Delete Tag
+         * @description Remove a tag from everything (admins).
+         */
         delete: operations["delete_tag"];
         options?: never;
         head?: never;
-        /** Change tag */
+        /**
+         * Change Tag
+         * @description Rename or recolour a tag (admins).
+         */
         patch: operations["change_tag"];
         trace?: never;
     };
@@ -744,7 +872,7 @@ export interface paths {
         put?: never;
         /**
          * Upload
-         * @description Add one file; ``keep_both`` adds bytes the person already holds.
+         * @description Add one file; ``keep_both`` adds bytes the person already holds, ``tag`` tags it.
          */
         post: operations["upload"];
         delete?: never;
@@ -976,10 +1104,40 @@ export interface components {
             title: string;
         };
         /**
+         * DocumentTagsIn
+         * @description The tags a document is to have, instead of those it has.
+         */
+        DocumentTagsIn: {
+            /** Tag Ids */
+            tag_ids: string[];
+        };
+        /**
          * DoneEvent
          * @description The answer is complete.
          */
         DoneEvent: Record<string, never>;
+        /**
+         * Duplicate
+         * @description Two documents that look alike.
+         */
+        Duplicate: {
+            /** Can Resolve */
+            can_resolve: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "duplicate" | "version" | "related";
+            newer: components["schemas"]["PairSide"];
+            older: components["schemas"]["PairSide"];
+            /** Score */
+            score: number;
+        };
         /**
          * DuplicateBody
          * @description This person already holds these bytes; ``keep_both`` uploads them again.
@@ -993,6 +1151,16 @@ export interface components {
             document?: components["schemas"]["Document"] | null;
             /** Message */
             message: string;
+        };
+        /**
+         * DuplicateList
+         * @description A page of pairs, newest found first.
+         */
+        DuplicateList: {
+            /** Items */
+            items: components["schemas"]["Duplicate"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /**
          * Email
@@ -1166,6 +1334,26 @@ export interface components {
             items: components["schemas"]["PageInfo"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * PairSide
+         * @description One document of a pair.
+         */
+        PairSide: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Doc Date */
+            doc_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * PersonRef
@@ -1365,6 +1553,119 @@ export interface components {
             waiting_gpu: number;
         };
         /**
+         * Tag
+         * @description A label.
+         */
+        Tag: {
+            /** Colour */
+            colour: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TagChange
+         * @description What may be changed; a field left out stays. ``colour: null`` removes the colour.
+         */
+        TagChange: {
+            /** Colour */
+            colour?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * TagIn
+         * @description A new tag.
+         */
+        TagIn: {
+            /** Colour */
+            colour?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TagList
+         * @description Every tag, by name; a household holds few.
+         */
+        TagList: {
+            /** Items */
+            items: components["schemas"]["Tag"][];
+        };
+        /**
+         * TagRule
+         * @description Words that set a tag on the documents that hold them.
+         */
+        TagRule: {
+            /**
+             * Algorithm
+             * @enum {string}
+             */
+            algorithm: "any" | "all" | "exact" | "regex" | "fuzzy";
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Match */
+            match: string;
+            /**
+             * Tag Id
+             * Format: uuid
+             */
+            tag_id: string;
+        };
+        /**
+         * TagRuleChange
+         * @description What may be changed; a field left out stays.
+         */
+        TagRuleChange: {
+            /** Algorithm */
+            algorithm?: ("any" | "all" | "exact" | "regex" | "fuzzy") | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Match */
+            match?: string | null;
+            /** Tag Id */
+            tag_id?: string | null;
+        };
+        /**
+         * TagRuleIn
+         * @description A new rule.
+         */
+        TagRuleIn: {
+            /**
+             * Algorithm
+             * @enum {string}
+             */
+            algorithm: "any" | "all" | "exact" | "regex" | "fuzzy";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Match */
+            match: string;
+            /**
+             * Tag Id
+             * Format: uuid
+             */
+            tag_id: string;
+        };
+        /**
+         * TagRuleList
+         * @description Every rule, in the order made.
+         */
+        TagRuleList: {
+            /** Items */
+            items: components["schemas"]["TagRule"][];
+        };
+        /**
          * UploadResult
          * @description An accepted file and how far its processing is.
          */
@@ -1414,6 +1715,14 @@ export interface components {
             items: components["schemas"]["Version"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * YearList
+         * @description The years that hold documents, newest first.
+         */
+        YearList: {
+            /** Years */
+            years: number[];
         };
     };
     responses: never;
@@ -2157,6 +2466,94 @@ export interface operations {
             };
         };
     };
+    list_document_tags: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_document_tags: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTagsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_versions: {
         parameters: {
             query?: {
@@ -2229,6 +2626,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_duplicates: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateList"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_duplicate: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                pair_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    make_version: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                pair_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_library_years: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearList"];
                 };
             };
             /** @description Service Unavailable */
@@ -2931,7 +3493,9 @@ export interface operations {
     list_tag_rules: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2943,11 +3507,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagRuleList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2960,11 +3533,17 @@ export interface operations {
     add_tag_rule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRuleIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2972,11 +3551,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagRule"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2989,23 +3577,34 @@ export interface operations {
     delete_tag_rule: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                rule_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3018,11 +3617,19 @@ export interface operations {
     change_tag_rule: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                rule_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRuleChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3030,11 +3637,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagRule"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3047,7 +3663,9 @@ export interface operations {
     list_tags: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3059,11 +3677,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3076,11 +3703,17 @@ export interface operations {
     add_tag: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3088,11 +3721,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Tag"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3105,23 +3747,34 @@ export interface operations {
     delete_tag: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                tag_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3134,11 +3787,19 @@ export interface operations {
     change_tag: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                tag_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3146,11 +3807,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Tag"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3165,6 +3835,7 @@ export interface operations {
             query?: {
                 visibility?: "private" | "family" | "household";
                 keep_both?: boolean;
+                tag?: string[] | null;
             };
             header?: {
                 authorization?: string;
