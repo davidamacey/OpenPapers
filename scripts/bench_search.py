@@ -82,21 +82,27 @@ SELECT people.ids[CAST(1 + b.id % :people AS int)], 1, 'Bench document ' || b.id
        now() - (b.id % 3000) * interval '1 day', b.id % 50 = 0
 FROM blob b, people
 """
+# Chunk g goes to the (g mod n)-th blob; the blob ids and the words are read once, not per row.
 _CHUNKS = """
+WITH blobs AS (SELECT array_agg(id ORDER BY id) AS ids FROM blob),
+     vocab AS (SELECT CAST(:words AS text[]) AS list)
 INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, elements, text,
                    token_count, needs_embedding)
 SELECT b.id, 1, g / b.n, 'text', 1 + (g / b.n) % 20, 1 + (g / b.n) % 20,
        jsonb_build_array(jsonb_build_object(
            'text', body.text, 'page', 1 + (g / b.n) % 20, 'box', '[0.1,0.1,0.9,0.2]'::jsonb)),
        body.text, :length, false
-FROM generate_series(:first, :last) g
-JOIN (SELECT id, row_number() OVER (ORDER BY id) - 1 AS at, count(*) OVER () AS n FROM blob) b
-  ON b.at = g % b.n
+FROM generate_series(CAST(:first AS int), CAST(:last AS int)) g
+CROSS JOIN blobs
+CROSS JOIN vocab
 CROSS JOIN LATERAL (
-    SELECT string_agg(
-        (CAST(:words AS text[]))[1 + floor(random() * cardinality(CAST(:words AS text[])))::int],
-        ' ') AS text
-    FROM generate_series(1, :length) w WHERE g >= 0
+    SELECT blobs.ids[1 + g % cardinality(blobs.ids)] AS id, cardinality(blobs.ids) AS n
+) b
+CROSS JOIN LATERAL (
+    -- w * 0 keeps the aggregate at this level (its other columns are the outer query's).
+    SELECT string_agg(vocab.list[1 + w * 0 + floor(random() * cardinality(vocab.list))::int], ' ')
+        AS text
+    FROM generate_series(1, :length) w
 ) body
 """
 _MODEL = "INSERT INTO embed_model (name, revision, dim) VALUES (:model, '1', :dim)"
