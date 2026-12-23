@@ -164,7 +164,8 @@ class RefusalCode(StrEnum):
 
 class ScanEntry(BaseModel):
     """
-    `scan`: one line of NDJSON.
+    `scan`: one line of NDJSON. With `--include <ext,ext,...>` only files with those extensions are
+    read and listed, and only such files of the manifest can be reported as removed.
     """
 
     change: Change

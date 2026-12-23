@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use papers_core::contract::{EngineContract, StoreOutput, VersionOutput};
 use papers_core::{EngineError, Limits, Result};
 use papers_pdf::PDFIUM_BUILD;
+use papers_scan::Include;
 use papers_store::{AtomicFile, Store};
 use schemars::generate::SchemaSettings;
 use serde::Serialize;
@@ -46,7 +47,11 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
                 limits.max_input_bytes,
             )?)
         }
-        Command::Scan { root, manifest } => scan(&root, &manifest),
+        Command::Scan {
+            root,
+            manifest,
+            include,
+        } => scan(&root, &manifest, &include.iter().collect()),
         Command::Verify { sha256 } => output::answer(&store_in(store)?.verify(&sha256)?),
         Command::Schema { out } => schema(&out),
         Command::Version => output::answer(&VersionOutput {
@@ -88,11 +93,11 @@ fn keep(store: &Store, input: &Path, limits: &Limits) -> Result<StoreOutput> {
 }
 
 /// `scan`: one line per file.
-fn scan(root: &Path, manifest: &Path) -> Result<()> {
+fn scan(root: &Path, manifest: &Path, include: &Include) -> Result<()> {
     let manifest = File::open(manifest)
         .map_err(|_| EngineError::BadArguments("the manifest cannot be opened".to_owned()))?;
     let manifest = papers_scan::read_manifest(BufReader::new(manifest))?;
-    let entries = papers_scan::scan(root, &manifest)?;
+    let entries = papers_scan::scan(root, &manifest, include)?;
     let mut out = BufWriter::new(io::stdout().lock());
     for entry in &entries {
         output::line(&mut out, entry)?;

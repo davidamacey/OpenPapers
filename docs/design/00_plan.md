@@ -414,7 +414,8 @@ exit codes `0` ok, `2` bad arguments, `3` input refused (encrypted, too big, bom
 hit (time, memory), `5` internal. Commands: `store --input <path>` → `{sha256, size, mime, kind, existed}`;
 `analyze --sha256 <hex> --recipe <n> [--source view]` → `{pages:[{n, w_pt, h_pt, rotation, has_text, chars}],
 derived:[...], phash}`; `mail --sha256` → `{headers, body_html_path, attachments:[{sha256, filename, mime}]}`;
-`scan --root <dir> --manifest <file>` → NDJSON `{rel_path, size, mtime, sha256|null, change}`; `verify --sha256`;
+`scan --root <dir> --manifest <file> [--include pdf,txt]` → NDJSON `{rel_path, size, mtime, sha256|null, change}` (with
+`--include`, other files are neither read nor listed); `verify --sha256`;
 `schema` (prints every output's JSON Schema to `contracts/engine/`); `version`. Python models are generated from the
 schemas (`datamodel-code-generator`, pinned) and a hook checks both are current (`engine-schema-current`).
 

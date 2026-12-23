@@ -1,9 +1,11 @@
 //! A walk against the manifest.
 
+use std::path::Path;
+
 use papers_core::contract::{Change, ScanEntry};
 
 use crate::Manifest;
-use crate::walk::{Stat, Tree};
+use crate::walk::{Include, Stat, Tree};
 
 /// Whether `rel` is `folder` or below it; `""` is the root.
 fn within(rel: &str, folder: &str) -> bool {
@@ -14,8 +16,8 @@ fn within(rel: &str, folder: &str) -> bool {
 }
 
 /// Every file of the tree and every removed one, ordered by path. New and modified files have no
-/// hash yet.
-pub(crate) fn diff(tree: &Tree, manifest: &Manifest) -> Vec<ScanEntry> {
+/// hash yet. A manifest entry the scan does not look at is left out: nothing can be said about it.
+pub(crate) fn diff(tree: &Tree, manifest: &Manifest, include: &Include) -> Vec<ScanEntry> {
     let present = tree.files.iter().map(|(rel, &Stat { size, mtime })| {
         let (change, sha256) = match manifest.get(rel) {
             None => (Change::New, None),
@@ -36,6 +38,7 @@ pub(crate) fn diff(tree: &Tree, manifest: &Manifest) -> Vec<ScanEntry> {
         .values()
         .filter(|old| {
             !tree.blind
+                && include.takes(Path::new(&old.rel_path))
                 && !tree.files.contains_key(&old.rel_path)
                 && !tree.unreadable.iter().any(|f| within(&old.rel_path, f))
         })
@@ -56,7 +59,7 @@ mod tests {
     use papers_core::contract::Change;
 
     use super::diff;
-    use crate::walk::Tree;
+    use crate::walk::{Include, Tree};
     use crate::{Manifest, ManifestEntry};
 
     fn manifest(paths: &[&str]) -> Manifest {
@@ -75,7 +78,7 @@ mod tests {
     }
 
     fn removed(tree: &Tree, known: &Manifest) -> Vec<String> {
-        diff(tree, known)
+        diff(tree, known, &Include::default())
             .into_iter()
             .filter(|e| e.change == Change::Removed)
             .map(|e| e.rel_path)

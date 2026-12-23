@@ -122,7 +122,8 @@ pub enum Change {
     Removed,
 }
 
-/// `scan`: one line of NDJSON.
+/// `scan`: one line of NDJSON. With `--include <ext,ext,...>` only files with those extensions are
+/// read and listed, and only such files of the manifest can be reported as removed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ScanEntry {
     /// Path below the scanned folder, `/` separated.

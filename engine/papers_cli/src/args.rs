@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand, ValueEnum};
 use papers_core::Sha256Hex;
 
@@ -44,6 +45,15 @@ pub(crate) enum Command {
         root: PathBuf,
         #[arg(long)]
         manifest: PathBuf,
+        /// Look only at files with these extensions, as `pdf,txt`, in any case of letters; other
+        /// files are neither read nor reported. Without it every file is looked at.
+        #[arg(
+            long,
+            value_name = "EXT",
+            value_delimiter = ',',
+            value_parser = NonEmptyStringValueParser::new()
+        )]
+        include: Vec<String>,
     },
     /// Check a blob against its name.
     Verify {
