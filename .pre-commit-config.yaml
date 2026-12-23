@@ -238,7 +238,7 @@ repos:
         entry: bash -c 'PYTHONPATH=backend exec .venv/bin/python -m openpapers.export_openapi --check'
         language: system
         pass_filenames: false
-        files: ^(backend/openpapers/.*\.py|contracts/openapi\.json)$
+        files: ^(backend/openpapers/.*\.py|contracts/(openapi|suite-feed\.schema)\.json)$
       - id: api-types
         name: Frontend types match the OpenAPI contract
         entry: bash -c 'cd frontend && exec npm run -s types:check'
