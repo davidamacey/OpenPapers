@@ -27,6 +27,8 @@ document leaves the trash for good**. It is off until somebody turns it on. With
 - Files in mounted library folders are never deleted. OpenPapers only removes its own link to such a
   file, and only the copies it stored are removed.
 - It applies from the next clean-up. Copies of documents that were removed before stay.
+- Only the store is cleaned: a file in a scanner folder's `done/` and a message in a mailbox stay
+  where they are.
 - A deleted file cannot be brought back, not even by restoring an earlier database dump. Only your own
   backup of the store still has it.
 
