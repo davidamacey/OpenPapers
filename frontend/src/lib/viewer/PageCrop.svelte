@@ -37,9 +37,9 @@
     width: 100%;
     max-height: 16rem;
     overflow: hidden;
-    border: 1px solid var(--edge);
-    border-radius: 0.75rem;
-    background: white;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    background: var(--color-paper);
   }
 
   .sheet {
@@ -54,7 +54,7 @@
 
   .box {
     position: absolute;
-    background: rgb(255 214 0 / 32%);
-    outline: 1px solid rgb(180 130 0 / 80%);
+    background: var(--color-cite);
+    outline: 1px solid var(--color-cite-line);
   }
 </style>

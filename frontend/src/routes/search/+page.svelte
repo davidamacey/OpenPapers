@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SearchHit, SearchOut } from '#lib/api/types.ts';
   import Page from '#lib/components/Page.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Chips from '#lib/library/Chips.svelte';
   import LoadMore from '#lib/library/LoadMore.svelte';
   import { apiParams } from '#lib/library/query.ts';
@@ -12,7 +13,11 @@
   const facets = $derived(data.data?.facets);
 </script>
 
-<Page title="Search" problem={data.problem}>
+<Page
+  title="Search"
+  description="The words of every page you may read, with the place they are on."
+  problem={data.problem}
+>
   <QueryBar mode="search" filters={data.filters} />
 
   {#if data.data && facets}
@@ -34,13 +39,13 @@
     >
       {#snippet list(hits: SearchHit[])}
         {#if hits.length}
-          <ul class="grid">
+          <ul class="flex flex-col gap-3">
             {#each hits as hit (`${hit.document.id}:${hit.page}`)}
               <li><HitCard {hit} /></li>
             {/each}
           </ul>
         {:else}
-          <p class="notice panel">Nothing matches.</p>
+          <EmptyState icon="search" title="Nothing matches" description="Try other words." />
         {/if}
       {/snippet}
     </LoadMore>

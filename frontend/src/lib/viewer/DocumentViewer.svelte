@@ -1,6 +1,9 @@
 <!-- Picks the adapter for a document and holds what all of them share: variant, zoom, turn, page. -->
 <script lang="ts">
   import type { DocumentDetail, Email, PageInfo, PageList } from '#lib/api/types.ts';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import Icon from '#lib/components/ui/Icon.svelte';
+  import Segmented from '#lib/components/ui/Segmented.svelte';
   import LoadMore from '#lib/library/LoadMore.svelte';
   import { STATE } from '#lib/words.ts';
   import { adapterFor, type Variant } from './adapter';
@@ -54,26 +57,57 @@
 
 <svelte:window onkeydown={keys} />
 
-<div class="row tools">
+<div class="mb-3 flex flex-wrap items-center gap-2">
   {#if document.kind !== 'pdf' && document.kind !== 'other' && hasView}
-    <button
-      class="chip"
-      aria-pressed={variant === 'original'}
-      onclick={() => (variant = 'original')}
-    >
-      Original
-    </button>
-    <button class="chip" aria-pressed={variant === 'view'} onclick={() => (variant = 'view')}>
-      PDF
-    </button>
+    <Segmented
+      label="Show"
+      value={variant}
+      options={[
+        { value: 'original', label: 'Original' },
+        { value: 'view', label: 'PDF' }
+      ]}
+      onchange={(value) => (variant = value as Variant)}
+    />
   {/if}
   {#if adapter !== 'sheet'}
-    <button class="chip" onclick={() => (zoom = Math.max(0.5, zoom - 0.25))}>Zoom out</button>
-    <button class="chip" onclick={() => (zoom = 1)}>Fit</button>
-    <button class="chip" onclick={() => (zoom = Math.min(3, zoom + 0.25))}>Zoom in</button>
-    <button class="chip" onclick={() => (rotation = normaliseRotation(rotation + 90))}>
-      Rotate
-    </button>
+    <div class="flex gap-1">
+      <button
+        type="button"
+        class="btn btn-icon"
+        aria-label="Zoom out"
+        title="Zoom out"
+        onclick={() => (zoom = Math.max(0.5, zoom - 0.25))}
+      >
+        <Icon name="zoom-out" />
+      </button>
+      <button
+        type="button"
+        class="btn btn-icon"
+        aria-label="Fit"
+        title="Fit"
+        onclick={() => (zoom = 1)}
+      >
+        <Icon name="maximize" />
+      </button>
+      <button
+        type="button"
+        class="btn btn-icon"
+        aria-label="Zoom in"
+        title="Zoom in"
+        onclick={() => (zoom = Math.min(3, zoom + 0.25))}
+      >
+        <Icon name="zoom-in" />
+      </button>
+      <button
+        type="button"
+        class="btn btn-icon"
+        aria-label="Rotate"
+        title="Rotate"
+        onclick={() => (rotation = normaliseRotation(rotation + 90))}
+      >
+        <Icon name="rotate-cw" />
+      </button>
+    </div>
   {/if}
 </div>
 
@@ -85,8 +119,8 @@
     items={(answer: PageList) => answer.items}
   >
     {#snippet list(shown: PageInfo[])}
-      <div class="split">
-        <div class="rail">
+      <div class="grid gap-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
+        <div class="hidden sm:block">
           <Thumbnails pages={shown} {current} imageUrl={imageUrl('thumb')} onpick={show} />
         </div>
         <PdfView
@@ -108,29 +142,15 @@
 {:else if adapter === 'sheet'}
   <SheetLoader src="/v1/documents/{document.id}/sheet" />
 {:else if document.kind === 'other' && hasView}
-  <p class="notice panel">This format has no preview. Download the original file to open it.</p>
+  <EmptyState
+    icon="file-text"
+    title="No preview"
+    description="This format has no preview. Download the original file to open it."
+  />
 {:else}
-  <p class="notice panel">{STATE[document.state]}. There is nothing to show yet.</p>
+  <EmptyState
+    icon="file-text"
+    title={STATE[document.state]}
+    description="There is nothing to show yet."
+  />
 {/if}
-
-<style>
-  .tools {
-    margin-bottom: 0.75rem;
-  }
-
-  .split {
-    display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
-    gap: 0.75rem;
-  }
-
-  @media (max-width: 599.98px) {
-    .split {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .rail {
-      display: none;
-    }
-  }
-</style>

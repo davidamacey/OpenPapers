@@ -18,9 +18,14 @@
 </script>
 
 {#if grid.sheets.length > 1}
-  <div class="row">
+  <div class="mb-2 flex flex-wrap gap-1" role="group" aria-label="Sheets">
     {#each grid.sheets as { name }, index (index)}
-      <button class="chip" aria-pressed={index === chosen} onclick={() => open(index)}>
+      <button
+        type="button"
+        class="btn-sm"
+        aria-pressed={index === chosen}
+        onclick={() => open(index)}
+      >
         {name}
       </button>
     {/each}
@@ -28,18 +33,18 @@
 {/if}
 
 {#if !bounded || !bounded.rows.length}
-  <p class="notice panel">This spreadsheet is empty.</p>
+  <p class="text-body text-fg-3">This spreadsheet is empty.</p>
 {:else}
   {#if bounded.cut}
-    <p class="notice panel">
+    <p class="mb-2 rounded-card border border-warn-line bg-warn-soft p-2 text-meta text-warn-text">
       Only part of this sheet is shown. Download the original file for all of it.
     </p>
   {/if}
-  <div class="grid panel">
-    <table aria-label={sheet?.name}>
+  <div class="max-h-[75vh] overflow-auto rounded-control border border-line">
+    <table class="border-collapse text-meta" aria-label={sheet?.name}>
       <thead>
         <tr>
-          <th scope="col"><span class="visually-hidden">Row</span></th>
+          <th scope="col"><span class="sr-only">Row</span></th>
           {#each columns as column (column)}
             <th scope="col">{columnName(column)}</th>
           {/each}
@@ -58,26 +63,18 @@
     </table>
   </div>
   {#if shown < bounded.rows.length}
-    <button class="chip" onclick={() => (shown += ROW_STEP)}>Show more rows</button>
+    <button type="button" class="btn mt-2" onclick={() => (shown += ROW_STEP)}>
+      Show more rows
+    </button>
   {/if}
 {/if}
 
 <style>
-  .grid {
-    max-height: 75vh;
-    overflow: auto;
-  }
-
-  table {
-    border-collapse: collapse;
-    font-size: 0.9rem;
-  }
-
   th,
   td {
     max-width: 20rem;
-    padding: 0.25rem 0.6rem;
-    border: 1px solid var(--edge);
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--color-line);
     overflow-wrap: anywhere;
     text-align: start;
     vertical-align: top;
@@ -85,7 +82,8 @@
   }
 
   th {
-    color: var(--soft);
+    background: var(--color-surface-2);
+    color: var(--color-fg-3);
     font-weight: 500;
   }
 </style>

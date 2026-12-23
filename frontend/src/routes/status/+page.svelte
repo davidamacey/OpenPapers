@@ -5,62 +5,50 @@
   let { data } = $props();
 </script>
 
-<Page title="Status" problem={data.problem}>
+<Page
+  title="Status"
+  description="Where every document is in the reading pipeline."
+  problem={data.problem}
+>
   {#if data.data}
-    <div class="grid">
-      <section class="panel stack">
-        <h2>Pipeline</h2>
-        <table>
-          <tbody>
+    <div class="grid items-start gap-4 lg:grid-cols-2">
+      <section class="surface p-3">
+        <h2 class="mb-2 text-title font-semibold">Pipeline</h2>
+        <table class="w-full text-body">
+          <tbody class="divide-y divide-line">
             {#each data.data.counts as row (`${row.stage}:${row.state}`)}
               <tr>
-                <th>{STAGE[row.stage]}</th><td>{STAGE_STATE[row.state]}</td><td>{row.count}</td>
+                <th class="py-1.5 pr-3 text-left font-normal">{STAGE[row.stage]}</th>
+                <td class="py-1.5 pr-3 text-fg-2">{STAGE_STATE[row.state]}</td>
+                <td class="py-1.5 text-right tabular-nums">{row.count}</td>
               </tr>
             {/each}
           </tbody>
         </table>
       </section>
-      <section class="panel stack">
-        <h2>Failures</h2>
-        <table>
-          <tbody>
+      <section class="surface p-3">
+        <h2 class="mb-2 text-title font-semibold">Failures</h2>
+        <table class="w-full text-body">
+          <tbody class="divide-y divide-line">
             {#each data.data.failures as failure (`${failure.stage}:${failure.error_code}`)}
               <tr>
-                <th>{STAGE[failure.stage]}</th>
-                <td class="problem">{failure.error_code ?? 'unknown'}</td>
-                <td>{failure.count}</td>
+                <th class="py-1.5 pr-3 text-left font-normal">{STAGE[failure.stage]}</th>
+                <td class="py-1.5 pr-3 break-words text-danger-text">
+                  {failure.error_code ?? 'unknown'}
+                </td>
+                <td class="py-1.5 text-right tabular-nums">{failure.count}</td>
               </tr>
             {:else}
-              <tr><td>No failures.</td></tr>
+              <tr><td class="py-1.5 text-fg-3">No failures.</td></tr>
             {/each}
           </tbody>
         </table>
         {#if data.data.waiting_gpu}
-          <p>{data.data.waiting_gpu} waiting for the graphics card.</p>
+          <p class="mt-3 text-meta text-warn-text">
+            {data.data.waiting_gpu} waiting for the graphics card.
+          </p>
         {/if}
       </section>
     </div>
   {/if}
 </Page>
-
-<style>
-  h2 {
-    margin: 0;
-    font-size: 1.1rem;
-  }
-
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  th {
-    text-align: left;
-    padding-right: 1rem;
-  }
-
-  td {
-    padding-right: 1rem;
-    overflow-wrap: anywhere;
-  }
-</style>

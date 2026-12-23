@@ -66,20 +66,24 @@
   onDestroy(() => running?.abort());
 </script>
 
-<Page title="Ask">
+<Page
+  title="Ask"
+  description="Asking sends your question and up to 10 passages you may read to Anthropic. Never whole documents, files or anything tagged sensitive."
+>
   <QueryBar mode="ask" {filters} />
-  <p class="notice soft">
-    Asking sends your question and up to 10 passages you may read to Anthropic. Never whole
-    documents, files or anything tagged sensitive.
-  </p>
-  <noscript><p class="notice panel">Asking needs JavaScript. Search works without it.</p></noscript>
+  <noscript>
+    <p class="surface mb-4 p-3 text-body">Asking needs JavaScript. Search works without it.</p>
+  </noscript>
 
   {#if answer}
     <Answer {answer} />
-    <ul class="grid">
-      {#each answer.sources as source (source.n)}
-        <li><SourceCard {source} /></li>
-      {/each}
-    </ul>
+    {#if answer.sources.length}
+      <h2 class="mt-6 mb-2 text-title font-semibold">Sources</h2>
+      <ul class="card-grid">
+        {#each answer.sources as source (source.n)}
+          <li><SourceCard {source} /></li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
 </Page>

@@ -41,7 +41,7 @@
     position: relative;
     width: 100%;
     overflow: hidden;
-    background: white;
+    background: var(--color-paper);
   }
 
   img {
@@ -54,7 +54,7 @@
 
   .box {
     position: absolute;
-    background: rgb(255 214 0 / 32%);
-    outline: 1px solid rgb(180 130 0 / 80%);
+    background: var(--color-cite);
+    outline: 1px solid var(--color-cite-line);
   }
 </style>

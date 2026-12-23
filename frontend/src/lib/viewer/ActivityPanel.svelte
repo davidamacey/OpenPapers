@@ -14,29 +14,15 @@
   items={(answer: ActivityList) => answer.items}
 >
   {#snippet list(shown: Activity[])}
-    <ol>
+    <ol class="divide-y divide-line">
       {#each shown as entry, n (n)}
-        <li>
-          <span>{activityOf(entry)}</span>
-          <time class="soft" datetime={entry.at}>{momentOf(entry.at)}</time>
+        <li class="flex flex-col py-1.5 break-words">
+          <span class="text-body">{activityOf(entry)}</span>
+          <time class="text-meta text-fg-3" datetime={entry.at}>{momentOf(entry.at)}</time>
         </li>
       {:else}
-        <li class="soft">Nothing yet.</li>
+        <li class="text-body text-fg-3">Nothing yet.</li>
       {/each}
     </ol>
   {/snippet}
 </LoadMore>
-
-<style>
-  ol {
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    flex-direction: column;
-    padding-block: 0.35rem;
-    overflow-wrap: anywhere;
-  }
-</style>
