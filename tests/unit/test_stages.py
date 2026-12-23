@@ -198,7 +198,7 @@ class MemoryRecords:
         return 0
 
     def purge_trash(
-        self, before: datetime, limit: int, remove_derived: Callable[[bytes], None]
+        self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
     ) -> int:
         return 0
 

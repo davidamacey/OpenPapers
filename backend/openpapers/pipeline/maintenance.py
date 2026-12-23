@@ -48,7 +48,7 @@ def purge_trash(context: Context) -> None:
     """Delete what has been in the trash for ``TRASH_DAYS``, a batch per transaction."""
     before = datetime.now(UTC) - timedelta(days=TRASH_DAYS)
     for _ in range(MAX_BATCHES):
-        purged = context.records.purge_trash(before, PURGE_BATCH, context.paths.remove_derived)
+        purged = context.records.purge_trash(before, PURGE_BATCH, context.paths.remove_content)
         if purged < PURGE_BATCH:
             return
 

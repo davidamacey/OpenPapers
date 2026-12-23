@@ -62,11 +62,11 @@ def unused_blobs_statement(blob_ids: Sequence[int]) -> ReturningDelete[tuple[byt
 
 
 def purge(
-    session: Session, before: datetime, limit: int, remove_derived: Callable[[bytes], None]
+    session: Session, before: datetime, limit: int, remove_content: Callable[[bytes], None]
 ) -> int:
     """Delete at most ``limit`` documents trashed before ``before``; how many.
 
-    ``remove_derived`` is called for each content that nothing uses any more, before the
+    ``remove_content`` is called for each content that nothing uses any more, before the
     transaction ends: an upload of the same bytes waits for the rows until the files are gone.
     """
     ids = list(session.scalars(due_statement(before, limit)))
@@ -76,7 +76,7 @@ def purge(
     blob_ids = list(session.scalars(blobs_statement(ids)))
     session.execute(documents_statement(ids))
     for unused in session.execute(unused_blobs_statement(blob_ids)):
-        remove_derived(unused.sha256)
+        remove_content(unused.sha256)
     # What stays no longer has the readers it had through a share of the e-mail that went.
     if left:
         shares.recompute_left_behind(session, left)

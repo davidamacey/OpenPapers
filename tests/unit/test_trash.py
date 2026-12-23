@@ -151,3 +151,55 @@ def test_an_attachment_that_stays_loses_the_readers_it_had_through_the_email(
         "SELECT person_id FROM doc_reader WHERE document_id = :d", d=attachment
     )
     assert [row[0] for row in readers] == [store.ann]
+
+
+@pytest.mark.parametrize("target_is_there", [True, False], ids=["present", "gone"])
+def test_the_purge_unlinks_a_link_into_a_library_and_never_follows_it(
+    store: Store, tmp_path: Path, target_is_there: bool
+) -> None:
+    content = b"%PDF from a library"
+    library = tmp_path / "library"
+    library.mkdir()
+    file = library / "deed.pdf"
+    file.write_bytes(content)
+    file.chmod(0o444)
+    before = file.stat()
+    store.document(content, trashed_days=31)
+    # A library's blob is a link to the file in place; derived files may link there too.
+    original = store.original(content)
+    original.unlink()
+    original.symlink_to(file)
+    (store.derived(content) / "view.pdf").unlink()
+    (store.derived(content) / "view.pdf").symlink_to(file)
+    (store.derived(content) / "folder").symlink_to(library, target_is_directory=True)
+    if not target_is_there:
+        file.unlink()
+
+    store.purge()
+
+    assert not original.is_symlink()
+    assert not store.derived(content).parent.exists()
+    assert library.is_dir()
+    if target_is_there:
+        assert file.read_bytes() == content
+        assert (file.stat().st_mode, file.stat().st_mtime_ns) == (
+            before.st_mode,
+            before.st_mtime_ns,
+        )
+
+
+def test_a_link_into_a_library_stays_while_its_content_is_used(
+    store: Store, tmp_path: Path
+) -> None:
+    content = b"%PDF twin from a library"
+    file = tmp_path / "deed.pdf"
+    file.write_bytes(content)
+    store.document(content, trashed_days=31)
+    store.document(content)
+    store.original(content).unlink()
+    store.original(content).symlink_to(file)
+
+    store.purge()
+
+    assert store.original(content).is_symlink()
+    assert file.read_bytes() == content

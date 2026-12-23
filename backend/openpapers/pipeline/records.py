@@ -53,7 +53,7 @@ class Records(Protocol):
     def expire_links(self) -> int: ...
     def prune_audit(self, before: datetime, limit: int) -> int: ...
     def purge_trash(
-        self, before: datetime, limit: int, remove_derived: Callable[[bytes], None]
+        self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
     ) -> int: ...
 
 
@@ -149,6 +149,6 @@ class SqlRecords:
         return self._do(audit.prune, before, limit)
 
     def purge_trash(
-        self, before: datetime, limit: int, remove_derived: Callable[[bytes], None]
+        self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
     ) -> int:
-        return self._do(trash.purge, before, limit, remove_derived)
+        return self._do(trash.purge, before, limit, remove_content)
