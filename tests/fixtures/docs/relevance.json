@@ -1,0 +1,242 @@
+[
+  {
+    "question": "When is the boiler serviced?",
+    "document": "report.pdf",
+    "page": 1,
+    "answer": "every October"
+  },
+  {
+    "question": "What temperature is the hallway thermostat at night?",
+    "document": "report.pdf",
+    "page": 1,
+    "answer": "19 degrees"
+  },
+  {
+    "question": "What should I do if a radiator gurgles?",
+    "document": "report.pdf",
+    "page": 1,
+    "answer": "Bleed the upstairs radiator"
+  },
+  {
+    "question": "Where is the filling loop valve?",
+    "document": "report.pdf",
+    "page": 1,
+    "answer": "under the boiler"
+  },
+  {
+    "question": "What pressure should the boiler show when cold?",
+    "document": "report.pdf",
+    "page": 1,
+    "answer": "1.0 and 1.5 bar"
+  },
+  {
+    "question": "Where do I turn off the water?",
+    "document": "report.pdf",
+    "page": 2,
+    "answer": "main stop tap"
+  },
+  {
+    "question": "Where is the water meter?",
+    "document": "report.pdf",
+    "page": 2,
+    "answer": "beside the front gate"
+  },
+  {
+    "question": "How do I stop the outside tap freezing?",
+    "document": "report.pdf",
+    "page": 2,
+    "answer": "Drain the outdoor tap"
+  },
+  {
+    "question": "How often does the softener need salt?",
+    "document": "report.pdf",
+    "page": 2,
+    "answer": "every six weeks"
+  },
+  {
+    "question": "How often should the kettle be descaled?",
+    "document": "report.pdf",
+    "page": 2,
+    "answer": "once a month"
+  },
+  {
+    "question": "Where is the spare shed key?",
+    "document": "report.pdf",
+    "page": 3,
+    "answer": "blue rain barrel"
+  },
+  {
+    "question": "What fuel does the mower take?",
+    "document": "report.pdf",
+    "page": 3,
+    "answer": "unleaded petrol"
+  },
+  {
+    "question": "When should the apple tree be pruned?",
+    "document": "report.pdf",
+    "page": 3,
+    "answer": "late January"
+  },
+  {
+    "question": "How often is the compost turned?",
+    "document": "report.pdf",
+    "page": 3,
+    "answer": "every second Sunday"
+  },
+  {
+    "question": "Where is the frost cloth?",
+    "document": "report.pdf",
+    "page": 3,
+    "answer": "blue tub in the loft"
+  },
+  {
+    "question": "When are the gutters cleared?",
+    "document": "report.pdf",
+    "page": 4,
+    "answer": "cleared in November"
+  },
+  {
+    "question": "How do I open the loft hatch?",
+    "document": "report.pdf",
+    "page": 4,
+    "answer": "long pole"
+  },
+  {
+    "question": "Where are the spare roof tiles?",
+    "document": "report.pdf",
+    "page": 4,
+    "answer": "behind the garage"
+  },
+  {
+    "question": "When was the chimney last swept?",
+    "document": "report.pdf",
+    "page": 4,
+    "answer": "in the spring"
+  },
+  {
+    "question": "How is moss on the roof treated?",
+    "document": "report.pdf",
+    "page": 4,
+    "answer": "zinc strip"
+  },
+  {
+    "question": "Where is the fuse box?",
+    "document": "report.pdf",
+    "page": 5,
+    "answer": "cupboard under the stairs"
+  },
+  {
+    "question": "Which circuit feeds the freezer?",
+    "document": "report.pdf",
+    "page": 5,
+    "answer": "marked seven"
+  },
+  {
+    "question": "When do we test the smoke alarms?",
+    "document": "report.pdf",
+    "page": 5,
+    "answer": "first Saturday"
+  },
+  {
+    "question": "Where is the carbon monoxide alarm?",
+    "document": "report.pdf",
+    "page": 5,
+    "answer": "next to the boiler"
+  },
+  {
+    "question": "Where are the spare fuses?",
+    "document": "report.pdf",
+    "page": 5,
+    "answer": "top hall drawer"
+  },
+  {
+    "question": "How often is the dishwasher filter cleaned?",
+    "document": "report.pdf",
+    "page": 6,
+    "answer": "every two weeks"
+  },
+  {
+    "question": "Where is the washing machine filter?",
+    "document": "report.pdf",
+    "page": 6,
+    "answer": "lower front flap"
+  },
+  {
+    "question": "Why does the oven click?",
+    "document": "report.pdf",
+    "page": 6,
+    "answer": "grill is left open"
+  },
+  {
+    "question": "When should the freezer be defrosted?",
+    "document": "report.pdf",
+    "page": 6,
+    "answer": "finger thick"
+  },
+  {
+    "question": "Where are the warranty cards?",
+    "document": "report.pdf",
+    "page": 6,
+    "answer": "green folder"
+  },
+  {
+    "question": "What does the table on the invoice say the total is?",
+    "document": "invoice.pdf",
+    "page": 1,
+    "answer": "1,284.50"
+  },
+  {
+    "question": "How much did the circulation pump cost?",
+    "document": "invoice.pdf",
+    "page": 1,
+    "answer": "412.50"
+  },
+  {
+    "question": "How much is the insurance premium?",
+    "document": "letter.docx",
+    "page": 1,
+    "answer": "486.00"
+  },
+  {
+    "question": "What is the excess for escape of water?",
+    "document": "letter.docx",
+    "page": 1,
+    "answer": "350.00"
+  },
+  {
+    "question": "What do we spend on groceries each month?",
+    "document": "budget.xlsx",
+    "page": 1,
+    "answer": "620"
+  },
+  {
+    "question": "What time does the ferry leave?",
+    "document": "slides.pptx",
+    "page": 3,
+    "answer": "07:45"
+  },
+  {
+    "question": "What is on the packing list?",
+    "document": "slides.pptx",
+    "page": 2,
+    "answer": "waterproof jackets"
+  },
+  {
+    "question": "When is the engineer coming?",
+    "document": "mail.eml",
+    "page": 1,
+    "answer": "between 09:00 and 11:00"
+  },
+  {
+    "question": "When should broad beans be sown?",
+    "document": "notes.md",
+    "page": 1,
+    "answer": "February"
+  },
+  {
+    "question": "When should the tomatoes be watered?",
+    "document": "notes.md",
+    "page": 1,
+    "answer": "in the morning"
+  }
+]
