@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -63,3 +64,9 @@ def test_no_cross_origin_header_is_sent(client: TestClient) -> None:
 def test_the_app_does_not_start_without_a_store() -> None:
     with pytest.raises(ValidationError), TestClient(create_app()):
         pass
+
+
+@pytest.mark.usefixtures("client")
+def test_the_server_writes_no_access_log() -> None:
+    # Its lines hold query strings: search words and cursors.
+    assert logging.getLogger("uvicorn.access").disabled

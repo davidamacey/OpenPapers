@@ -74,6 +74,8 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         )
         # httpx logs every request at INFO, addresses included.
         logging.getLogger("httpx").setLevel(logging.WARNING)
+        # Query strings hold search words; this holds however the server was started.
+        logging.getLogger("uvicorn.access").disabled = True
         app.state.llm = AnthropicLlm(app.state.settings)
         try:
             made = nullcontext(resources) if resources else build_resources(app.state.settings)
