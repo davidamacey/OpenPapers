@@ -9,5 +9,9 @@ OpenPapers is a place on your own server to store, view, share, search and ask a
 documents. Every document is processed so that a search or an answer can point at the page and the
 paragraph it came from.
 
-**State: the skeleton.** The repository, its checks, the containers and an empty web page exist.
-Uploading, viewing, search and Ask are not built yet; their API routes answer `not_ready`.
+**State: in development.** There is no release yet. Indexing folders in place, mail import and
+sign-in through a gate are planned, not built.
+
+- [Install it](getting-started/install.md)
+- [Upload](using/upload.md), [search](using/search.md) and [ask](using/ask.md)
+- [What leaves the house](architecture/privacy.md)
