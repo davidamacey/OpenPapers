@@ -10,7 +10,7 @@ from docling_core.types.doc.document import DoclingDocument
 
 from openpapers.clients.docling import DoclingClient, ResultAlreadyFetched
 from openpapers.clients.errors import Permanent, Transient
-from tests.fakes.docling import FakeDocling
+from tests.fakes.docling import FakeDocling, running
 
 
 class Clock:
@@ -125,3 +125,12 @@ def test_an_error_answer_says_whether_to_try_again(
 
     with pytest.raises(error, match=code):
         client.submit(_pdf(tmp_path))
+
+
+def test_the_fake_serves_the_api_over_a_socket_for_the_browser_tests(tmp_path: Path) -> None:
+    with running(FakeDocling(statuses=["success"]), "127.0.0.1", 0) as port:
+        client = DoclingClient(f"http://127.0.0.1:{port}", timeout_s=10)
+        first, second = client.convert(_pdf(tmp_path)), client.convert(_pdf(tmp_path))
+
+    assert first == second
+    assert first["texts"]
