@@ -4,7 +4,7 @@ sidebar_position: 6
 
 # Upgrading
 
-Back up the database and the store first, then:
+[Back up](../operations/backup-restore.md) the database and the store first, then:
 
 ```bash
 git pull

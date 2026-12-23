@@ -20,6 +20,15 @@ const sidebars: SidebarsConfig = {
       'using/viewer',
       'using/search',
       'using/ask',
+      'using/links',
+      'using/tags',
+      'using/trash-and-versions',
+    ]),
+    category('Sources', [
+      'sources/uploads',
+      'sources/library-folders',
+      'sources/scanner-folder',
+      'sources/email',
     ]),
     category('Suite', ['suite/hearth-tool']),
     category('Architecture', [
@@ -30,6 +39,13 @@ const sidebars: SidebarsConfig = {
       'architecture/search-and-ask',
       'architecture/security',
       'architecture/privacy',
+    ]),
+    category('Operations', [
+      'operations/backup-restore',
+      'operations/monitoring',
+      'operations/troubleshooting',
+      'operations/gpu',
+      'operations/disk',
     ]),
     category('Development', [
       'development/contributing',
