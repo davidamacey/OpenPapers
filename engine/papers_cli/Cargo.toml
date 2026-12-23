@@ -12,5 +12,24 @@ publish.workspace = true
 name = "papers-engine"
 path = "src/main.rs"
 
+[dependencies]
+clap = { workspace = true, features = ["derive", "error-context", "help", "std", "usage"] }
+image = { workspace = true }
+papers_core = { workspace = true }
+papers_image = { workspace = true }
+papers_mail = { workspace = true }
+papers_pdf = { workspace = true }
+papers_scan = { workspace = true }
+papers_sniff = { workspace = true }
+papers_store = { workspace = true }
+rustix = { workspace = true, features = ["process", "std"] }
+schemars = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+zstd = { workspace = true }
+
 [lints]
 workspace = true
