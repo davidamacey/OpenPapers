@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from api_harness import FakeRedis
 from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
 from ocrmypdf.exceptions import ExitCode
 from redis import Redis
@@ -39,6 +40,7 @@ from openpapers.pipeline.rows import (
     PendingChunk,
 )
 from openpapers.services.mail import body_html, load_mail, mail_file
+from openpapers.services.search import QUERY_PREFIX, QueryVectors
 from openpapers.services.status import pipeline_status
 from openpapers.settings import Settings
 
@@ -859,7 +861,7 @@ def test_what_the_resume_pass_does_with_other_files_in_staging(
     assert "store" not in engine.calls
 
 
-def test_the_search_embedder_embeds_a_query(
+def test_search_embeds_a_query_with_the_pipelines_embedder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Model:
@@ -868,17 +870,17 @@ def test_the_search_embedder_embeds_a_query(
         def __init__(self, **options: object) -> None:
             self.options = options
 
-        def query_embed(self, text: str) -> Iterator[Any]:
-            yield array("d", [float(len(text)), 2.0])
+        def embed(self, texts: list[str], **options: object) -> Iterator[Any]:
+            return (array("d", [float(len(t)), 2.0]) for t in texts)
 
     settings = Settings(store_dir=tmp_path, models_dir=tmp_path)
     (tmp_path / "bge-small-en-v1.5" / embedder.PINNED_REVISION).mkdir(parents=True)
     monkeypatch.setattr(embedder, "TextEmbedding", Model)
     monkeypatch.setenv("RAYON_NUM_THREADS", "1")
-    model = embedder.FastEmbedder(settings)
+    vectors = QueryVectors(FakeRedis(), embedder.FastEmbedder(settings))
 
-    assert model.model_name == settings.embed_model
-    assert asyncio.run(model.embed_query("boiler")) == [6.0, 2.0]
+    assert vectors.model == settings.embed_model
+    assert asyncio.run(vectors.vector("boiler")) == [float(len(QUERY_PREFIX) + 6), 2.0]
 
 
 def test_the_api_reads_what_the_pipeline_kept_of_an_email(tmp_path: Path) -> None:

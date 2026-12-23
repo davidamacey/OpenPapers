@@ -10,7 +10,7 @@ from openpapers.services.search import QUERY_PREFIX, QueryVectors
 
 
 class Model:
-    name = "model"
+    model_name = "model"
     revision = "1"
 
     def __init__(self, *, broken: bool = False) -> None:

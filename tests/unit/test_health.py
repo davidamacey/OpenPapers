@@ -16,7 +16,9 @@ from openpapers.settings import Settings
 # The real resources: nothing connects until a route needs it.
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(Settings(store_dir=tmp_path))) as started:
+    with TestClient(
+        create_app(Settings(store_dir=tmp_path, models_dir=tmp_path / "no-models"))
+    ) as started:
         yield started
 
 

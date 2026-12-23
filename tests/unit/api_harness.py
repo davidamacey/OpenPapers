@@ -174,6 +174,8 @@ class Harness:
             store_dir=store,
             session_secret="session-secret",
             cursor_secret="cursor-secret",
+            # Never the weights of the host that runs the tests.
+            models_dir=store / "no-models",
             **settings,
         )
 

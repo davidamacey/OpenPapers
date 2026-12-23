@@ -9,7 +9,6 @@ Provenance: the loading copied from OpenSuite's portal/embed/fastembed_embedder.
 
 from __future__ import annotations
 
-import asyncio
 import os
 from collections.abc import Sequence
 from pathlib import Path
@@ -68,7 +67,7 @@ def load_tokenizer(settings: Settings) -> BaseTokenizer:
 
 
 class FastEmbedder:
-    """fastembed on the CPU; implements :class:`Embedder` and search's query side."""
+    """fastembed on the CPU; implements :class:`Embedder`, the pipeline's and search's."""
 
     def __init__(self, settings: Settings) -> None:
         # The tokenizer's thread pool otherwise takes every core of the host.
@@ -86,10 +85,3 @@ class FastEmbedder:
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         return [v.tolist() for v in self._model.embed(list(texts), batch_size=BATCH)]
-
-    def _query(self, text: str) -> list[float]:
-        return list(next(iter(self._model.query_embed(text))).tolist())
-
-    async def embed_query(self, text: str) -> list[float]:
-        """The vector of a search (with the model's query prefix), off the event loop."""
-        return await asyncio.to_thread(self._query, text)
