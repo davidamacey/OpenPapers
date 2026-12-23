@@ -8,5 +8,16 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+base64 = { workspace = true, features = ["std"] }
+mail-parser = { workspace = true, features = ["full_encoding"] }
+msg_parser = { workspace = true }
+papers_core = { workspace = true }
+papers_sniff = { workspace = true }
+papers_store = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
 [lints]
 workspace = true
