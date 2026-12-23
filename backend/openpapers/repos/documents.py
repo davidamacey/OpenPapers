@@ -15,6 +15,7 @@ from sqlalchemy import (
     DateTime,
     Executable,
     Row,
+    Select,
     and_,
     delete,
     exists,
@@ -497,8 +498,16 @@ def change_statement(which: ColumnElement[bool], **values: object) -> Executable
 
 
 def subtree_statement(document_ids: Sequence[int] | Query) -> Query:
-    """These documents and every attachment below them (``ix_document_parent_id``)."""
-    tree = select(Document.id).where(Document.id.in_(document_ids)).cte("subtree", recursive=True)
+    """These documents and every attachment below them (``ix_document_parent_id``).
+
+    A query of ids is the start itself: wrapped in ``document.id IN (...)`` the planner reads the
+    whole document table to match a few shares against it."""
+    if isinstance(document_ids, Select):
+        roots = document_ids.subquery("roots")
+        start = select(roots.c[0].label("id"))
+    else:
+        start = select(Document.id).where(Document.id.in_(document_ids))
+    tree = start.cte("subtree", recursive=True)
     tree = tree.union_all(select(Document.id).join(tree, Document.parent_id == tree.c.id))
     return select(tree.c.id)
 
