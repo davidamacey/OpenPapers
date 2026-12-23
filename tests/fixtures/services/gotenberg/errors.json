@@ -1,0 +1,26 @@
+{
+  "pdfa_field": {
+    "status": 400,
+    "body": "Invalid form data: form field 'pdfa' is not supported"
+  },
+  "password": {
+    "status": 400,
+    "body": "LibreOffice failed to process a document: a password may be required"
+  },
+  "out_of_memory": {
+    "status": 422,
+    "body": "LibreOffice ran out of memory"
+  },
+  "crash": {
+    "status": 500,
+    "body": "Internal Server Error"
+  },
+  "unavailable": {
+    "status": 503,
+    "body": "Service Unavailable"
+  },
+  "auth": {
+    "status": 401,
+    "body": "Unauthorized"
+  }
+}
