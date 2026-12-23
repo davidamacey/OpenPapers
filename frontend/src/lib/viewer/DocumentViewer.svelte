@@ -54,7 +54,7 @@
 <svelte:window onkeydown={keys} />
 
 <div class="row tools">
-  {#if document.kind !== 'pdf' && hasView}
+  {#if document.kind !== 'pdf' && document.kind !== 'other' && hasView}
     <button
       class="chip"
       aria-pressed={variant === 'original'}
@@ -100,6 +100,8 @@
   <EmailView {email} />
 {:else if adapter === 'text'}
   <TextView src={file} filename={document.filename} />
+{:else if document.kind === 'other' && hasView}
+  <p class="notice panel">This format has no preview. Download the original file to open it.</p>
 {:else}
   <p class="notice panel">{STATE[document.state]}. There is nothing to show yet.</p>
 {/if}
