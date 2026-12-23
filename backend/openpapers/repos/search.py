@@ -18,89 +18,47 @@ from uuid import UUID
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     BigInteger,
-    Boolean,
     ColumnElement,
     Date,
-    DateTime,
     Float,
     Integer,
     Row,
-    Select,
-    Text,
-    Uuid,
     and_,
     bindparam,
     case,
     cast,
-    column,
     exists,
     func,
     literal,
     select,
-    table,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
+from ..db.models import (
+    EMBEDDING_DIM,
+    Blob,
+    Chunk,
+    ChunkEmbedding,
+    DocReader,
+    Document,
+    DocumentTag,
+    EmbedModel,
+    Person,
+    Tag,
+)
 from ..schemas.search import SearchFilters
+from . import Query
+from .documents import ListFilter, library_filters
 
 # Control characters around a match in a headline; they are turned into ranges, never sent.
 MARK_START, MARK_STOP = "\x02", "\x03"
 _HEADLINE = f'StartSel="{MARK_START}", StopSel="{MARK_STOP}", MaxWords=35, MinWords=15'
-# Matches of a word that are ranked: the newest. Ranking reads every match's tsvector
-# (PostgreSQL documentation 12.3.3), so a common word is bounded; OpenSuite's measured value.
+# Matches of a word that are ranked: the newest. Ranking reads every match's tsvector, so a
+# common word is bounded; the value measured in OpenSuite's index reader.
 RANK_WINDOW = 10_000
 SENSITIVE_TAG = "sensitive"
-EMBEDDING_DIM = 384
-
-chunk = table(
-    "chunk",
-    column("id", BigInteger),
-    column("public_id", Uuid),
-    column("blob_id", BigInteger),
-    column("kind", Text),
-    column("page_from", Integer),
-    column("elements", JSONB),
-    column("text", Text),
-    column("search", TSVECTOR),
-)
-chunk_embedding = table(
-    "chunk_embedding",
-    column("chunk_id", BigInteger),
-    column("model_id", Integer),
-    column("embedding", VECTOR(EMBEDDING_DIM)),
-)
-embed_model = table("embed_model", column("id", Integer), column("name", Text))
-document = table(
-    "document",
-    column("id", BigInteger),
-    column("public_id", Uuid),
-    column("owner_id", BigInteger),
-    column("current_blob_id", BigInteger),
-    column("title", Text),
-    column("visibility", Text),
-    column("doc_date", Date),
-    column("added_at", DateTime(timezone=True)),
-    column("sensitive", Boolean),
-    column("deleted_at", DateTime(timezone=True)),
-)
-doc_reader = table("doc_reader", column("document_id", BigInteger), column("person_id", BigInteger))
-blob = table("blob", column("id", BigInteger), column("kind", Text))
-person = table(
-    "person",
-    column("id", BigInteger),
-    column("public_id", Uuid),
-    column("display_name", Text),
-    column("ask_enabled", Boolean),
-    column("disabled_at", DateTime(timezone=True)),
-)
-tag = table("tag", column("id", BigInteger), column("name", Text))
-document_tag = table(
-    "document_tag", column("document_id", BigInteger), column("tag_id", BigInteger)
-)
-
-# A select of any number of columns.
-Query = Select[*tuple[Any, ...]]
 
 
 @dataclass(frozen=True)
@@ -141,46 +99,30 @@ class Detail:
 
 
 def _document_date() -> ColumnElement[date]:
-    return func.coalesce(document.c.doc_date, cast(document.c.added_at, Date))
+    return func.coalesce(Document.doc_date, cast(Document.added_at, Date))
 
 
-def _tagged(name: str | ColumnElement[str]) -> ColumnElement[bool]:
+def _tagged_sensitive() -> ColumnElement[bool]:
     return exists(
-        select(document_tag.c.tag_id)
-        .join(tag, tag.c.id == document_tag.c.tag_id)
-        .where(document_tag.c.document_id == document.c.id, func.lower(tag.c.name) == name)
-        .correlate(document)
+        select(DocumentTag.tag_id)
+        .join(Tag, Tag.id == DocumentTag.tag_id)
+        .where(DocumentTag.document_id == Document.id, func.lower(Tag.name) == SENSITIVE_TAG)
+        .correlate(Document)
     )
 
 
 def _filter_clauses(person_id: int, filters: SearchFilters) -> list[ColumnElement[bool]]:
-    clauses: list[ColumnElement[bool]] = []
-    if filters.scope == "mine":
-        clauses.append(document.c.owner_id == person_id)
-    elif filters.scope == "shared":
-        clauses.append(document.c.owner_id != person_id)
-    elif filters.scope == "family":
-        clauses.append(document.c.visibility.in_(("family", "household")))
-    if filters.tag:
-        clauses.append(_tagged(func.lower(literal(filters.tag))))
-    if filters.kind:
-        clauses.append(
-            exists(
-                select(blob.c.id)
-                .where(blob.c.id == document.c.current_blob_id, blob.c.kind == filters.kind)
-                .correlate(document)
-            )
-        )
+    """The library's own filters (scope, tag, kind, date), then owner and document."""
+    wanted = ListFilter(
+        filters.scope, "added", filters.tag, filters.kind, filters.date_from, filters.date_to
+    )
+    clauses = library_filters(person_id, wanted)
     if filters.owner:
         # Never correlated: the statement around it may join `person` for another document's owner.
-        owner = select(person.c.id).where(person.c.public_id == filters.owner).correlate(None)
-        clauses.append(document.c.owner_id == owner.scalar_subquery())
-    if filters.date_from:
-        clauses.append(_document_date() >= filters.date_from)
-    if filters.date_to:
-        clauses.append(_document_date() <= filters.date_to)
+        owner = select(Person.id).where(Person.public_id == filters.owner).correlate(None)
+        clauses.append(Document.owner_id == owner.scalar_subquery())
     if filters.document:
-        clauses.append(document.c.public_id == filters.document)
+        clauses.append(Document.public_id == filters.document)
     return clauses
 
 
@@ -190,41 +132,46 @@ def _ask_clauses(person_id: int) -> list[ColumnElement[bool]]:
     A chunk belongs to content, not to a document: content the person also reads through a
     sensitive document is left out whichever document found it.
     """
-    twin = document.alias("twin")
-    twin_reader = doc_reader.alias("twin_reader")
+    twin = aliased(Document, name="twin")
+    twin_reader = aliased(DocReader, name="twin_reader")
     return [
-        document.c.sensitive.is_(False),
-        ~_tagged(SENSITIVE_TAG),
+        Document.sensitive.is_(False),
+        ~_tagged_sensitive(),
         ~exists(
-            select(twin.c.id)
+            select(twin.id)
             .join(
                 twin_reader,
-                and_(twin_reader.c.document_id == twin.c.id, twin_reader.c.person_id == person_id),
+                and_(twin_reader.document_id == twin.id, twin_reader.person_id == person_id),
             )
             .where(
-                twin.c.current_blob_id == document.c.current_blob_id,
-                twin.c.sensitive.is_(True),
-                twin.c.deleted_at.is_(None),
+                twin.current_blob_id == Document.current_blob_id,
+                twin.sensitive.is_(True),
+                twin.deleted_at.is_(None),
             )
-            .correlate(document)
+            .correlate(Document)
         ),
         exists(
-            select(person.c.id)
-            .where(person.c.id == document.c.owner_id, person.c.ask_enabled.is_(True))
-            .correlate(document)
+            select(Person.id)
+            .where(Person.id == Document.owner_id, Person.ask_enabled.is_(True))
+            .correlate(Document)
         ),
-        chunk.c.kind != "title",
+        Chunk.kind != "title",
     ]
+
+
+def _reader(person_id: int) -> ColumnElement[bool]:
+    return and_(DocReader.document_id == Document.id, DocReader.person_id == person_id)
 
 
 def _readable(statement: Query, person_id: int) -> Query:
     """From ``chunk`` to the documents of it that the person may read."""
-    return statement.join(
-        document,
-        and_(document.c.current_blob_id == chunk.c.blob_id, document.c.deleted_at.is_(None)),
-    ).join(
-        doc_reader,
-        and_(doc_reader.c.document_id == document.c.id, doc_reader.c.person_id == person_id),
+    return (
+        statement.join(
+            Document,
+            and_(Document.current_blob_id == Chunk.blob_id, Document.deleted_at.is_(None)),
+        )
+        .join(DocReader, _reader(person_id))
+        .join(Blob, Blob.id == Document.current_blob_id)
     )
 
 
@@ -237,24 +184,18 @@ def _where(statement: Query, reading: Reading) -> Query:
 
 def _candidate_columns() -> Query:
     return select(
-        chunk.c.id.label("chunk_id"),
-        chunk.c.public_id.label("chunk_public_id"),
-        func.coalesce(chunk.c.page_from, 1).label("page"),
-        document.c.id.label("document_id"),
-        document.c.public_id.label("document_public_id"),
-        document.c.title,
-        blob.c.kind,
-        person.c.public_id.label("owner_public_id"),
-        person.c.display_name.label("owner_name"),
+        Chunk.id.label("chunk_id"),
+        Chunk.public_id.label("chunk_public_id"),
+        Chunk.page_from.label("page"),
+        Document.id.label("document_id"),
+        Document.public_id.label("document_public_id"),
+        Document.title,
+        Blob.kind,
+        Person.public_id.label("owner_public_id"),
+        Person.display_name.label("owner_name"),
         cast(func.extract("year", _document_date()), Integer).label("year"),
-        (document.c.sensitive | _tagged(SENSITIVE_TAG)).label("sensitive"),
-        person.c.ask_enabled.label("owner_ask_enabled"),
-    )
-
-
-def _described(statement: Query) -> Query:
-    return statement.join(blob, blob.c.id == document.c.current_blob_id).join(
-        person, person.c.id == document.c.owner_id
+        (Document.sensitive | _tagged_sensitive()).label("sensitive"),
+        Person.ask_enabled.label("owner_ask_enabled"),
     )
 
 
@@ -265,10 +206,10 @@ def _words(q: str) -> ColumnElement[Any]:
 def lexical_statement(reading: Reading, q: str, limit: int, *, window: int = RANK_WINDOW) -> Query:
     """Q-lex: ``ix_chunk_search`` (GIN), ``pk_doc_reader``, ``ix_document_current_blob_id``."""
     matches = _readable(
-        select(chunk.c.id, chunk.c.search, document.c.id.label("document_id")).select_from(chunk),
+        select(Chunk.id, Chunk.search, Document.id.label("document_id")).select_from(Chunk),
         reading.person_id,
-    ).where(chunk.c.search.bool_op("@@")(_words(q)))
-    newest = _where(matches, reading).order_by(chunk.c.id.desc()).limit(window).subquery("newest")
+    ).where(Chunk.search.bool_op("@@")(_words(q)))
+    newest = _where(matches, reading).order_by(Chunk.id.desc()).limit(window).subquery("newest")
     rank = func.ts_rank_cd(newest.c.search, _words(q), 32).label("rank")
     best = (
         select(newest.c.id, newest.c.document_id, rank)
@@ -276,21 +217,17 @@ def lexical_statement(reading: Reading, q: str, limit: int, *, window: int = RAN
         .limit(limit)
         .subquery("best")
     )
-    joined = (
+    # Joined to doc_reader again: no statement that describes a document stands without it.
+    return (
         _candidate_columns()
         .select_from(best)
-        .join(chunk, chunk.c.id == best.c.id)
-        .join(document, document.c.id == best.c.document_id)
+        .join(Chunk, Chunk.id == best.c.id)
+        .join(Document, Document.id == best.c.document_id)
+        .join(DocReader, _reader(reading.person_id))
+        .join(Blob, Blob.id == Document.current_blob_id)
+        .join(Person, Person.id == Document.owner_id)
+        .order_by(best.c.rank.desc(), best.c.id, best.c.document_id)
     )
-    # Joined again so that no statement that describes a document stands without doc_reader.
-    joined = joined.join(
-        doc_reader,
-        and_(
-            doc_reader.c.document_id == document.c.id,
-            doc_reader.c.person_id == reading.person_id,
-        ),
-    )
-    return _described(joined).order_by(best.c.rank.desc(), best.c.id, best.c.document_id)
 
 
 def nearest_statement(reading: Reading, vector: Sequence[float], model: str, limit: int) -> Query:
@@ -299,13 +236,15 @@ def nearest_statement(reading: Reading, vector: Sequence[float], model: str, lim
     Vectors of another model cannot be compared with this one: only those of ``model`` are read.
     """
     wanted = bindparam("vector", list(vector), type_=VECTOR(EMBEDDING_DIM))
-    distance = chunk_embedding.c.embedding.op("<=>", return_type=Float)(wanted)
-    current = select(embed_model.c.id).where(embed_model.c.name == model).scalar_subquery()
-    joined = _candidate_columns().select_from(chunk_embedding)
-    joined = joined.join(chunk, chunk.c.id == chunk_embedding.c.chunk_id)
+    distance = ChunkEmbedding.embedding.op("<=>", return_type=Float)(wanted)
+    current = select(EmbedModel.id).where(EmbedModel.name == model).scalar_subquery()
+    joined = _candidate_columns().select_from(ChunkEmbedding)
+    joined = _readable(
+        joined.join(Chunk, Chunk.id == ChunkEmbedding.chunk_id), reading.person_id
+    ).join(Person, Person.id == Document.owner_id)
     return (
-        _where(_described(_readable(joined, reading.person_id)), reading)
-        .where(chunk_embedding.c.model_id == current)
+        _where(joined, reading)
+        .where(ChunkEmbedding.model_id == current)
         .order_by(distance)
         .limit(limit)
     )
@@ -327,18 +266,18 @@ def details_statement(
     ``pairs`` are (chunk, document). A title chunk is shared by every document of the same
     content, so its headline is made from this document's own title.
     """
-    body = case((chunk.c.kind == "title", document.c.title), else_=chunk.c.text)
+    body = case((Chunk.kind == "title", Document.title), else_=Chunk.text)
     statement = _readable(
         select(
-            chunk.c.id.label("chunk_id"),
-            document.c.id.label("document_id"),
-            chunk.c.elements,
+            Chunk.id.label("chunk_id"),
+            Document.id.label("document_id"),
+            Chunk.elements,
             func.ts_headline("english", body, _words(q), _HEADLINE).label("headline"),
-        ).select_from(chunk),
+        ).select_from(Chunk),
         person_id,
     ).where(
-        chunk.c.id == func.any(_ids([c for c, _ in pairs])),
-        document.c.id == func.any(_ids([d for _, d in pairs])),
+        Chunk.id == func.any(_ids([c for c, _ in pairs])),
+        Document.id == func.any(_ids([d for _, d in pairs])),
     )
     return statement.where(*_ask_clauses(person_id)) if for_ask else statement
 
@@ -346,29 +285,17 @@ def details_statement(
 def tags_statement(person_id: int, document_ids: Sequence[int]) -> Query:
     """Q-facet-tags: ``pk_document_tag`` for all the candidates' documents at once."""
     return (
-        select(document_tag.c.document_id, tag.c.name)
-        .join(tag, tag.c.id == document_tag.c.tag_id)
+        select(DocumentTag.document_id, Tag.name)
+        .join(Tag, Tag.id == DocumentTag.tag_id)
         .join(
-            doc_reader,
+            DocReader,
             and_(
-                doc_reader.c.document_id == document_tag.c.document_id,
-                doc_reader.c.person_id == person_id,
+                DocReader.document_id == DocumentTag.document_id,
+                DocReader.person_id == person_id,
             ),
         )
-        .where(document_tag.c.document_id == func.any(_ids(document_ids)))
+        .where(DocumentTag.document_id == func.any(_ids(document_ids)))
     )
-
-
-def ask_enabled_statement(person_id: int) -> Query:
-    """Q-ask-enabled: ``pk_person``."""
-    return select(person.c.ask_enabled).where(
-        person.c.id == person_id, person.c.disabled_at.is_(None)
-    )
-
-
-def _setting(name: str, value: str) -> Query:
-    """``SET LOCAL`` with a bound value: it ends with the transaction."""
-    return select(func.set_config(name, value, True))
 
 
 def _candidate(row: Row[Any]) -> Candidate:
@@ -376,18 +303,27 @@ def _candidate(row: Row[Any]) -> Candidate:
 
 
 class SqlSearchRepo:
-    """Each method is one short transaction: nothing is held while the language model runs."""
+    """Each method is one short transaction: nothing is held while the language model runs.
 
-    def __init__(self, session: AsyncSession, *, statement_timeout_ms: int) -> None:
+    The statement limit of 2 s is the engine's (``db_statement_timeout_ms``).
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
         self._session = session
-        self._timeout = str(statement_timeout_ms)
 
-    async def _rows(self, statement: Query, *settings: Query) -> Sequence[Row[Any]]:
-        async with self._session.begin():
-            await self._session.execute(_setting("statement_timeout", self._timeout))
-            for setting in settings:
-                await self._session.execute(setting)
+    async def _rows(self, statement: Query, *, prefilter: bool = False) -> Sequence[Row[Any]]:
+        try:
+            if prefilter:
+                # The permission join is selective: VectorChord filters before it reranks
+                # (https://vchord.pgsty.com/docs/vchord/usage/filtering/). Ends with the
+                # transaction.
+                await self._session.execute(
+                    select(func.set_config("vchordrq.prefilter", "on", True))
+                )
             return (await self._session.execute(statement)).all()
+        finally:
+            # Reads only: the connection goes back to the pool.
+            await self._session.rollback()
 
     async def lexical(self, reading: Reading, q: str, limit: int) -> list[Candidate]:
         """Full-text matches, best first."""
@@ -399,10 +335,7 @@ class SqlSearchRepo:
     ) -> list[Candidate]:
         """The chunks whose vectors are closest, closest first."""
         statement = nearest_statement(reading, vector, model, limit)
-        # The permission join is selective: VectorChord filters before it reranks
-        # (https://vchord.pgsty.com/docs/vchord/usage/filtering/).
-        rows = await self._rows(statement, _setting("vchordrq.prefilter", "on"))
-        return [_candidate(row) for row in rows]
+        return [_candidate(row) for row in await self._rows(statement, prefilter=True)]
 
     async def details(
         self, person_id: int, q: str, pairs: Sequence[tuple[int, int]], *, for_ask: bool
@@ -419,8 +352,3 @@ class SqlSearchRepo:
             return []
         rows = await self._rows(tags_statement(person_id, document_ids))
         return [(row.document_id, row.name) for row in rows]
-
-    async def ask_enabled(self, person_id: int) -> bool:
-        """Whether this person may ask."""
-        rows = await self._rows(ask_enabled_statement(person_id))
-        return bool(rows) and bool(rows[0].ask_enabled)

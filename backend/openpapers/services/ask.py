@@ -7,10 +7,13 @@ element, so a citation of blocks is a citation of those elements' regions.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Sequence
-from contextlib import aclosing
+from collections.abc import AsyncGenerator, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, aclosing
 from dataclasses import dataclass
 from typing import Any, Protocol
+
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..clients.anthropic_llm import (
     AnthropicLlm,
@@ -20,6 +23,7 @@ from ..clients.anthropic_llm import (
     TextDelta,
 )
 from ..errors import PapersError
+from ..repos import audit
 from ..repos.search import Candidate
 from ..schemas.ask import (
     AskEvent,
@@ -33,6 +37,7 @@ from ..schemas.ask import (
 )
 from ..schemas.search import Box, SearchFilters
 from ..settings import Settings
+from .people import Actor
 from .search import SearchService, document_ref, element_box
 
 SYSTEM = (
@@ -42,14 +47,23 @@ SYSTEM = (
 )
 
 
-class AskRepo(Protocol):
-    async def ask_enabled(self, person_id: int) -> bool: ...
-
-
 class CitedAudit(Protocol):
     """Records which documents were cited, never the question."""
 
     async def ask_cited(self, person_id: int, document_id: int) -> None: ...
+
+
+class AuditLog:
+    """``audit_event`` rows, each in a short session of its own: the answer is still streaming."""
+
+    def __init__(self, sessions: Callable[[], AbstractAsyncContextManager[AsyncSession]]) -> None:
+        self._sessions = sessions
+
+    async def ask_cited(self, person_id: int, document_id: int) -> None:
+        """One ``ask_cited`` event."""
+        async with self._sessions() as db:
+            await audit.record(db, "ask_cited", actor_person_id=person_id, document_id=document_id)
+            await db.commit()
 
 
 @dataclass(frozen=True)
@@ -87,15 +101,9 @@ class AskService:
     """One per request."""
 
     def __init__(
-        self,
-        search: SearchService,
-        repo: AskRepo,
-        llm: AnthropicLlm,
-        audit: CitedAudit,
-        settings: Settings,
+        self, search: SearchService, llm: AnthropicLlm, audit: CitedAudit, settings: Settings
     ) -> None:
         self._search = search
-        self._repo = repo
         self._llm = llm
         self._audit = audit
         self._limit = settings.ask_max_chunks
@@ -120,15 +128,15 @@ class AskService:
                 passages.append(Passage(candidate, elements))
         return passages
 
-    async def ask(self, person_id: int, request: AskIn) -> AsyncGenerator[AskEvent]:
+    async def ask(self, actor: Actor, request: AskIn) -> AsyncGenerator[AskEvent]:
         """The events of one answer: ``citations``, ``delta`` and ``cite``, then how it ended."""
         q = request.q.replace("\0", "")
+        if not actor.ask_enabled:
+            yield ErrorEvent(code="ask_disabled")
+            return
         try:
-            if not await self._repo.ask_enabled(person_id):
-                yield ErrorEvent(code="ask_disabled")
-                return
-            passages = await self.passages(person_id, q, request.filters)
-        except PapersError:
+            passages = await self.passages(actor.id, q, request.filters)
+        except (PapersError, PoolTimeoutError):
             yield ErrorEvent(code="not_ready")
             return
         if not passages:
@@ -157,7 +165,7 @@ class AskService:
                     for event, document_id in _cites(passages, part):
                         if document_id not in recorded:
                             recorded.add(document_id)
-                            await self._audit.ask_cited(person_id, document_id)
+                            await self._audit.ask_cited(actor.id, document_id)
                         yield event
         except LlmUnavailableError:
             yield ErrorEvent(code="llm_unavailable")

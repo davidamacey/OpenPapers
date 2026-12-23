@@ -10,10 +10,11 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from ask_setup import ask
+from ask_setup import Asking, ask
 from search_fakes import FakeRepo, candidate, element
 from sqlalchemy import create_engine
 
+from openpapers.repos import Query
 from openpapers.repos import search as repo_search
 from openpapers.repos.search import Reading
 from openpapers.schemas.ask import CitationsEvent, ErrorEvent
@@ -21,11 +22,10 @@ from openpapers.schemas.search import SearchFilters
 from tests.fakes.anthropic import FakeAnthropic
 
 
-def _repo(*, may_ask: bool = True, **kept_out: Any) -> FakeRepo:
+def _repo(**kept_out: Any) -> FakeRepo:
     return FakeRepo(
         lexical=[candidate(1, document=1, **kept_out), candidate(2, document=2)],
         elements={1: [element("SECRET diagnosis")], 2: [element("Serviced in October.")]},
-        may_ask=may_ask,
     )
 
 
@@ -56,7 +56,7 @@ async def test_only_sensitive_matches_is_no_results_and_no_request(tmp_path: Pat
 
 async def test_a_person_with_ask_turned_off_sends_nothing(tmp_path: Path) -> None:
     with FakeAnthropic() as fake:
-        events = await ask(_repo(may_ask=False), fake.url, tmp_path)
+        events = await ask(_repo(), fake.url, tmp_path, Asking(may_ask=False))
 
     assert events == [ErrorEvent(code="ask_disabled")]
     assert not fake.script.requests
@@ -67,9 +67,9 @@ async def test_neither_the_question_nor_the_text_is_logged_even_at_debug(
 ) -> None:
     logging.getLogger("anthropic").setLevel(logging.NOTSET)
     with caplog.at_level(logging.DEBUG), FakeAnthropic() as fake:
-        await ask(_repo(), fake.url, tmp_path, q="WHATISMYSECRET")
+        await ask(_repo(), fake.url, tmp_path, Asking(q="WHATISMYSECRET"))
         fake.script.status = 500
-        await ask(_repo(), fake.url, tmp_path, q="WHATISMYSECRET")
+        await ask(_repo(), fake.url, tmp_path, Asking(q="WHATISMYSECRET"))
 
     assert "WHATISMYSECRET" not in caplog.text
     assert "SECRET diagnosis" not in caplog.text
@@ -80,7 +80,7 @@ async def test_neither_the_question_nor_the_text_is_logged_even_at_debug(
 _DIALECT = create_engine("postgresql+psycopg://").dialect
 
 
-def _sql(statement: repo_search.Query) -> str:
+def _sql(statement: Query) -> str:
     return str(statement.compile(dialect=_DIALECT))
 
 

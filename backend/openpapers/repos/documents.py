@@ -140,7 +140,7 @@ def _midnight(day: date) -> datetime:
     return datetime.combine(day, time(), tzinfo=UTC)
 
 
-def _filtered(person_id: int, wanted: ListFilter) -> list[ColumnElement[bool]]:
+def library_filters(person_id: int, wanted: ListFilter) -> list[ColumnElement[bool]]:
     where: list[ColumnElement[bool]] = [Document.deleted_at.is_(None)]
     if wanted.scope == "mine":
         where.append(Document.owner_id == person_id)
@@ -178,7 +178,7 @@ def _filtered(person_id: int, wanted: ListFilter) -> list[ColumnElement[bool]]:
 def list_statement(person_id: int, wanted: ListFilter, after: After | None, limit: int) -> Query:
     """Keyset page of cards: Q-list-mine, Q-list-all or Q-list-date by scope and sort."""
     key = _DATE_SORT if wanted.sort == "date" else Document.added_at
-    statement = _readable(person_id, *_CARD).where(*_filtered(person_id, wanted))
+    statement = _readable(person_id, *_CARD).where(*library_filters(person_id, wanted))
     if after is not None:
         last = select(Document.id).where(Document.public_id == after.public_id).scalar_subquery()
         # Typed, so that PostgreSQL compares a date with a date and not with text.

@@ -1,14 +1,13 @@
 """Search (plan section 12.3): two candidate lists, fused, grouped by document and page.
 
-Provenance: the fusion, the signed cursor and the query vector cache are adapted from OpenSuite's
+Provenance: the fusion and the query vector cache are adapted from OpenSuite's
 backend/opensuite/portal/search/ (commit b724b6f).
 """
 
 from __future__ import annotations
 
-import base64
+import asyncio
 import hashlib
-import hmac
 import json
 import logging
 from collections import Counter
@@ -17,13 +16,12 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from redis.asyncio import Redis
-from redis.exceptions import ConnectionError as RedisConnectionError
-from redis.exceptions import TimeoutError as RedisTimeoutError
+from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from ..errors import PapersError
+from .. import cursors
+from ..auth.sessions import KeyValue
+from ..errors import PapersError, bad_request
 from ..repos.search import MARK_START, MARK_STOP, Candidate, Detail, Reading
 from ..schemas.search import (
     Box,
@@ -40,10 +38,11 @@ from ..settings import Settings
 log = logging.getLogger(__name__)
 
 QUERY_VECTOR_TTL_S = 3600
+# From the bge-small-en-v1.5 model card: queries take this instruction, passages take none.
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 # A page's score: its best chunk, a share of the others, never more than twice the best.
 REST_WEIGHT = 0.25
 CAP = 2.0
-_CURSOR_VERSION = 1
 
 
 class SearchRepo(Protocol):
@@ -63,12 +62,18 @@ class SearchRepo(Protocol):
 
 
 class Embedder(Protocol):
-    """A loaded embedding model. ``model_name`` is its ``embed_model.name``."""
+    """The loaded model the pipeline embeds chunks with."""
 
-    model_name: str
+    @property
+    def name(self) -> str:
+        """Its ``embed_model.name``."""
+        ...
 
-    async def embed_query(self, text: str) -> list[float]:
-        """The vector of a search, computed off the event loop."""
+    @property
+    def revision(self) -> str: ...
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """One vector per text; blocks."""
         ...
 
 
@@ -82,34 +87,36 @@ class Vectors(Protocol):
 
 
 class QueryVectors:
-    """The vector of a search, kept in Redis by the search's hash."""
+    """The vector of a search, kept in Redis by the search's hash. One per process."""
 
-    def __init__(self, redis: Redis, embedder: Embedder, *, revision: str) -> None:
+    def __init__(self, redis: KeyValue, embedder: Embedder) -> None:
         self._redis = redis
         self._embedder = embedder
-        self._revision = revision
+        # One call at a time: concurrent calls would each add their threads to ONNX Runtime's.
+        self._turn = asyncio.Lock()
 
     @property
     def model(self) -> str:
         """Which stored vectors these can be compared with."""
-        return self._embedder.model_name
+        return self._embedder.name
 
     async def vector(self, q: str) -> list[float] | None:
         """The vector of ``q``, or None when the model failed: the words still find."""
-        identity = f"{self.model}\0{self._revision}\0{q}"
+        identity = f"{self.model}\0{self._embedder.revision}\0{q}"
         key = f"openpapers:qvec:{hashlib.sha256(identity.encode()).hexdigest()}"
         kept = None
-        with suppress(RedisConnectionError, RedisTimeoutError):
+        with suppress(RedisError):
             kept = await self._redis.get(key)
         if kept is not None:
             cached: list[float] = json.loads(kept)
             return cached
         try:
-            vector = await self._embedder.embed_query(q)
+            async with self._turn:
+                (vector,) = await asyncio.to_thread(self._embedder.embed, [QUERY_PREFIX + q])
         except (OSError, RuntimeError, ValueError) as error:
             log.warning("search is by words only: embedding failed (%s)", type(error).__name__)
             return None
-        with suppress(RedisConnectionError, RedisTimeoutError):
+        with suppress(RedisError):
             await self._redis.set(key, json.dumps(vector), ex=QUERY_VECTOR_TTL_S)
         return vector
 
@@ -164,18 +171,6 @@ def group(scored: Sequence[Scored]) -> list[PageHit]:
     return sorted(hits, key=lambda h: (-h.score, h.key))
 
 
-class CursorError(Exception):
-    """A cursor this server did not sign for this person's search."""
-
-
-@dataclass(frozen=True)
-class Position:
-    """The last hit of a page, as the order sees it."""
-
-    score: float
-    key: str
-
-
 def query_hash(person_id: int, q: str, filters: SearchFilters) -> str:
     """The same for the same person's same search, whatever the page."""
     narrowed = SearchFilters.model_dump(
@@ -183,37 +178,6 @@ def query_hash(person_id: int, q: str, filters: SearchFilters) -> str:
     )
     canonical = json.dumps([person_id, q, narrowed], sort_keys=True)
     return hashlib.sha256(canonical.encode()).hexdigest()[:32]
-
-
-def _base64(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
-def _signature(secret: str, body: str) -> str:
-    return _base64(hmac.new(secret.encode(), body.encode(), hashlib.sha256).digest())
-
-
-def encode_cursor(secret: str, digest: str, position: Position) -> str:
-    """``base64(payload).base64(HMAC-SHA256)``."""
-    payload = {"v": _CURSOR_VERSION, "q": digest, "s": position.score, "k": position.key}
-    body = _base64(json.dumps(payload, separators=(",", ":")).encode())
-    return f"{body}.{_signature(secret, body)}"
-
-
-def decode_cursor(secret: str, digest: str, cursor: str) -> Position:
-    """The position of a cursor this server signed for this search.
-
-    Raises:
-        CursorError: anything else.
-    """
-    body, _, signature = cursor.partition(".")
-    if not cursor.isascii() or not hmac.compare_digest(signature, _signature(secret, body)):
-        raise CursorError
-    # Signed by this server, so the shape is known; only the version and the search may differ.
-    payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
-    if payload["v"] != _CURSOR_VERSION or payload["q"] != digest:
-        raise CursorError
-    return Position(payload["s"], payload["k"])
 
 
 def parse_headline(headline: str) -> tuple[str, list[tuple[int, int]]]:
@@ -291,7 +255,7 @@ class SearchService:
                 if vector and self._vectors
                 else []
             )
-        except (OperationalError, PoolTimeoutError) as error:
+        except OperationalError as error:
             raise _unanswered(error) from None
         return fuse(lexical, nearest, k=self._settings.rrf_k)
 
@@ -302,7 +266,7 @@ class SearchService:
         pairs = [(c.chunk_id, c.document_id) for c in chosen]
         try:
             found = await self._repo.details(person_id, q, pairs, for_ask=for_ask)
-        except (OperationalError, PoolTimeoutError) as error:
+        except OperationalError as error:
             raise _unanswered(error) from None
         return {(d.chunk_id, d.document_id): d for d in found}
 
@@ -310,27 +274,31 @@ class SearchService:
         """One page of hits.
 
         Raises:
-            CursorError: the cursor is not this search's.
-            PapersError: 503 without a cursor secret or a database.
+            PapersError: 400 for a cursor that is not this search's; 503 without a cursor secret
+                or a database.
         """
-        secret = self._secret()
+        secret = self._settings.cursor_secret
         q = params.q.replace("\0", "")
         digest = query_hash(person_id, q, params)
-        after = decode_cursor(secret, digest, params.cursor) if params.cursor else None
+        after = cursors.decode(secret, params.cursor) if params.cursor else None
+        if after is not None and after.get("q") != digest:
+            raise bad_request("That page cursor is not valid.")
         scored = await self.candidates(person_id, q, params)
         hits = group(scored)
         if after:
-            hits = [h for h in hits if (-h.score, h.key) > (-after.score, after.key)]
+            last = (-after["s"], after["k"])
+            hits = [h for h in hits if (-h.score, h.key) > last]
         limit = params.limit or self._settings.page_size
         page = hits[:limit]
         next_cursor = None
         if len(hits) > limit:
-            next_cursor = encode_cursor(secret, digest, Position(page[-1].score, page[-1].key))
+            position = {"q": digest, "s": page[-1].score, "k": page[-1].key}
+            next_cursor = cursors.encode(secret, position)
         details = await self.details(person_id, q, [h.best for h in page])
         candidates = [s.candidate for s in scored]
         try:
             tags = await self._repo.tags(person_id, sorted({c.document_id for c in candidates}))
-        except (OperationalError, PoolTimeoutError) as error:
+        except OperationalError as error:
             raise _unanswered(error) from None
         return SearchOut(
             hits=[
@@ -342,13 +310,6 @@ class SearchService:
             facets=facets(candidates, tags),
             next_cursor=next_cursor,
         )
-
-    def _secret(self) -> str:
-        secret = self._settings.cursor_secret
-        if secret is None:
-            log.error("search has no cursor secret: secret cursor_secret is not set")
-            raise PapersError(503, "not_ready", "Paging is not set up yet.")
-        return secret.get_secret_value()
 
 
 def _unanswered(error: Exception) -> PapersError:

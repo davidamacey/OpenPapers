@@ -34,8 +34,6 @@ def test_healthz_answers_ok(client: TestClient) -> None:
         ("POST", "/v1/session/gate"),
         ("GET", "/v1/documents/01890000-0000-7000-8000-000000000000/email"),
         ("GET", "/v1/links"),
-        ("GET", "/v1/search"),
-        ("POST", "/v1/ask"),
     ],
 )
 def test_a_part_not_built_yet_answers_not_ready(client: TestClient, method: str, path: str) -> None:
@@ -44,6 +42,14 @@ def test_a_part_not_built_yet_answers_not_ready(client: TestClient, method: str,
     assert answer.status_code == 503
     assert answer.json()["code"] == "not_ready"
     assert answer.headers["retry-after"] == "60"
+
+
+@pytest.mark.parametrize(("method", "path"), [("GET", "/v1/search"), ("POST", "/v1/ask")])
+def test_search_and_ask_want_a_signed_in_person(client: TestClient, method: str, path: str) -> None:
+    answer = client.request(method, path)
+
+    assert answer.status_code == 401
+    assert answer.json()["code"] == "signin_required"
 
 
 def test_no_cross_origin_header_is_sent(client: TestClient) -> None:

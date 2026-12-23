@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import UUID
 
-from ask_setup import Audit, ask
+from ask_setup import Asking, Audit, ask
 from search_fakes import FakeRepo, candidate, element
 
 from openpapers.schemas.ask import CiteEvent, DoneEvent, ErrorEvent
@@ -32,7 +32,7 @@ async def test_result_2_blocks_1_to_2_maps_to_those_two_elements_boxes(tmp_path:
     with FakeAnthropic() as fake:
         # Blocks 1 and 2 of the second result: the empty element is not a block.
         fake.script.answer = [Say("It is 42.", (Cite(1, 1, 3),))]
-        events = await ask(_repo(), fake.url, tmp_path, audit=audit)
+        events = await ask(_repo(), fake.url, tmp_path, Asking(audit=audit))
 
     (cite,) = [event for event in events if isinstance(event, CiteEvent)]
     assert (cite.n, cite.document, cite.page) == (2, UUID(int=1002), 4)
@@ -49,7 +49,7 @@ async def test_a_citation_across_a_page_break_is_one_cite_per_page(tmp_path: Pat
     audit = Audit()
     with FakeAnthropic() as fake:
         fake.script.answer = [Say("Both.", (Cite(0, 0, 2),)), Say("Again.", (Cite(0, 0, 1),))]
-        events = await ask(repo, fake.url, tmp_path, audit=audit)
+        events = await ask(repo, fake.url, tmp_path, Asking(audit=audit))
 
     cites = [event for event in events if isinstance(event, CiteEvent)]
     assert [(cite.page, len(cite.boxes)) for cite in cites] == [(1, 1), (2, 1), (1, 1)]

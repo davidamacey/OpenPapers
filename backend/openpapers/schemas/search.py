@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-DocumentKind = Literal["pdf", "image", "office", "email", "text", "other"]
-Scope = Literal["mine", "shared", "family", "all"]
+from .documents import BlobKind, Scope
+
 # Left, top, right, bottom of a region, top-left origin, each 0 to 1 of the page.
 Box = tuple[float, float, float, float]
 
@@ -23,7 +22,7 @@ class SearchFilters(BaseModel):
 
     scope: Scope = "all"
     tag: str | None = Field(default=None, max_length=100)
-    kind: DocumentKind | None = None
+    kind: BlobKind | None = None
     owner: UUID | None = None
     date_from: date | None = Field(default=None, alias="from")
     date_to: date | None = Field(default=None, alias="to")
@@ -43,7 +42,7 @@ class DocumentRef(BaseModel):
 
     id: UUID
     title: str
-    kind: DocumentKind
+    kind: BlobKind
 
 
 class SearchHit(BaseModel):
@@ -82,10 +81,3 @@ class SearchOut(BaseModel):
     hits: list[SearchHit]
     facets: Facets
     next_cursor: str | None = None
-
-
-class CursorRefused(BaseModel):
-    """A cursor that this server did not sign for this search."""
-
-    code: Literal["cursor_invalid"] = "cursor_invalid"
-    message: str = "Start the search again."

@@ -39,7 +39,7 @@ async def test_a_hit_carries_the_boxes_of_its_page_marks_and_facets(tmp_path: Pa
     )
     repo.tag_rows = [(1, "house"), (2, "house")]
     settings = Settings(store_dir=tmp_path, cursor_secret="not-a-real-key")
-    service = SearchService(repo, vectors=None, settings=settings)
+    service = SearchService(repo, None, settings)
 
     out = await service.search(7, SearchParams(q="boiler"))
 

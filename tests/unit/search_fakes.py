@@ -42,13 +42,10 @@ class FakeRepo:
         lexical: Sequence[Candidate] = (),
         nearest: Sequence[Candidate] = (),
         elements: dict[int, list[dict[str, Any]]] | None = None,
-        *,
-        may_ask: bool = True,
     ) -> None:
         self.found = list(lexical)
         self.near = list(nearest)
         self.elements = elements or {}
-        self.may_ask = may_ask
         self.tag_rows: list[tuple[int, str]] = []
         self.detail_pairs: list[tuple[int, int]] = []
 
@@ -71,6 +68,3 @@ class FakeRepo:
 
     async def tags(self, person_id: int, document_ids: Sequence[int]) -> list[tuple[int, str]]:
         return [row for row in self.tag_rows if row[0] in document_ids]
-
-    async def ask_enabled(self, person_id: int) -> bool:
-        return self.may_ask

@@ -8,26 +8,24 @@ Provenance: ``explain`` and the database fixture follow OpenSuite's tests/db/ (c
 
 from __future__ import annotations
 
-import os
-import uuid
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import Engine, create_engine, event, make_url, text
+from pg_database import migrated_database
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.pool import NullPool
 
-from openpapers.repos import search
+from openpapers.db.models import EMBEDDING_DIM
+from openpapers.repos import Query, search
 from openpapers.schemas.search import SearchFilters
 from scripts.bench_search import MODEL, seed
 
-pytestmark = [pytest.mark.db, pytest.mark.timeout(900)]
+# Seeding 2 M chunks, their word index and their vectors takes many minutes.
+pytestmark = [pytest.mark.db, pytest.mark.timeout(3600)]
 
-ALEMBIC_INI = Path(__file__).resolve().parents[2] / "backend" / "alembic.ini"
-SEEDED_CHUNKS = 200_000
+# The plan's size (sections 9 and 22.1).
+SEEDED_CHUNKS = 2_000_000
 SEEDED_DOCUMENTS = 50_000
 # Common enough to matter, rare enough that the word index is the way in.
 WORDS = [f"word{n}" for n in range(5000)]
@@ -37,30 +35,15 @@ GUARDED = {"chunk", "chunk_embedding", "document", "doc_reader"}
 @pytest.fixture(scope="module")
 def engine() -> Iterator[Engine]:
     """A database of its own, at head and seeded once for every plan."""
-    server = make_url(os.environ["MIGRATION_TEST_URL"])
-    name = f"plans_search_{uuid.uuid4().hex}"
-    admin = create_engine(server, isolation_level="AUTOCOMMIT", poolclass=NullPool)
-    with admin.connect() as connection:
-        connection.execute(text(f'CREATE DATABASE "{name}"'))
-    url = server.set(database=name)
-    config = Config(str(ALEMBIC_INI))
-    config.set_main_option(
-        "sqlalchemy.url", url.render_as_string(hide_password=False).replace("%", "%%")
-    )
-    made = create_engine(url, poolclass=NullPool)
-    try:
-        command.upgrade(config, "head")
+    with migrated_database() as url:
+        made = create_engine(url, poolclass=NullPool)
         with made.begin() as connection:
             seed(connection, chunks=SEEDED_CHUNKS, documents=SEEDED_DOCUMENTS, words=WORDS)
         yield made
-    finally:
         made.dispose()
-        with admin.connect() as connection:
-            connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
-        admin.dispose()
 
 
-def explain(engine: Engine, statement: search.Query) -> list[dict[str, Any]]:
+def explain(engine: Engine, statement: Query) -> list[dict[str, Any]]:
     """Every node of the statement's plan."""
     plans: list[Any] = []
 
@@ -106,7 +89,7 @@ def test_q_lex_reads_the_word_index(engine: Engine, for_ask: bool) -> None:
 @pytest.mark.parametrize("for_ask", [False, True])
 def test_q_vec_reads_the_vector_index(engine: Engine, for_ask: bool) -> None:
     reading = search.Reading(_person(engine), SearchFilters(), for_ask)
-    statement = search.nearest_statement(reading, [0.1] * search.EMBEDDING_DIM, MODEL, 200)
+    statement = search.nearest_statement(reading, [0.1] * EMBEDDING_DIM, MODEL, 200)
 
     scanned, used = _reads(explain(engine, statement))
 
@@ -124,13 +107,12 @@ def test_q_detail_reads_by_key(engine: Engine) -> None:
     assert "pk_chunk" in used
 
 
-def test_q_facet_tags_and_q_ask_enabled_scan_no_large_table(engine: Engine) -> None:
-    person = _person(engine)
+def test_q_facet_tags_scans_no_large_table(engine: Engine) -> None:
+    statement = search.tags_statement(_person(engine), list(range(1, 201)))
 
-    tags, _ = _reads(explain(engine, search.tags_statement(person, list(range(1, 201)))))
-    asker, _ = _reads(explain(engine, search.ask_enabled_statement(person)))
+    scanned, _ = _reads(explain(engine, statement))
 
-    assert not tags | asker
+    assert not scanned
 
 
 def test_a_person_never_gets_a_chunk_outside_doc_reader(engine: Engine) -> None:
@@ -144,7 +126,7 @@ def test_a_person_never_gets_a_chunk_outside_doc_reader(engine: Engine) -> None:
         reading = search.Reading(person, SearchFilters())
         for statement in (
             search.lexical_statement(reading, "word17", 200),
-            search.nearest_statement(reading, [0.1] * search.EMBEDDING_DIM, MODEL, 200),
+            search.nearest_statement(reading, [0.1] * EMBEDDING_DIM, MODEL, 200),
         ):
             found = [row.document_id for row in connection.execute(statement)]
             assert found

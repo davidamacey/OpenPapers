@@ -31,7 +31,9 @@ from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from openpapers.repos.search import EMBEDDING_DIM, SqlSearchRepo
+from openpapers.db.models import EMBEDDING_DIM
+from openpapers.repos import shares
+from openpapers.repos.search import SqlSearchRepo
 from openpapers.schemas.search import SearchParams
 from openpapers.services.search import SearchService
 from openpapers.settings import Settings
@@ -61,34 +63,24 @@ def corpus_words(folder: Path) -> list[str]:
 
 
 _PEOPLE = """
-INSERT INTO person (subject, display_name, role, ask_enabled)
-SELECT 'local:bench' || g, 'Bench ' || g, 'member', true FROM generate_series(1, :people) g
+INSERT INTO person (subject, display_name, role)
+SELECT 'local:bench' || g, 'Bench ' || g, 'member' FROM generate_series(1, :people) g
 """
-_SOURCE = """
-INSERT INTO source (kind, name, default_visibility, root, settings, enabled)
-VALUES ('upload', 'bench', 'private', '', '{}', true)
-"""
+# Team 1 and source 1 are the first revision's seeds (family, uploads).
+_TEAM = "INSERT INTO team_member (team_id, person_id) SELECT 1, id FROM person"
 _BLOBS = """
-INSERT INTO blob (sha256, size_bytes, mime, kind, page_count, recipe, state, created_at)
-SELECT sha256(convert_to('bench' || g, 'UTF8')), 1000, 'application/pdf', 'pdf', 20, 1,
-       'ready', now()
+INSERT INTO blob (sha256, size_bytes, mime, kind, page_count, state)
+SELECT sha256(convert_to('bench' || g, 'UTF8')), 1000, 'application/pdf', 'pdf', 20, 'ready'
 FROM generate_series(1, :documents) g
 """
 _DOCUMENTS = """
 WITH people AS (SELECT array_agg(id ORDER BY id) AS ids FROM person)
 INSERT INTO document (owner_id, source_id, title, current_blob_id, visibility, added_at,
-                      updated_at, revision, sensitive)
-SELECT people.ids[CAST(1 + b.id % :people AS int)], source.id, 'Bench document ' || b.id, b.id,
-       'private',
-       now() - (b.id % 3000) * interval '1 day', now(), 1, b.id % 50 = 0
-FROM blob b, people, source
-"""
-# The owner reads each document; one in five is also read by everybody.
-_READERS = """
-INSERT INTO doc_reader (document_id, person_id)
-SELECT id, owner_id FROM document
-UNION
-SELECT d.id, p.id FROM document d CROSS JOIN person p WHERE d.id % 5 = 0
+                      sensitive)
+SELECT people.ids[CAST(1 + b.id % :people AS int)], 1, 'Bench document ' || b.id, b.id,
+       CASE WHEN b.id % 5 = 0 THEN 'family' ELSE 'private' END,
+       now() - (b.id % 3000) * interval '1 day', b.id % 50 = 0
+FROM blob b, people
 """
 _CHUNKS = """
 INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, elements, text,
@@ -122,10 +114,13 @@ CROSS JOIN LATERAL (
 def seed(connection: Connection, *, chunks: int, documents: int, words: Sequence[str]) -> None:
     """Fill an empty database at head, in set statements."""
     connection.execute(text(_PEOPLE), {"people": PEOPLE})
-    connection.execute(text(_SOURCE))
+    connection.execute(text(_TEAM))
     connection.execute(text(_BLOBS), {"documents": documents})
     connection.execute(text(_DOCUMENTS), {"people": PEOPLE})
-    connection.execute(text(_READERS))
+    made = list(connection.execute(text("SELECT id FROM document")).scalars())
+    # Who reads what is the access rules' own statement.
+    for statement in shares.reader_statements(made):
+        connection.execute(statement)
     for first in range(0, chunks, BATCH):
         last = min(first + BATCH, chunks) - 1
         connection.execute(
@@ -149,7 +144,11 @@ class RandomVectors:
 
 async def latencies(url: str, queries: Sequence[str]) -> list[float]:
     """Milliseconds of each search, as the first person."""
-    engine = create_async_engine(url, poolclass=NullPool)
+    # The API's statement limit, so that a search over it fails here as it would there.
+    limit = Settings.model_fields["db_statement_timeout_ms"].default
+    engine = create_async_engine(
+        url, poolclass=NullPool, connect_args={"options": f"-c statement_timeout={limit}"}
+    )
     settings = Settings(store_dir=ROOT, cursor_secret=secrets.token_hex())
     taken = []
     try:
@@ -157,8 +156,7 @@ async def latencies(url: str, queries: Sequence[str]) -> list[float]:
             person = (await connection.execute(text("SELECT min(id) FROM person"))).scalar_one()
         for q in queries:
             async with AsyncSession(engine) as session:
-                repo = SqlSearchRepo(session, statement_timeout_ms=settings.db_statement_timeout_ms)
-                service = SearchService(repo, RandomVectors(), settings)
+                service = SearchService(SqlSearchRepo(session), RandomVectors(), settings)
                 started = time.perf_counter()
                 await service.search(person, SearchParams(q=q))
                 taken.append((time.perf_counter() - started) * 1000)
