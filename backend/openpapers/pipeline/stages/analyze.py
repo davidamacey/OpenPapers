@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ...clients.engine import Attachment, EnginePage
+from ...clients.engine_models import Attachment, PageSummary
 from ...clients.errors import Permanent
 from ...services.mail import StoredAttachment, StoredMail, load_mail, save_mail
 from ..context import Context
@@ -16,7 +16,7 @@ MAX_ATTACHMENTS = 200
 MAX_DEPTH = 3
 
 
-def _page_row(page: EnginePage, before: PageRow | None, *, after_ocr: bool) -> PageRow:
+def _page_row(page: PageSummary, before: PageRow | None, *, after_ocr: bool) -> PageRow:
     source = "pdf" if page.has_text else "none"
     state = "not_needed" if page.has_text else "pending"
     if after_ocr:
@@ -53,7 +53,7 @@ def _placed(context: Context, attachment: Attachment) -> StoredAttachment:
     path = context.paths.blob(attachment.sha256)
     try:
         stored = context.engine.store(path)
-        mime, kind, size = stored.mime, stored.kind, stored.size
+        mime, kind, size = stored.mime, stored.kind.value, stored.size
     except Permanent as error:
         if error.code.startswith("engine_"):
             raise
@@ -92,7 +92,8 @@ def unpack_email(context: Context, blob: BlobFacts) -> None:
     """Headers, body and attachments, saved next to the other derived files."""
     mail = context.engine.mail(blob.hex)
     saved = StoredMail(
-        headers=mail.headers,
+        # The wire names: "from" is not a Python name.
+        headers=mail.headers.model_dump(by_alias=True),
         body_html_path=mail.body_html_path,
         attachments=[_placed(context, a) for a in mail.attachments[:MAX_ATTACHMENTS]],
     )

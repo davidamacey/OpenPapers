@@ -24,7 +24,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openpapers import ocr_plugin
-from openpapers.clients.engine import AnalyzeResult, MailResult, StoreResult
+from openpapers.clients.engine_models import AnalyzeOutput, Kind, MailOutput, StoreOutput
 from openpapers.clients.errors import Busy, Permanent, Transient
 from openpapers.clients.process import Finished
 from openpapers.pipeline import codec, embedder, runner, slots
@@ -200,6 +200,23 @@ class MemoryRecords:
         return 0
 
 
+def _mail(
+    attachments: Sequence[Mapping[str, str]] = (),
+    *,
+    sender: str | None = None,
+    subject: str | None = None,
+    body_html_path: str | None = None,
+) -> MailOutput:
+    headers: dict[str, object] = {"from": sender, "subject": subject, "date": None}
+    return MailOutput.model_validate(
+        {
+            "headers": headers | {"to": [], "cc": [], "message_id": None},
+            "body_html_path": body_html_path,
+            "attachments": list(attachments),
+        }
+    )
+
+
 class FakeEngine:
     """Answers ``analyze``, ``store`` and ``mail`` from what a test sets."""
 
@@ -208,22 +225,23 @@ class FakeEngine:
         self.pages = [{"n": 1, "w_pt": 600.0, "h_pt": 800.0, "has_text": True}]
         self.sha256 = SHA.hex()
         self.kind = "pdf"
-        self.mail_result = MailResult()
+        self.mail_result = _mail()
         self.refuses = False
 
-    def store(self, path: Path) -> StoreResult:
+    def store(self, path: Path) -> StoreOutput:
         self.calls.append("store")
         if self.refuses:
             raise Permanent("encrypted")
-        return StoreResult(
-            sha256=self.sha256, size=10, mime="application/pdf", kind=self.kind, existed=False
+        return StoreOutput(
+            sha256=self.sha256, size=10, mime="application/pdf", kind=Kind(self.kind), existed=False
         )
 
-    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeResult:
+    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeOutput:
         self.calls.append("analyze view" if source_view else "analyze")
-        return AnalyzeResult.model_validate({"pages": self.pages, "phash": -1})
+        pages = [{"chars": 0, "rotation": 0} | page for page in self.pages]
+        return AnalyzeOutput.model_validate({"pages": pages, "derived": [], "phash": -1})
 
-    def mail(self, sha256: str) -> MailResult:
+    def mail(self, sha256: str) -> MailOutput:
         self.calls.append("mail")
         return self.mail_result
 
@@ -351,7 +369,7 @@ def test_a_permanent_failure_uses_up_the_attempts_and_fails_the_blob(tmp_path: P
 
 
 class Unreachable(FakeEngine):
-    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeResult:
+    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeOutput:
         raise Transient("engine_internal")
 
 
@@ -368,7 +386,7 @@ def test_a_transient_failure_waits_for_the_retry_and_then_fails(tmp_path: Path) 
 
 
 class Broken(FakeEngine):
-    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeResult:
+    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeOutput:
         raise KeyError("a bug")
 
 
@@ -414,12 +432,29 @@ def test_an_upload_whose_bytes_are_not_the_blobs_is_refused(tmp_path: Path) -> N
     records = MemoryRecords(_blob(state="new"))
     engine = FakeEngine()
     engine.sha256 = "00" * 32
-    _upload(tmp_path)
+    upload = _upload(tmp_path)
 
     runner.store_upload(_context(tmp_path, records, engine), SHA.hex(), "abc.part")
 
     assert records.errors[1, "store"] == "hash_mismatch"
     assert records.blobs[1].state == "failed"
+    # Only success removes it: the sweep sets a refused upload aside.
+    assert upload.exists()
+
+
+class DroppedDatabase(MemoryRecords):
+    def set_content(self, blob_id: int, *, mime: str, kind: str, size: int) -> None:
+        raise Transient("database")
+
+
+def test_an_upload_is_kept_until_the_blob_row_knows_what_it_is(tmp_path: Path) -> None:
+    records = DroppedDatabase(_blob(kind="other", state="new"))
+    upload = _upload(tmp_path)
+
+    with pytest.raises(Transient):
+        runner.store_upload(_context(tmp_path, records, FakeEngine()), SHA.hex(), "abc.part")
+
+    assert upload.exists()
 
 
 def test_a_staging_name_is_never_a_path(tmp_path: Path) -> None:
@@ -431,11 +466,8 @@ def test_an_email_attachment_becomes_a_child_blob_that_is_analysed(tmp_path: Pat
     records = MemoryRecords(_blob(kind="email"))
     engine = FakeEngine()
     engine.pages = []
-    engine.mail_result = MailResult.model_validate(
-        {
-            "headers": {"subject": "Invoice"},
-            "attachments": [{"sha256": "11" * 32, "filename": "a.pdf", "mime": "application/pdf"}],
-        }
+    engine.mail_result = _mail(
+        [{"sha256": "11" * 32, "filename": "a.pdf", "mime": "application/pdf"}], subject="Invoice"
     )
     engine.sha256 = "11" * 32
     queued = Queue()
@@ -464,9 +496,7 @@ def test_an_attachment_the_engine_cannot_type_does_not_fail_the_email(
     engine.refuses = refused
     # A message with few header lines looks like text to the sniffer.
     engine.kind = "text"
-    engine.mail_result = MailResult.model_validate(
-        {"attachments": [{"sha256": "11" * 32, "filename": "a", "mime": mime}]}
-    )
+    engine.mail_result = _mail([{"sha256": "11" * 32, "filename": "a", "mime": mime}])
     context = _context(tmp_path, records, engine)
     part = context.paths.blob("11" * 32)
     part.parent.mkdir(parents=True)
@@ -898,9 +928,7 @@ def test_the_api_reads_what_the_pipeline_kept_of_an_email(tmp_path: Path) -> Non
     engine = FakeEngine()
     engine.pages = []
     body = f"derived/{SHA.hex()}/mail/body.html"
-    engine.mail_result = MailResult.model_validate(
-        {"headers": {"subject": "Invoice"}, "body_html_path": body}
-    )
+    engine.mail_result = _mail(sender="a sender", subject="Invoice", body_html_path=body)
     context = _context(tmp_path, records, engine)
     (tmp_path / body).parent.mkdir(parents=True)
     (tmp_path / body).write_text("<p>Hello</p>")
@@ -909,7 +937,8 @@ def test_the_api_reads_what_the_pipeline_kept_of_an_email(tmp_path: Path) -> Non
 
     stored = load_mail(tmp_path, SHA, 1)
     assert stored is not None
-    assert (stored.headers, stored.attachments) == ({"subject": "Invoice"}, [])
+    assert (stored.headers["from"], stored.headers["subject"]) == ("a sender", "Invoice")
+    assert stored.attachments == []
     assert body_html(tmp_path, stored) == "<p>Hello</p>"
     assert load_mail(tmp_path, bytes(32), 1) is None
 
