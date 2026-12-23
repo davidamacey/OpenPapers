@@ -90,6 +90,8 @@ case "${1:-}" in
         }
         folder="${3:-$work/tokens}" file="${4:-$2}"
         [[ -d "$folder" ]] || install -d -m 700 "$folder"
+        # A file left from an earlier demo holds a token that died with that demo's database.
+        rm -f "${folder:?}/$file"
         timeout 120 "${stack[@]}" run --rm --no-deps -T \
             -v "$folder:/tokens" api python scripts/make_service_token.py create "$2" \
             --out "/tokens/$file"
