@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import PersonRef
 from .documents import BlobKind, Scope
 
 # Left, top, right, bottom of a region, top-left origin, each 0 to 1 of the page.
@@ -43,6 +44,9 @@ class DocumentRef(BaseModel):
     id: UUID
     title: str
     kind: BlobKind
+    # The document's own date, and whose it is.
+    doc_date: date | None
+    owner: PersonRef
 
 
 class SearchHit(BaseModel):

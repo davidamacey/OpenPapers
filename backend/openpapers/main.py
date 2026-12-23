@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from . import __version__
+from .auth import gate
 from .clients.anthropic_llm import AnthropicLlm
 from .errors import PapersError, bad_request, busy
 from .resources import Resources, build_resources
@@ -58,6 +59,9 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         )
         # httpx logs every request at INFO, addresses included.
         logging.getLogger("httpx").setLevel(logging.WARNING)
+        # Refuses the start of a gate set up without its locks.
+        current = app.state.settings
+        app.state.gate_secret = gate.load_secret(current) if current.auth == "gate" else None
         app.state.llm = AnthropicLlm(app.state.settings)
         try:
             if resources is not None:

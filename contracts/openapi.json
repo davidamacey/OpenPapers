@@ -86,6 +86,56 @@
         "title": "CiteEvent",
         "type": "object"
       },
+      "DeletedPage": {
+        "description": "Removals, oldest change first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeletedRef"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DeletedPage",
+        "type": "object"
+      },
+      "DeletedRef": {
+        "description": "A document to forget: deleted, trashed, marked sensitive or no longer the household's.",
+        "properties": {
+          "external_id": {
+            "format": "uuid",
+            "title": "External Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_id",
+          "updated_at"
+        ],
+        "title": "DeletedRef",
+        "type": "object"
+      },
       "DeltaEvent": {
         "description": "More of the answer's text.",
         "properties": {
@@ -448,6 +498,18 @@
       "DocumentRef": {
         "description": "The document a hit or a citation is in.",
         "properties": {
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -465,6 +527,9 @@
             "title": "Kind",
             "type": "string"
           },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -473,7 +538,9 @@
         "required": [
           "id",
           "title",
-          "kind"
+          "kind",
+          "doc_date",
+          "owner"
         ],
         "title": "DocumentRef",
         "type": "object"
@@ -498,7 +565,11 @@
               "forbidden",
               "too_large",
               "duplicate",
-              "busy"
+              "busy",
+              "on_behalf_of_required",
+              "on_behalf_of_invalid",
+              "on_behalf_of_not_allowed",
+              "on_behalf_of_read_only"
             ],
             "title": "Code",
             "type": "string"
@@ -539,7 +610,11 @@
               "forbidden",
               "too_large",
               "duplicate",
-              "busy"
+              "busy",
+              "on_behalf_of_required",
+              "on_behalf_of_invalid",
+              "on_behalf_of_not_allowed",
+              "on_behalf_of_read_only"
             ],
             "title": "Code",
             "type": "string"
@@ -639,6 +714,248 @@
           "owner"
         ],
         "title": "Facets",
+        "type": "object"
+      },
+      "FeedAsset": {
+        "description": "One document with its passages.",
+        "properties": {
+          "captured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "content_sha256": {
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "external_id": {
+            "format": "uuid",
+            "title": "External Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "document",
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/FeedLink"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/FeedTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "external_id",
+          "kind",
+          "title",
+          "captured_at",
+          "link",
+          "content_sha256",
+          "tracks"
+        ],
+        "title": "FeedAsset",
+        "type": "object"
+      },
+      "FeedItem": {
+        "description": "One passage, with where it is on its first page.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "origin": {
+            "const": "model",
+            "title": "Origin",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "region": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Region",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "label",
+          "page",
+          "region",
+          "origin"
+        ],
+        "title": "FeedItem",
+        "type": "object"
+      },
+      "FeedLink": {
+        "description": "Where the document opens in the app: ``?page=<n>&region=<x0,y0,x1,y1>`` shows a passage.",
+        "properties": {
+          "page_path": {
+            "title": "Page Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page_path"
+        ],
+        "title": "FeedLink",
+        "type": "object"
+      },
+      "FeedPage": {
+        "description": "Documents, oldest change first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedRef"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "FeedPage",
+        "type": "object"
+      },
+      "FeedRef": {
+        "description": "A document that is in the feed; ``fingerprint`` changes when it does.",
+        "properties": {
+          "external_id": {
+            "format": "uuid",
+            "title": "External Id",
+            "type": "string"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "kind": {
+            "const": "document",
+            "title": "Kind",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_id",
+          "kind",
+          "fingerprint",
+          "updated_at"
+        ],
+        "title": "FeedRef",
+        "type": "object"
+      },
+      "FeedTrack": {
+        "description": "The passages of one kind.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "table",
+              "ocr",
+              "email"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "model",
+          "items"
+        ],
+        "title": "FeedTrack",
+        "type": "object"
+      },
+      "GrantedPerson": {
+        "description": "A person the program may act for.",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "GrantedPerson",
         "type": "object"
       },
       "Health": {
@@ -809,6 +1126,42 @@
         "title": "PageList",
         "type": "object"
       },
+      "PageText": {
+        "description": "The words of a few pages; a page without any has no item.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PageTextItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PageText",
+        "type": "object"
+      },
+      "PageTextItem": {
+        "description": "The words of one page, in reading order.",
+        "properties": {
+          "page_no": {
+            "title": "Page No",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page_no",
+          "text"
+        ],
+        "title": "PageTextItem",
+        "type": "object"
+      },
       "PersonRef": {
         "description": "A person as others see them.",
         "properties": {
@@ -827,6 +1180,26 @@
           "name"
         ],
         "title": "PersonRef",
+        "type": "object"
+      },
+      "PrincipalRef": {
+        "description": "The program.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PrincipalRef",
         "type": "object"
       },
       "SearchFilters": {
@@ -1352,6 +1725,41 @@
           "next_cursor"
         ],
         "title": "VersionList",
+        "type": "object"
+      },
+      "Whoami": {
+        "description": "What a token is and may do.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/GrantedPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "principal": {
+            "$ref": "#/components/schemas/PrincipalRef"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "principal",
+          "scopes",
+          "expires_at",
+          "people"
+        ],
+        "title": "Whoami",
         "type": "object"
       }
     }
@@ -2662,6 +3070,100 @@
         ]
       }
     },
+    "/v1/documents/{document_id}/text": {
+      "get": {
+        "description": "The words of at most 3 pages, at most 12,000 characters.",
+        "operationId": "get_page_text",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "First",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "last",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageText"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Page Text",
+        "tags": [
+          "pages"
+        ]
+      }
+    },
     "/v1/documents/{document_id}/versions": {
       "get": {
         "description": "The contents the document has held.",
@@ -3296,15 +3798,40 @@
     },
     "/v1/service/whoami": {
       "get": {
+        "description": "The program, its scopes and whom it may act for.",
         "operationId": "whoami",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Whoami"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3440,15 +3967,80 @@
     },
     "/v1/session/gate": {
       "post": {
+        "description": "Exchange what the gate says about a visitor for a session token.",
         "operationId": "sign_in_from_gate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-gate-secret",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X Gate Secret",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "remote-user",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Remote User",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "remote-email",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Remote Email",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "remote-name",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Remote Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "remote-groups",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Remote Groups",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3461,7 +4053,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Sign in from gate",
+        "summary": "Sign In From Gate",
         "tags": [
           "session"
         ]
@@ -3613,15 +4205,86 @@
     },
     "/v1/suite/assets": {
       "get": {
+        "description": "The household's documents, oldest change first.",
         "operationId": "list_suite_assets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "updated_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Updated Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/FeedPage"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3634,7 +4297,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List suite assets",
+        "summary": "List Suite Assets",
         "tags": [
           "suite"
         ]
@@ -3642,15 +4305,50 @@
     },
     "/v1/suite/assets/{asset_id}": {
       "get": {
+        "description": "One document with its passages.",
         "operationId": "get_suite_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/FeedAsset"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3663,7 +4361,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get suite asset",
+        "summary": "Get Suite Asset",
         "tags": [
           "suite"
         ]
@@ -3671,15 +4369,46 @@
     },
     "/v1/suite/assets/{asset_id}/thumbnail": {
       "get": {
+        "description": "The first page as a small JPEG.",
         "operationId": "get_suite_thumbnail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
-              }
+              "image/jpeg": {}
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3692,7 +4421,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get suite thumbnail",
+        "summary": "Get Suite Thumbnail",
         "tags": [
           "suite"
         ]
@@ -3700,15 +4429,86 @@
     },
     "/v1/suite/deleted": {
       "get": {
+        "description": "Documents to forget, oldest change first.",
         "operationId": "list_suite_deleted",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedPage"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3721,7 +4521,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List suite deleted",
+        "summary": "List Suite Deleted",
         "tags": [
           "suite"
         ]

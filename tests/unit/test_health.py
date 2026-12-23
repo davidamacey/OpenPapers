@@ -31,7 +31,6 @@ def test_healthz_answers_ok(client: TestClient) -> None:
     ("method", "path"),
     [
         ("GET", "/v1/status"),
-        ("POST", "/v1/session/gate"),
         ("GET", "/v1/documents/01890000-0000-7000-8000-000000000000/email"),
         ("GET", "/v1/links"),
     ],

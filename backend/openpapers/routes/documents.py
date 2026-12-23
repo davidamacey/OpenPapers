@@ -14,7 +14,7 @@ from ..schemas import documents as wire
 from ..services import documents, uploads
 from ..services.context import Paging
 from ..services.people import Actor
-from .deps import REFUSALS, Db, Me, Paged, Signed, Store
+from .deps import REFUSALS, Db, Me, Paged, Reader, ReaderContext, Signed, Store
 from .uploads import MULTIPART_BODY, upload_of
 
 router = APIRouter(prefix="/v1", tags=["documents"], responses=REFUSALS)
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/v1", tags=["documents"], responses=REFUSALS)
 
 @router.get("/documents", operation_id="list_documents")
 async def list_documents(
-    signed: Signed, query: Annotated[wire.LibraryQuery, Query()]
+    signed: ReaderContext, query: Annotated[wire.LibraryQuery, Query()]
 ) -> wire.DocumentList:
     """What the person may read, newest first."""
     wanted = ListFilter(
@@ -32,7 +32,7 @@ async def list_documents(
 
 
 @router.get("/documents/{document_id}", operation_id="get_document")
-async def get_document(document_id: UUID, actor: Me, db: Db) -> wire.Document:
+async def get_document(document_id: UUID, actor: Reader, db: Db) -> wire.Document:
     """One document."""
     return await documents.get_document(db, actor, document_id)
 

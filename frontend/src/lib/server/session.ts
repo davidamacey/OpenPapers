@@ -1,7 +1,9 @@
 // Provenance: adapted from OpenSuite's frontend/src/lib/server/session.ts (commit 4752f1a).
 import type { RequestEvent } from '@sveltejs/kit';
 import { callApi, refusalOf } from './api';
-import { clearSession, sessionToken, setSession } from './cookie';
+import { clearSession, gateMark, sessionToken, setSession } from './cookie';
+import { GATE_HEADERS, identityMark } from './gate';
+import { pick } from './proxy';
 
 export type SignIn = { ok: true } | { ok: false; status: number; message: string };
 
@@ -25,6 +27,27 @@ export async function signIn(
   const session = (await answer.json()) as { token: string; expires_at: string };
   setSession(event, session.token, session.expires_at);
   return { ok: true };
+}
+
+/**
+ * Make the session belong to whom the gate vouches for. Nothing happens while the visitor and their
+ * groups stay the same; anybody else never gets the session that is there.
+ */
+export async function gateSignIn(event: RequestEvent): Promise<void> {
+  const mark = identityMark(event.request.headers);
+  if (sessionToken(event.cookies) && gateMark(event.cookies) === mark) return;
+  await signOut(event);
+  const answer = await callApi(event, '/v1/session/gate', {
+    method: 'POST',
+    headers: pick(event.request.headers, GATE_HEADERS),
+    anonymous: true
+  });
+  if (!answer.ok) {
+    console.error(`the API refused the gate's sign-in with ${answer.status}`);
+    return;
+  }
+  const session = (await answer.json()) as { token: string; expires_at: string };
+  setSession(event, session.token, session.expires_at, mark);
 }
 
 export async function signOut(event: RequestEvent): Promise<void> {

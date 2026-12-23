@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from ..repos.search import SqlSearchRepo
 from ..schemas.search import SearchOut, SearchParams
 from ..services.search import SearchRepo, SearchService, Vectors
-from .deps import REFUSALS, Db, Me, Store
+from .deps import REFUSALS, Db, Searcher, Store
 
 router = APIRouter(prefix="/v1", tags=["search"], responses=REFUSALS)
 
@@ -19,9 +19,9 @@ def query_vectors() -> Vectors | None:
     return None
 
 
-def search_repo(db: Db) -> SearchRepo:
-    """The queries on this request's session."""
-    return SqlSearchRepo(db)
+def search_repo(db: Db, actor: Searcher) -> SearchRepo:
+    """The queries on this request's session; a program sees only what may leave the house."""
+    return SqlSearchRepo(db, outward=actor.delegated)
 
 
 def search_service(
@@ -37,6 +37,8 @@ Search = Annotated[SearchService, Depends(search_service)]
 
 
 @router.get("/search", operation_id="search")
-async def search(actor: Me, params: Annotated[SearchParams, Query()], service: Search) -> SearchOut:
+async def search(
+    actor: Searcher, params: Annotated[SearchParams, Query()], service: Search
+) -> SearchOut:
     """Pages that match, best first."""
     return await service.search(actor.id, params)

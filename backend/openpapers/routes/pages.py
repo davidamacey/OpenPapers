@@ -11,13 +11,13 @@ from fastapi.responses import FileResponse
 
 from ..schemas import documents as wire
 from ..services import files, pages
-from .deps import REFUSALS, Paged, Signed
+from .deps import REFUSALS, Paged, ReaderContext
 
 router = APIRouter(prefix="/v1", tags=["pages"], responses=REFUSALS)
 
 
 @router.get("/documents/{document_id}/pages", operation_id="list_pages")
-async def list_pages(document_id: UUID, signed: Signed, page: Paged) -> wire.PageList:
+async def list_pages(document_id: UUID, signed: ReaderContext, page: Paged) -> wire.PageList:
     """Page sizes, text source and OCR state."""
     return await pages.list_pages(signed, document_id, page)
 
@@ -31,7 +31,7 @@ async def list_pages(document_id: UUID, signed: Signed, page: Paged) -> wire.Pag
 async def get_page_image(
     document_id: UUID,
     page_no: Annotated[int, PathParam(ge=1, le=1_000_000)],
-    signed: Signed,
+    signed: ReaderContext,
     size: files.ImageSize = "page",
     if_none_match: Annotated[str, Header()] = "",
 ) -> Response:

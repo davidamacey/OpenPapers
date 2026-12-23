@@ -9,6 +9,7 @@ from . import (
     documents,
     files,
     links,
+    page_text,
     pages,
     public,
     search,
@@ -23,7 +24,6 @@ from . import (
 )
 
 ROUTERS: tuple[APIRouter, ...] = (
-    session.gate_router,
     files.email_router,
     status.router,
     session.router,
@@ -31,6 +31,7 @@ ROUTERS: tuple[APIRouter, ...] = (
     documents.router,
     files.router,
     pages.router,
+    page_text.router,
     shares.router,
     search.router,
     ask.router,

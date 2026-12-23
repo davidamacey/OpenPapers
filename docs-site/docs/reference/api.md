@@ -31,6 +31,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/documents/{document_id}/shares` | Who the document is shared with. | none |
 | POST | `/v1/documents/{document_id}/shares` | Share with a person or a team. | none |
 | DELETE | `/v1/documents/{document_id}/shares` | Take back the share of one person or team. | `person_id` (optional), `team` (optional) |
+| GET | `/v1/documents/{document_id}/text` | The words of at most 3 pages, at most 12,000 characters. | `first` (optional), `last` (optional) |
 | GET | `/v1/documents/{document_id}/versions` | The contents the document has held. | `cursor` (optional), `limit` (optional) |
 | POST | `/v1/documents/{document_id}/versions` | A new content for the document. | none |
 | GET | `/v1/links` | List links | none |
@@ -41,19 +42,19 @@ Who may call a route is described on the [security page](../architecture/securit
 | POST | `/v1/public/links/{token}/open` | Open link | none |
 | GET | `/v1/public/links/{token}/pages/{page_no}/image` | Get linked page image | none |
 | GET | `/v1/search` | Pages that match, best first. | `scope` (optional), `tag` (optional), `kind` (optional), `owner` (optional), `from` (optional), `to` (optional), `document` (optional), `q`, `cursor` (optional), `limit` (optional) |
-| GET | `/v1/service/whoami` | Whoami | none |
+| GET | `/v1/service/whoami` | The program, its scopes and whom it may act for. | none |
 | POST | `/v1/session` | Exchange a name and password for a session token. | none |
 | DELETE | `/v1/session` | End the session. | none |
-| POST | `/v1/session/gate` | Sign in from gate | none |
+| POST | `/v1/session/gate` | Exchange what the gate says about a visitor for a session token. | none |
 | GET | `/v1/sources` | List sources | none |
 | POST | `/v1/sources` | Add source | none |
 | PATCH | `/v1/sources/{source_id}` | Change source | none |
 | POST | `/v1/sources/{source_id}/scan` | Scan source | none |
 | GET | `/v1/status` | Pipeline status | none |
-| GET | `/v1/suite/assets` | List suite assets | none |
-| GET | `/v1/suite/assets/{asset_id}` | Get suite asset | none |
-| GET | `/v1/suite/assets/{asset_id}/thumbnail` | Get suite thumbnail | none |
-| GET | `/v1/suite/deleted` | List suite deleted | none |
+| GET | `/v1/suite/assets` | The household's documents, oldest change first. | `updated_since` (optional), `cursor` (optional), `limit` (optional) |
+| GET | `/v1/suite/assets/{asset_id}` | One document with its passages. | none |
+| GET | `/v1/suite/assets/{asset_id}/thumbnail` | The first page as a small JPEG. | none |
+| GET | `/v1/suite/deleted` | Documents to forget, oldest change first. | `since` (optional), `cursor` (optional), `limit` (optional) |
 | GET | `/v1/tag-rules` | List tag rules | none |
 | POST | `/v1/tag-rules` | Add tag rule | none |
 | PATCH | `/v1/tag-rules/{rule_id}` | Change tag rule | none |

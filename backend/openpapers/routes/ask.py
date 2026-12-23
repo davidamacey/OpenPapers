@@ -11,16 +11,17 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from ..clients.anthropic_llm import AnthropicLlm
 from ..schemas.ask import AskEvent, AskIn
 from ..services.ask import AskService, AuditLog
-from .deps import REFUSALS, Me, Store
+from .deps import REFUSALS, Searcher, Store
 from .search import Search
 
 router = APIRouter(prefix="/v1", tags=["ask"], responses=REFUSALS)
 
 
-def ask_service(request: Request, search: Search, resources: Store) -> AskService:
+def ask_service(request: Request, search: Search, resources: Store, actor: Searcher) -> AskService:
     """The service of one request, on the process's one model client."""
     llm: AnthropicLlm = request.app.state.llm
-    return AskService(search, llm, AuditLog(resources.sessions_db), resources.settings)
+    audit = AuditLog(resources.sessions_db, actor.principal_id)
+    return AskService(search, llm, audit, resources.settings)
 
 
 @router.post(
@@ -30,7 +31,7 @@ def ask_service(request: Request, search: Search, resources: Store) -> AskServic
     responses={200: {"model": AskEvent}},
 )
 async def ask(
-    body: AskIn, actor: Me, service: Annotated[AskService, Depends(ask_service)]
+    body: AskIn, actor: Searcher, service: Annotated[AskService, Depends(ask_service)]
 ) -> AsyncIterable[ServerSentEvent]:
     """The answer as server-sent events: citations, delta, cite, done or error."""
     async for event in service.ask(actor, body):

@@ -6,6 +6,7 @@
 !engine/
 !scripts/fetch_pdfium.sh
 !scripts/add_person.py
+!scripts/make_service_token.py
 engine/target/
 **/__pycache__
 **/*.pyc

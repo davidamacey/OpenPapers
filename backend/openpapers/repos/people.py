@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, insert, select
+from sqlalchemy import Row, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import Person, Team, TeamMember
@@ -24,6 +24,7 @@ _COLUMNS = (
     Person.ask_enabled,
     Person.disabled_at,
     Person.password_argon2,
+    Person.subject,
 )
 
 
@@ -35,7 +36,26 @@ class NewPerson:
     display_name: str
     email: str | None
     role: str
-    password_argon2: str
+    password_argon2: str | None
+
+
+def by_email_statement(email: str) -> Query:
+    """Q-adopt (``ix_person_email_lower``)."""
+    return (
+        select(*_COLUMNS)
+        .where(func.lower(Person.email) == email.lower())
+        .order_by(Person.id)
+        .limit(1)
+    )
+
+
+def teams_statement(person_id: int) -> Query:
+    """The keys of a person's teams (``pk_team_member``; two teams)."""
+    return (
+        select(Team.key)
+        .join(TeamMember, TeamMember.team_id == Team.id)
+        .where(TeamMember.person_id == person_id)
+    )
 
 
 def by_subject_statement(subject: str) -> Query:
@@ -63,6 +83,11 @@ async def by_subject(session: AsyncSession, subject: str) -> Row[Any] | None:
     return (await session.execute(by_subject_statement(subject))).first()
 
 
+async def by_email(session: AsyncSession, email: str) -> Row[Any] | None:
+    """The oldest account with this e-mail, whatever the case."""
+    return (await session.execute(by_email_statement(email))).first()
+
+
 async def by_public_id(session: AsyncSession, public_id: UUID) -> Row[Any] | None:
     """A person by the id the wire knows."""
     return (await session.execute(by_public_id_statement(public_id))).first()
@@ -88,4 +113,30 @@ async def join_team(session: AsyncSession, person_id: int, key: str) -> None:
     """Put a person into a team."""
     await session.execute(
         insert(TeamMember).values(team_id=await team_id(session, key), person_id=person_id)
+    )
+
+
+async def public_id(session: AsyncSession, person_id: int) -> UUID:
+    """The id the wire knows (``pk_person``)."""
+    statement = select(Person.public_id).where(Person.id == person_id)
+    found: UUID = (await session.execute(statement)).scalar_one()
+    return found
+
+
+async def change(session: AsyncSession, person_id: int, **values: str) -> None:
+    """Set columns of an account (``pk_person``)."""
+    await session.execute(update(Person).where(Person.id == person_id).values(**values))
+
+
+async def teams_of(session: AsyncSession, person_id: int) -> set[str]:
+    """The keys of the person's teams."""
+    return set((await session.execute(teams_statement(person_id))).scalars())
+
+
+async def leave_team(session: AsyncSession, person_id: int, key: str) -> None:
+    """Take a person out of a team (``pk_team_member``)."""
+    await session.execute(
+        delete(TeamMember).where(
+            TeamMember.team_id == await team_id(session, key), TeamMember.person_id == person_id
+        )
     )

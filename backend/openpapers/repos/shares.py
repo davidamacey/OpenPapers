@@ -6,7 +6,20 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from sqlalchemy import CompoundSelect, Delete, Insert, Row, and_, delete, insert, or_, select, union
+from sqlalchemy import (
+    CompoundSelect,
+    Delete,
+    Insert,
+    Row,
+    and_,
+    delete,
+    exists,
+    func,
+    insert,
+    or_,
+    select,
+    union,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import DocReader, Document, Person, Share, Team, TeamMember
@@ -73,6 +86,24 @@ async def recompute_readers(session: AsyncSession, document_ids: Sequence[int] |
     removed, added = reader_statements(document_ids)
     await session.execute(removed)
     await session.execute(added)
+
+
+def opened_by_teams() -> Query:
+    """The documents a team opens, by visibility or by a share: whose readers change when
+    somebody joins or leaves a team."""
+    team_share = exists(
+        select(Share.document_id).where(
+            Share.document_id == Document.id, Share.team_id.is_not(None)
+        )
+    )
+    return select(Document.id).where(
+        or_(Document.visibility.in_(("family", "household")), team_share)
+    )
+
+
+async def allow_long(session: AsyncSession, timeout_ms: int) -> None:
+    """Raise the statement limit until this transaction ends (PostgreSQL ``set_config``)."""
+    await session.execute(select(func.set_config("statement_timeout", str(timeout_ms), True)))
 
 
 def opened_by_visibility() -> Query:

@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 
 from ..services import files
 from ._stub import stub_router
-from .deps import REFUSALS, Signed
+from .deps import REFUSALS, ReaderContext
 
 router = APIRouter(prefix="/v1", tags=["files"], responses=REFUSALS)
 
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/v1", tags=["files"], responses=REFUSALS)
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
 async def get_file(
-    document_id: UUID, signed: Signed, variant: files.Variant = "original"
+    document_id: UUID, signed: ReaderContext, variant: files.Variant = "original"
 ) -> FileResponse:
     """The original or the view PDF, with Range."""
     found = await files.document_file(signed, document_id, variant)

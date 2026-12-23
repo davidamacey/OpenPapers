@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.local import check_password, hash_password, subject_of
-from ..errors import PapersError
+from ..errors import PapersError, rate_limited, signin_required
 from ..repos import people, shares
 from ..resources import Resources
 from ..schemas.session import Me, Role, SessionIn, SessionOut
@@ -25,6 +25,13 @@ class Actor:
     email: str | None
     role: Role
     ask_enabled: bool
+    # The program that reads for this person; None for the person's own session.
+    principal_id: int | None = None
+
+    @property
+    def delegated(self) -> bool:
+        """Whether a program is reading: what may not leave the house is then left out."""
+        return self.principal_id is not None
 
     @property
     def is_admin(self) -> bool:
@@ -52,20 +59,16 @@ class NewAccount:
     email: str | None = None
 
 
-def _signin_required() -> PapersError:
-    return PapersError(401, "signin_required", "Please sign in.")
-
-
 async def actor_of(db: AsyncSession, resources: Resources, token: str | None) -> Actor:
     """The person of a live session whose account is not disabled."""
     public_id = await resources.sessions.resolve(token) if token else None
     if public_id is None:
-        raise _signin_required()
+        raise signin_required()
     row = await people.by_public_id(db, public_id)
     # The connection goes back to the pool before any body is read or sent.
     await db.commit()
     if row is None or row.disabled_at is not None:
-        raise _signin_required()
+        raise signin_required()
     return Actor(row.id, row.public_id, row.display_name, row.email, row.role, row.ask_enabled)
 
 
@@ -77,7 +80,7 @@ async def sign_in(
         raise PapersError(403, "forbidden", "Sign in through the gate.")
     wait = await resources.logins.hit(client)
     if wait is not None:
-        raise PapersError(429, "rate_limited", "Too many tries. Wait a moment.", retry_after=wait)
+        raise rate_limited(wait)
     row = await people.by_subject(db, subject_of(body.login))
     await db.commit()
     stored = row.password_argon2 if row is not None and row.disabled_at is None else None

@@ -13,11 +13,12 @@ from uuid import UUID
 from ..errors import not_found, not_ready
 from ..repos import documents, pages
 from .context import Context
-from .documents import readable
+from .documents import readable_content
 
 Variant = Literal["original", "view"]
 ImageSize = Literal["thumb", "page"]
-_PROTECT = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
+# A stored file is shown as data: never sniffed into something else, never run.
+PROTECT = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,7 @@ async def _first_file(*candidates: Path) -> Path:
 
 async def document_file(ctx: Context, public_id: UUID, variant: Variant) -> StoredFile:
     """The original, or the view PDF (the original itself when that is a PDF with text)."""
-    row = await readable(ctx.db, ctx.actor, public_id)
+    row = await readable_content(ctx.db, ctx.actor, public_id)
     name = await documents.filename(ctx.db, row.id, row.current_blob_id) or row.title
     await ctx.db.commit()
     store = ctx.resources.settings.store_dir
@@ -73,7 +74,7 @@ async def document_file(ctx: Context, public_id: UUID, variant: Variant) -> Stor
         path, media_type = await _first_file(*candidates), "application/pdf"
         name = f"{Path(name).stem}.pdf"
     headers = {
-        **_PROTECT,
+        **PROTECT,
         "Content-Disposition": disposition(media_type, name),
         "Cache-Control": "private, no-cache",
     }
@@ -82,7 +83,7 @@ async def document_file(ctx: Context, public_id: UUID, variant: Variant) -> Stor
 
 async def page_image(ctx: Context, public_id: UUID, page_no: int, size: ImageSize) -> StoredFile:
     """One page's JPEG; its ETag changes with the content and the recipe."""
-    row = await readable(ctx.db, ctx.actor, public_id)
+    row = await readable_content(ctx.db, ctx.actor, public_id)
     if not await pages.exists(ctx.db, row.current_blob_id, page_no):
         raise not_found()
     await ctx.db.commit()
@@ -90,7 +91,7 @@ async def page_image(ctx: Context, public_id: UUID, page_no: int, size: ImageSiz
     base = derived_dir(ctx.resources.settings.store_dir, row.sha256, row.recipe)
     path = await _first_file(base / folder / f"{page_no}.jpg")
     headers = {
-        **_PROTECT,
+        **PROTECT,
         "Cache-Control": "private, max-age=86400",
         "ETag": f'"{row.sha256.hex()}-r{row.recipe}-{size}-{page_no}"',
     }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
@@ -80,6 +81,15 @@ async def readable(
     return row
 
 
+async def readable_content(db: AsyncSession, actor: Actor, public_id: UUID) -> Row[Any]:
+    """:func:`readable` for who sends pages or bytes: a program gets them only of documents that
+    may leave the house."""
+    row = await documents.content(db, actor.id, public_id, outward=actor.delegated)
+    if row is None:
+        raise not_found()
+    return row
+
+
 async def view(db: AsyncSession, actor: Actor, row: Row[Any]) -> Document:
     """The wire form of one document."""
     name = await documents.filename(db, row.id, row.current_blob_id)
@@ -117,6 +127,7 @@ async def list_documents(
     ctx: Context, wanted: documents.ListFilter, paging: Paging
 ) -> DocumentList:
     """A page of what the person may read."""
+    wanted = replace(wanted, outward=ctx.actor.delegated)
     size = paging.limit or ctx.resources.settings.page_size
     after = _decode_after(ctx.resources, paging.cursor, wanted.sort)
     rows = await documents.list_page(ctx.db, ctx.actor.id, wanted, after, size + 1)

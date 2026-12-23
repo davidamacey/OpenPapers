@@ -206,7 +206,13 @@ def element_box(element: dict[str, Any]) -> Box:
 def document_ref(candidate: Candidate) -> DocumentRef:
     """What names a candidate's document on the wire."""
     return DocumentRef.model_validate(
-        {"id": candidate.document_public_id, "title": candidate.title, "kind": candidate.kind}
+        {
+            "id": candidate.document_public_id,
+            "title": candidate.title,
+            "kind": candidate.kind,
+            "doc_date": candidate.doc_date,
+            "owner": {"id": candidate.owner_public_id, "name": candidate.owner_name},
+        }
     )
 
 

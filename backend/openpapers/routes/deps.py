@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Annotated, Any
 
-from fastapi import Depends, Header, Query, Request
+from fastapi import Depends, Header, Query, Request, Security
+from fastapi.security import SecurityScopes
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth.on_behalf_of import HEADER, acting_for, as_itself, invalid
+from ..auth.service_tokens import Caller, is_service_token
+from ..errors import signin_required
 from ..resources import Resources
 from ..schemas.common import ErrorBody
 from ..services.context import Context, Paging
@@ -44,12 +48,47 @@ def bearer(authorization: Annotated[str, Header()] = "") -> str | None:
 Token = Annotated[str | None, Depends(bearer)]
 
 
-async def current_actor(db: Db, resources: Store, token: Token) -> Actor:
-    """The signed-in person, or 401."""
-    return await actor_of(db, resources, token)
+def named_people(request: Request) -> list[str]:
+    """The values of ``X-Suite-On-Behalf-Of``, as many as were sent."""
+    return request.headers.getlist(HEADER)
+
+
+Named = Annotated[list[str], Depends(named_people)]
+
+
+async def current_actor(
+    scopes: SecurityScopes, db: Db, resources: Store, token: Token, named: Named
+) -> Actor:
+    """The signed-in person, or the person a service token reads for.
+
+    A route that declares no scope is closed to service tokens.
+    """
+    if token is not None and is_service_token(token):
+        return await acting_for(db, resources, token, scopes.scopes, named)
+    actor = await actor_of(db, resources, token)
+    if named:
+        # A person cannot switch person: refused, not ignored.
+        raise invalid()
+    return actor
 
 
 Me = Annotated[Actor, Depends(current_actor)]
+# Also open to a program with the scope. One tuple of scopes per route: the dependency is then
+# resolved, and the request counted, once.
+Reader = Annotated[Actor, Security(current_actor, scopes=["docs:read"])]
+Searcher = Annotated[Actor, Security(current_actor, scopes=["search:read"])]
+
+
+def program(scope: str | None) -> Callable[..., Coroutine[Any, Any, Caller]]:
+    """A dependency for routes only programs call: a service token with ``scope``, acting for
+    nobody."""
+
+    async def caller(db: Db, resources: Store, token: Token, named: Named) -> Caller:
+        if token is None or not is_service_token(token):
+            raise signin_required()
+        return await as_itself(db, resources, token, scope, named)
+
+    return caller
 
 
 def context(actor: Me, db: Db, resources: Store) -> Context:
@@ -58,6 +97,14 @@ def context(actor: Me, db: Db, resources: Store) -> Context:
 
 
 Signed = Annotated[Context, Depends(context)]
+
+
+def reading_context(actor: Reader, db: Db, resources: Store) -> Context:
+    """The request of somebody who reads a document: a person, or a program for one."""
+    return Context(db, resources, actor)
+
+
+ReaderContext = Annotated[Context, Depends(reading_context)]
 
 
 def paging(
