@@ -39,6 +39,13 @@ pub(crate) enum Command {
         #[arg(long)]
         sha256: Sha256Hex,
     },
+    /// Write the grid of a spreadsheet blob, for the viewer.
+    Sheet {
+        #[arg(long)]
+        sha256: Sha256Hex,
+        #[arg(long)]
+        recipe: u16,
+    },
     /// List a folder's files against a manifest.
     Scan {
         #[arg(long)]

@@ -139,3 +139,18 @@ def test_the_limits_and_the_pdfium_folder_reach_the_engine(
     client.mail("ab" * 32)
 
     assert json.loads(seen.read_text()) == ["40", "9", "30", "1500", "/opt/pdfium/lib"]
+
+
+def test_sheet_asks_for_the_grid_of_a_blob(tmp_path: Path) -> None:
+    seen = tmp_path / "argv.json"
+    program = _program(
+        tmp_path,
+        f"open({str(seen)!r}, 'w').write(json.dumps(sys.argv[1:]))\n"
+        "print(json.dumps({'derived': ['derived/x/r2/sheet.json']}))",
+    )
+
+    result = _client(program).sheet("ab" * 32, 2)
+
+    assert result.derived == ["derived/x/r2/sheet.json"]
+    assert json.loads(seen.read_text())[-4:] == ["--sha256", "ab" * 32, "--recipe", "2"]
+    assert json.loads(seen.read_text())[0] == "sheet"

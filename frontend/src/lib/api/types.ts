@@ -51,6 +51,7 @@ export type DocumentDetail = DocumentCard & {
   sensitive: boolean;
   can_edit: boolean;
   can_manage: boolean;
+  has_sheet: boolean;
 };
 
 export type PageInfo = {

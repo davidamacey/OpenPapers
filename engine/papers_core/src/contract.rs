@@ -226,6 +226,33 @@ pub struct Geometry {
     pub pages: Vec<GeometryPage>,
 }
 
+/// One sheet of a workbook, cut to what the viewer draws.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Sheet {
+    /// Its name.
+    pub name: String,
+    /// The cells' texts, row by row from the first; a row ends at its last cell with text.
+    pub rows: Vec<Vec<String>>,
+    /// Rows the file's sheet has, up to its last cell with text.
+    pub total_rows: u32,
+    /// Columns the file's sheet has, likewise.
+    pub total_columns: u32,
+}
+
+/// The content of `sheet.json`: a workbook's sheets in order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SheetGrid {
+    /// The sheets that hold cells.
+    pub sheets: Vec<Sheet>,
+}
+
+/// `sheet`: the grid is written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SheetOutput {
+    /// The files written, relative to the store.
+    pub derived: Vec<String>,
+}
+
 /// One property per document, so that one schema file holds every type.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct EngineContract {
@@ -235,6 +262,10 @@ pub struct EngineContract {
     pub analyze: AnalyzeOutput,
     /// `mail`.
     pub mail: MailOutput,
+    /// `sheet`.
+    pub sheet: SheetOutput,
+    /// `sheet.json`.
+    pub sheet_grid: SheetGrid,
     /// One line of `scan`.
     pub scan: ScanEntry,
     /// `verify`.

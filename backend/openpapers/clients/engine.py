@@ -15,7 +15,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from .engine_models import AnalyzeOutput, MailOutput, StoreOutput
+from .engine_models import AnalyzeOutput, MailOutput, SheetOutput, StoreOutput
 from .errors import Permanent, Transient
 from .process import run_bounded
 
@@ -102,6 +102,10 @@ class EngineClient:
         return self._call(
             AnalyzeOutput, "analyze", "--sha256", sha256, "--recipe", str(recipe), *view
         )
+
+    def sheet(self, sha256: str, recipe: int) -> SheetOutput:
+        """The grid of a spreadsheet blob, written as ``sheet.json``."""
+        return self._call(SheetOutput, "sheet", "--sha256", sha256, "--recipe", str(recipe))
 
     def mail(self, sha256: str) -> MailOutput:
         """Headers, body and attachments of a stored e-mail."""

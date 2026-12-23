@@ -1,23 +1,17 @@
 /**
- * The grid of a spreadsheet, as `SheetView` expects it from the engine's `sheet` command (plan §6,
- * calamine; the command and its route are not built yet).
+ * The grid of a spreadsheet, as `GET /v1/documents/{id}/sheet` sends it (the engine's `sheet`
+ * command, plan §6).
  *
  * - `sheets`: in workbook order.
- * - `rows`: row by row, each cell as the text to show (formatted by the engine); rows may be of
- *   different lengths, and an empty cell is `""`.
+ * - `rows`: row by row, each cell as the text to show; rows may be of different lengths, and an
+ *   empty cell is `""`.
  * - `total_rows`, `total_columns`: the size of the sheet in the file. The engine sends at most
  *   `MAX_ROWS` rows of `MAX_COLUMNS` cells; a larger total says that the rest was left out.
  */
-export interface SheetGrid {
-  sheets: Sheet[];
-}
+import type { components } from '#lib/api/schema.d.ts';
 
-export interface Sheet {
-  name: string;
-  rows: string[][];
-  total_rows: number;
-  total_columns: number;
-}
+export type SheetGrid = components['schemas']['SheetGrid'];
+export type Sheet = components['schemas']['Sheet'];
 
 export const MAX_ROWS = 10_000;
 export const MAX_COLUMNS = 200;

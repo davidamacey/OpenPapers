@@ -67,6 +67,8 @@ class Document(DocumentCard):
     sensitive: bool
     can_edit: bool
     can_manage: bool
+    has_sheet: bool
+    """A spreadsheet: ``GET .../sheet`` has its cells once it is processed."""
 
 
 class DocumentChange(BaseModel):

@@ -24,7 +24,13 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openpapers import ocr_plugin
-from openpapers.clients.engine_models import AnalyzeOutput, Kind, MailOutput, StoreOutput
+from openpapers.clients.engine_models import (
+    AnalyzeOutput,
+    Kind,
+    MailOutput,
+    SheetOutput,
+    StoreOutput,
+)
 from openpapers.clients.errors import Busy, Permanent, Transient
 from openpapers.clients.process import Finished
 from openpapers.pipeline import codec, embedder, runner, slots
@@ -227,6 +233,7 @@ class FakeEngine:
         self.kind = "pdf"
         self.mail_result = _mail()
         self.refuses = False
+        self.no_grid = False
 
     def store(self, path: Path) -> StoreOutput:
         self.calls.append("store")
@@ -241,6 +248,12 @@ class FakeEngine:
         pages = [{"chars": 0, "rotation": 0} | page for page in self.pages]
         answer = {"pages": pages, "derived": [], "phash": -1, "minhash": None}
         return AnalyzeOutput.model_validate(answer)
+
+    def sheet(self, sha256: str, recipe: int) -> SheetOutput:
+        self.calls.append("sheet")
+        if self.no_grid:
+            raise Permanent("unreadable")
+        return SheetOutput(derived=[f"derived/{sha256}/r{recipe}/sheet.json"])
 
     def mail(self, sha256: str) -> MailOutput:
         self.calls.append("mail")
@@ -456,6 +469,49 @@ def test_an_upload_is_kept_until_the_blob_row_knows_what_it_is(tmp_path: Path) -
         runner.store_upload(_context(tmp_path, records, FakeEngine()), SHA.hex(), "abc.part")
 
     assert upload.exists()
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@pytest.mark.parametrize(
+    ("mime", "refused", "calls"),
+    [
+        (XLSX, False, ["analyze", "sheet"]),
+        ("application/vnd.oasis.opendocument.spreadsheet", False, ["analyze", "sheet"]),
+        # A workbook calamine cannot read still has its view PDF.
+        ("application/vnd.ms-excel", True, ["analyze", "sheet"]),
+        ("application/msword", False, ["analyze"]),
+    ],
+)
+def test_analyze_makes_the_grid_of_a_spreadsheet(
+    tmp_path: Path, mime: str, refused: bool, calls: list[str]
+) -> None:
+    records = MemoryRecords(replace(_blob(kind="office"), mime=mime))
+    engine = FakeEngine()
+    engine.pages = []
+    engine.no_grid = refused
+
+    runner.run_stage(_context(tmp_path, records, engine), 1, "analyze")
+
+    assert engine.calls == calls
+    assert records.states[1, "analyze"] == "done"
+
+
+class SlowGrid(FakeEngine):
+    def sheet(self, sha256: str, recipe: int) -> SheetOutput:
+        raise Transient("engine_internal")
+
+
+def test_a_grid_that_failed_for_now_is_tried_again(tmp_path: Path) -> None:
+    records = MemoryRecords(replace(_blob(kind="office"), mime=XLSX))
+    engine = SlowGrid()
+    engine.pages = []
+
+    with pytest.raises(Transient):
+        runner.run_stage(_context(tmp_path, records, engine), 1, "analyze")
+
+    assert records.states[1, "analyze"] != "done"
 
 
 def test_a_staging_name_is_never_a_path(tmp_path: Path) -> None:

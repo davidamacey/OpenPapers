@@ -162,6 +162,10 @@
             "title": "Filename",
             "type": "string"
           },
+          "has_sheet": {
+            "title": "Has Sheet",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -260,7 +264,8 @@
           "revision",
           "sensitive",
           "can_edit",
-          "can_manage"
+          "can_manage",
+          "has_sheet"
         ],
         "title": "Document",
         "type": "object"
@@ -1328,6 +1333,60 @@
           "people"
         ],
         "title": "ShareList",
+        "type": "object"
+      },
+      "Sheet": {
+        "description": "One sheet of a workbook, cut to what the viewer draws.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total_columns": {
+            "minimum": 0.0,
+            "title": "Total Columns",
+            "type": "integer"
+          },
+          "total_rows": {
+            "minimum": 0.0,
+            "title": "Total Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "rows",
+          "total_columns",
+          "total_rows"
+        ],
+        "title": "Sheet",
+        "type": "object"
+      },
+      "SheetGrid": {
+        "description": "The content of `sheet.json`: a workbook's sheets in order.",
+        "properties": {
+          "sheets": {
+            "items": {
+              "$ref": "#/components/schemas/Sheet"
+            },
+            "title": "Sheets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sheets"
+        ],
+        "title": "SheetGrid",
         "type": "object"
       },
       "StageCount": {
@@ -2898,6 +2957,70 @@
         "summary": "Add Share",
         "tags": [
           "shares"
+        ]
+      }
+    },
+    "/v1/documents/{document_id}/sheet": {
+      "get": {
+        "description": "A spreadsheet's cells, sheet by sheet, within the viewer's bounds.",
+        "operationId": "get_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetGrid"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Sheet",
+        "tags": [
+          "files"
         ]
       }
     },

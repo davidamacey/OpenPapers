@@ -11,6 +11,7 @@ describe('mayProxy', () => {
     ['GET', `/v1/documents/${id}/pages`],
     ['GET', `/v1/documents/${id}/pages/3/image`],
     ['GET', `/v1/documents/${id}/email`],
+    ['GET', `/v1/documents/${id}/sheet`],
     ['GET', `/v1/documents/${id}/events`],
     ['GET', '/v1/search'],
     ['POST', '/v1/uploads'],

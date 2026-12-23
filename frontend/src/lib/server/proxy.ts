@@ -3,7 +3,7 @@ const ID = '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}';
 const ALLOWED: [string, RegExp][] = [
   ['GET', new RegExp('^/v1/documents$')],
   ['GET', new RegExp(`^/v1/documents/${ID}$`)],
-  ['GET', new RegExp(`^/v1/documents/${ID}/(file|pages|email|events|pages/\\d{1,6}/image)$`)],
+  ['GET', new RegExp(`^/v1/documents/${ID}/(file|pages|email|sheet|events|pages/\\d{1,6}/image)$`)],
   ['GET', new RegExp('^/v1/search$')],
   ['POST', new RegExp('^/v1/uploads$')],
   ['POST', new RegExp('^/v1/ask$')]

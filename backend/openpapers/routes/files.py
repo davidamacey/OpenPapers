@@ -1,4 +1,4 @@
-"""A document's bytes and its e-mail body."""
+"""A document's bytes, its e-mail body and its spreadsheet grid."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
+from ..clients.engine_models import SheetGrid
 from ..schemas.email import Email
 from ..services import files, messages
 from .deps import REFUSALS, Signed
@@ -26,6 +27,18 @@ async def get_file(
     """The original or the view PDF, with Range."""
     from_start = request.headers.get("range", "bytes=0-").startswith("bytes=0-")
     found = await files.document_file(signed, document_id, variant, from_start=from_start)
+    return FileResponse(found.path, media_type=found.media_type, headers=dict(found.headers))
+
+
+@router.get(
+    "/documents/{document_id}/sheet",
+    operation_id="get_sheet",
+    response_class=FileResponse,
+    responses={200: {"model": SheetGrid}},
+)
+async def get_sheet(document_id: UUID, signed: Signed) -> FileResponse:
+    """A spreadsheet's cells, sheet by sheet, within the viewer's bounds."""
+    found = await files.sheet_grid(signed, document_id)
     return FileResponse(found.path, media_type=found.media_type, headers=dict(found.headers))
 
 

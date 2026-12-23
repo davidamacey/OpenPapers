@@ -184,6 +184,37 @@ mod tests {
     }
 
     #[test]
+    fn sheet_writes_the_grid_beside_the_other_derived_files() -> Result<(), Box<dyn Error>> {
+        let store = tempfile::tempdir()?;
+        let sha = put(&store, &fixture("budget.xlsx"))?;
+
+        let output = run(&store, &["sheet", "--sha256", &sha, "--recipe", "1"])?;
+
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let name = format!("derived/{sha}/r1/sheet.json");
+        assert_eq!(json(&output)?["derived"], serde_json::json!([name]));
+        let grid: Value = serde_json::from_slice(&fs::read(store.path().join(name))?)?;
+        assert_eq!(grid["sheets"][0]["name"], "Budget");
+        assert_eq!(
+            grid["sheets"][0]["rows"][1],
+            serde_json::json!(["Groceries", "620"])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn sheet_refuses_what_is_no_spreadsheet() -> Result<(), Box<dyn Error>> {
+        let store = tempfile::tempdir()?;
+        let sha = put(&store, &fixture("report.pdf"))?;
+
+        let output = run(&store, &["sheet", "--sha256", &sha, "--recipe", "1"])?;
+
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        assert_eq!(json(&output)?["refused"], "unreadable");
+        Ok(())
+    }
+
+    #[test]
     fn scan_writes_one_line_per_file() -> Result<(), Box<dyn Error>> {
         let library = tempfile::tempdir()?;
         fs::write(library.path().join("a.txt"), "a")?;

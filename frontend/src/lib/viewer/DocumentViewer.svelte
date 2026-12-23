@@ -8,6 +8,7 @@
   import EmailView from './EmailView.svelte';
   import ImageView from './ImageView.svelte';
   import PdfView from './PdfView.svelte';
+  import SheetLoader from './SheetLoader.svelte';
   import TextView from './TextView.svelte';
   import Thumbnails from './Thumbnails.svelte';
 
@@ -34,7 +35,7 @@
   const pages = $derived(pageList?.items ?? []);
   // The view PDF is there once processing is done.
   const hasView = $derived(document.state === 'ready');
-  const adapter = $derived(adapterFor(document.kind, variant, hasView));
+  const adapter = $derived(adapterFor(document.kind, variant, hasView, document.has_sheet));
   const file = $derived(`/v1/documents/${document.id}/file?variant=${variant}`);
   const imageUrl = (size: 'thumb' | 'page') => (n: number) =>
     `/v1/documents/${document.id}/pages/${n}/image?size=${size}`;
@@ -66,10 +67,14 @@
       PDF
     </button>
   {/if}
-  <button class="chip" onclick={() => (zoom = Math.max(0.5, zoom - 0.25))}>Zoom out</button>
-  <button class="chip" onclick={() => (zoom = 1)}>Fit</button>
-  <button class="chip" onclick={() => (zoom = Math.min(3, zoom + 0.25))}>Zoom in</button>
-  <button class="chip" onclick={() => (rotation = normaliseRotation(rotation + 90))}>Rotate</button>
+  {#if adapter !== 'sheet'}
+    <button class="chip" onclick={() => (zoom = Math.max(0.5, zoom - 0.25))}>Zoom out</button>
+    <button class="chip" onclick={() => (zoom = 1)}>Fit</button>
+    <button class="chip" onclick={() => (zoom = Math.min(3, zoom + 0.25))}>Zoom in</button>
+    <button class="chip" onclick={() => (rotation = normaliseRotation(rotation + 90))}>
+      Rotate
+    </button>
+  {/if}
 </div>
 
 {#if adapter === 'pdf'}
@@ -100,6 +105,8 @@
   <EmailView {email} />
 {:else if adapter === 'text'}
   <TextView src={file} filename={document.filename} />
+{:else if adapter === 'sheet'}
+  <SheetLoader src="/v1/documents/{document.id}/sheet" />
 {:else if document.kind === 'other' && hasView}
   <p class="notice panel">This format has no preview. Download the original file to open it.</p>
 {:else}

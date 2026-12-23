@@ -1,15 +1,20 @@
-"""``analyze``: pages, text geometry and images of a blob or its view PDF; e-mails are unpacked."""
+"""``analyze``: pages, text geometry and images of a blob or its view PDF; e-mails are unpacked and
+spreadsheets get their grid."""
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 
 from ...clients.engine_models import Attachment, PageSummary
 from ...clients.errors import Permanent
+from ...services.formats import SPREADSHEET_MIMES
 from ...services.mail import StoredAttachment, StoredMail, load_mail, save_mail
 from ..context import Context
 from ..flow import advance
 from ..rows import DONE, AttachmentBlob, BlobFacts, PageRow
+
+log = logging.getLogger(__name__)
 
 # E-mail attachments (plan 10.2).
 MAX_ATTACHMENTS = 200
@@ -101,7 +106,18 @@ def unpack_email(context: Context, blob: BlobFacts) -> None:
     link_attachments(context, blob)
 
 
+def make_grid(context: Context, blob: BlobFacts) -> None:
+    """The viewer's grid of a spreadsheet. A workbook the engine cannot read still has its view PDF,
+    so that does not fail the document."""
+    try:
+        context.engine.sheet(blob.hex, blob.recipe)
+    except Permanent as error:
+        log.warning("no grid for blob %s: %s", blob.id, error.code)
+
+
 def run(context: Context, blob: BlobFacts) -> None:
     refresh_pages(context, blob)
+    if blob.mime in SPREADSHEET_MIMES:
+        make_grid(context, blob)
     if blob.kind == "email":
         unpack_email(context, blob)

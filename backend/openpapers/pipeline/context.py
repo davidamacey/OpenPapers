@@ -16,7 +16,7 @@ from sqlalchemy.orm import sessionmaker
 
 from ..clients.docling import DoclingClient
 from ..clients.engine import EngineClient, Limits
-from ..clients.engine_models import AnalyzeOutput, MailOutput, StoreOutput
+from ..clients.engine_models import AnalyzeOutput, MailOutput, SheetOutput, StoreOutput
 from ..clients.gotenberg import GotenbergClient
 from ..clients.tika import TikaClient
 from ..db.session import database_url
@@ -40,6 +40,7 @@ class Engine(Protocol):
 
     def store(self, path: Path) -> StoreOutput: ...
     def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeOutput: ...
+    def sheet(self, sha256: str, recipe: int) -> SheetOutput: ...
     def mail(self, sha256: str) -> MailOutput: ...
 
 

@@ -8,6 +8,7 @@ members = [
     "papers_mail",
     "papers_pdf",
     "papers_scan",
+    "papers_sheet",
     "papers_sniff",
     "papers_store",
 ]
@@ -25,6 +26,7 @@ publish = false
 # Licences are checked by deny.toml; zip keeps default features off (bzip2 licence, plan section 6).
 [workspace.dependencies]
 base64 = "=0.23.1"
+calamine = "=0.40.0"
 cfb = "=0.14.0"
 clap = { version = "=4.6.10", default-features = false }
 fast_image_resize = "=6.2.0"
@@ -43,6 +45,7 @@ papers_image = { path = "papers_image" }
 papers_mail = { path = "papers_mail" }
 papers_pdf = { path = "papers_pdf" }
 papers_scan = { path = "papers_scan" }
+papers_sheet = { path = "papers_sheet" }
 papers_sniff = { path = "papers_sniff" }
 papers_store = { path = "papers_store" }
 pdfium-render = { version = "=0.9.8", default-features = false }

@@ -14,6 +14,7 @@ from ..errors import not_found, not_ready
 from ..repos import audit, documents, pages
 from .context import Context
 from .documents import readable
+from .formats import SPREADSHEET_MIMES
 
 Variant = Literal["original", "view"]
 ImageSize = Literal["thumb", "page"]
@@ -89,6 +90,20 @@ async def document_file(
         "Cache-Control": "private, no-cache",
     }
     return StoredFile(path, media_type, headers)
+
+
+async def sheet_grid(ctx: Context, public_id: UUID) -> StoredFile:
+    """A spreadsheet's grid: 404 for what has none, 503 while it is being made."""
+    row = await readable(ctx.db, ctx.actor, public_id)
+    if row.mime not in SPREADSHEET_MIMES:
+        raise not_found()
+    await ctx.db.commit()
+    path = derived_dir(ctx.resources.settings.store_dir, row.sha256, row.recipe) / "sheet.json"
+    if not await asyncio.to_thread(path.is_file):
+        # A processed workbook has none when the engine could not read it.
+        raise not_found() if row.state in ("ready", "failed") else not_ready()
+    headers = {**_PROTECT, "Cache-Control": "private, no-cache"}
+    return StoredFile(path, "application/json", headers)
 
 
 async def page_image(ctx: Context, public_id: UUID, page_no: int, size: ImageSize) -> StoredFile:

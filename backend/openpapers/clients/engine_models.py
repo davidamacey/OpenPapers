@@ -191,6 +191,51 @@ class ScanEntry(BaseModel):
     """
 
 
+class Sheet(BaseModel):
+    """
+    One sheet of a workbook, cut to what the viewer draws.
+    """
+
+    name: str
+    """
+    Its name.
+    """
+    rows: list[list[str]]
+    """
+    The cells' texts, row by row from the first; a row ends at its last cell with text.
+    """
+    total_columns: Annotated[int, Field(ge=0)]
+    """
+    Columns the file's sheet has, likewise.
+    """
+    total_rows: Annotated[int, Field(ge=0)]
+    """
+    Rows the file's sheet has, up to its last cell with text.
+    """
+
+
+class SheetGrid(BaseModel):
+    """
+    The content of `sheet.json`: a workbook's sheets in order.
+    """
+
+    sheets: list[Sheet]
+    """
+    The sheets that hold cells.
+    """
+
+
+class SheetOutput(BaseModel):
+    """
+    `sheet`: the grid is written.
+    """
+
+    derived: list[str]
+    """
+    The files written, relative to the store.
+    """
+
+
 class StoreOutput(BaseModel):
     """
     `store`: the file is in the store.
@@ -402,6 +447,14 @@ class EngineContract(BaseModel):
     scan: ScanEntry
     """
     One line of `scan`.
+    """
+    sheet: SheetOutput
+    """
+    `sheet`.
+    """
+    sheet_grid: SheetGrid
+    """
+    `sheet.json`.
     """
     store: StoreOutput
     """
