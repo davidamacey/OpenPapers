@@ -56,6 +56,8 @@ Each line is done only when its step of §22.3 passes on the real stack.
 | 1 | Upload, content store on the NAS, processing (PDF, Office, images, scans with Tesseract, plain text), viewer, library, search, Ask with page citations, local sign-in, private/family visibility | upload → processed → viewed → found → asked with citations that open the right page and highlight the region |
 | 2 | Library folders in place (built and proved on GovDocs1), scanner folder, e-mail in (IMAP), share links, audit, versions, trash, duplicates review, tags and rules, dates, OpenProcessor OCR, Tika fallback, spreadsheet grid | the GovDocs1 folder indexed in place; guests get expiring links |
 | 3 | Suite: service access (tokens + on-behalf-of), suite feed, OpenSuite producer, Hearth tool, one sign-in through the gate's trusted headers | the end-to-end suite test (§22.3) passes: upload → process → view → OpenSuite search → Ask with page citations → Hearth tool |
+| 2b | Beyond the others (`01_beyond_the_others.md` §10.2): cited facts, due and renewals, verifiable answers, Ask receipts with masking, packs, briefs, review queue, phone capture (PWA), scoreboard | answers and facts verifiable in one click; the scoreboard of `01` §8 |
+| speed (later) | Faster queueing and ingest; a documents Rust engine in the manner of OpenTranscribe's and OpenProcessor's engines, reusing OpenProcessor's release work (owner, 2026-12-23: after the app, the suite layer and the integrations work) | the §11.4 targets met or beaten at corpus scale |
 | 4 (later) | Collabora editing, annotations and redaction (EmbedPDF trial), learned classifier, searchable-PDF export, phone scanning, remote access | |
 
 Indexing the family's `/mnt/nas/documents` is in no phase: it is a later step the owner chooses, after v1 works (D2).
@@ -118,13 +120,13 @@ OpenSuite) and `worker` (reaches `docling`, `tika`, `openprocessor-api`); `homel
 
 | Project (version, licence) | Take | Leave |
 | --- | --- | --- |
-| Paperless-ngx 3.6.3, GPL-3.0 | immutable original + derived archive PDF; SHA-256 checksums; consume folder; IMAP mail rules; matching rules (any/all/exact/regex/fuzzy) then a learned classifier; date detection; duplicates **warned**, not refused; owner/view/edit per object; share links with expiry | Tantivy as a second index; `/share` bundles that stay live after permissions change (we revoke links on every visibility change); LLM tagging that sends whole documents out |
+| Paperless-ngx 3.6.3, GPL-3.0 | immutable original + derived archive PDF; SHA-256 checksums; consume folder; IMAP mail rules; matching rules (any/all/exact/regex/fuzzy) then a learned classifier; date detection; duplicates **warned**, not refused; owner/view/edit per object; share links with expiry | Tantivy as a second index; `/share` bundles that stay live after permissions change (we revoke links on every visibility change); LLM features that send whole documents out (Paperless-ngx 3.x has opt-in LLM suggestions and RAG chat that cites documents, not pages: `01_beyond_the_others.md` [s1] [s2]) |
 | Docspell 0.44.0, AGPL-3.0 | shares as saved queries with a mandatory end date; upload URLs; zip/eml unpacking | no versions, no fine-grained permissions |
 | Papra 26.8.0, AGPL-3.0 | pluggable extractor chain with fallbacks; reprocess endpoint; per-file encryption idea (phase 4) | SQLite FTS only; in-memory queue |
 | Mayan EDMS 4.12.2, **GPL-2.0-only** (not AGPL-compatible: ideas only) | workflow states, redaction, configurable subprocess timeouts | its weight (about 90 internal apps) |
-| Nextcloud 35.0.4, AGPL-3.0 | the sharing model (users, groups, links with password and expiry, file drop); thinned versions | Context Chat ignores access-control rules: **we filter by access inside the query** (§12.3) |
+| Nextcloud 35.0.4, AGPL-3.0 | the sharing model (users, groups, links with password and expiry, file drop); thinned versions | Context Chat keeps per-user access lists but ignores File Access Control rules (`01` [s34] [s36]); our rule stays: **filter by access inside the query** (§12.3) |
 | Stirling-PDF 3.6.2, MIT core + proprietary folders | nothing in v1; later maybe as an unmodified sidecar for PDF tools, MIT parts only | never copy from `app/proprietary`, `engine/`, `saas` |
-| paperless-ai 4.12.0 / paperless-gpt 0.31.0, MIT | Q&A over documents exists and is wanted; vision-LLM OCR as an idea | no built-in auth (paperless-gpt) |
+| paperless-ai 4.12.0 / paperless-gpt 0.31.0, MIT | Q&A over documents exists and is wanted; vision-LLM OCR as an idea | no built-in auth (paperless-gpt); paperless-ai 4.x is now a standalone archive with roles, workflows, an iCal deadline calendar and cited chat without pages (`01` [s24] [s27] [s29]) |
 
 Office editing later [R]: Collabora CODE (MPL-2.0, image `collabora/code` 26.04.7.1.1) over WOPI: OpenPapers becomes
 the WOPI host (CheckFileInfo, GetFile, PutFile as a new version). ONLYOFFICE Docs CE 10.0.0 (AGPL-3.0 with additional
@@ -364,6 +366,10 @@ attachment depth 3 and 200 attachments; zip bombs refused by ratio (engine). Cel
 auth errors never retry.
 
 ### 10.3 OCR through OpenProcessor (phase 2, D4/D5)
+
+Checked in `01_beyond_the_others.md` §4: the `inference` scope opens `/ocr/predict`; the route keeps at most 128 lines
+and caps the long side at 1920 px, so pages are tiled; there is no `/ocr/batch`; cold starts need a longer timeout.
+These join lane O2's red-first list.
 
 `backend/openpapers/ocr_plugin/openprocessor.py`: an OCRmyPDF plugin (hook `get_ocr_engine`, engine with
 `supports_generate_ocr()` / `generate_ocr()` returning OCRmyPDF's `OcrElement` tree, per the plugin docs [e8]). Per

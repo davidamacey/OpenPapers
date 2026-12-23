@@ -463,6 +463,18 @@ claim; a missed target blocks the claim, not the release.
 
 ## 9. Owner decisions (each with the recommendation)
 
+**Decided by the owner, 2026-12-23:** every recommendation below is accepted, with these answers: **OD4** local brief at
+upload plus a "Make a brief" button that may use Claude Haiku on press only (10-passage cap, never `sensitive`, with a
+receipt); **OD5** English only (English OCR and search config, plus the `simple` fallback; no multilingual embedder);
+**OD8** yes, both live comparisons (one throwaway Paperless-ngx run on GovDocs1 in a server wave, about 100 Haiku calls
+per scoreboard run).
+
+**Order of work (owner, 2026-12-23):** features first: the UI, the framework, the OpenSuite integration, the Hearth tool,
+sign-in through the gate, and the engineering standards. Faster queueing and ingest, and a documents Rust engine in the
+manner of OpenTranscribe's audio engine and OpenProcessor's engines (reusing what OpenProcessor's release branch already
+has), come in a later **speed phase**, after the app, the suite layer and the integrations work. The phase-1 engine
+stays as planned; it is not tuned beyond the §11.4 targets until then.
+
 | # | Question | Recommendation |
 | --- | --- | --- |
 | OD1 | Facts extraction engine | **Rules on the page geometry by default; a local LLM (Hearth's llama-swap) as an optional second pass whose values must be found on the page; never Claude at processing** |
