@@ -30,7 +30,12 @@ def _document(context: Context, blob: BlobFacts) -> DoclingDocument:
 
 
 def _header_chunk(context: Context, headers: dict[str, Any]) -> ChunkRow | None:
-    lines = [f"{name.title()}: {headers[name]}" for name in _HEADERS if headers.get(name)]
+    # ``to`` is a list of addresses; the others are one value each.
+    lines = [
+        f"{name.title()}: {', '.join(value) if isinstance(value, list) else value}"
+        for name in _HEADERS
+        if (value := headers.get(name))
+    ]
     if not lines:
         return None
     text = "\n".join(lines)

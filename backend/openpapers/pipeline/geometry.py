@@ -1,8 +1,8 @@
 """The engine's text geometry, and a DoclingDocument made from it when Docling gave none.
 
-``geometry.json.zst`` as read here: ``{"pages": [{"n", "w_pt", "h_pt", "lines": [{"t", "b":
-[x0, y0, x1, y1]}]}]}`` with boxes in points, origin top left (the engine turns PDFium's bottom-left
-origin and the page rotation). The document is built with docling-core's own methods
+``geometry.json.zst`` is the engine's ``Geometry`` (``engine/papers_core/src/contract.rs``):
+a line's box is in fractions of the displayed page, ``[x0, y0, x1, y1]`` from the top left. Only
+the fields read here are declared. The document is built with docling-core's own methods
 (``add_page``, ``add_text`` with a ``ProvenanceItem``), so one chunker serves both paths.
 """
 
@@ -77,7 +77,13 @@ def document_from_geometry(geometry: Geometry) -> DoclingDocument:
     for page in geometry.pages:
         document.add_page(page_no=page.n, size=Size(width=page.w_pt, height=page.h_pt))
         for text, (left, top, right, bottom) in _paragraphs(page.lines):
-            box = BoundingBox(l=left, t=top, r=right, b=bottom, coord_origin=CoordOrigin.TOPLEFT)
+            box = BoundingBox(
+                l=left * page.w_pt,
+                t=top * page.h_pt,
+                r=right * page.w_pt,
+                b=bottom * page.h_pt,
+                coord_origin=CoordOrigin.TOPLEFT,
+            )
             document.add_text(
                 label=DocItemLabel.PARAGRAPH,
                 text=text,

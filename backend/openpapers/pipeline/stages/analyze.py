@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from ...clients.engine import Attachment, EnginePage
@@ -15,14 +16,6 @@ from ..rows import DONE, AttachmentBlob, BlobFacts, PageRow
 # E-mail attachments (plan 10.2).
 MAX_ATTACHMENTS = 200
 MAX_DEPTH = 3
-
-
-def _signed64(phash: int | str | None) -> int | None:
-    """A 64-bit perceptual hash (hexadecimal or unsigned) as PostgreSQL's signed bigint."""
-    if phash is None:
-        return None
-    value = int(phash, 16) if isinstance(phash, str) else phash
-    return value - (1 << 64) if value >= 1 << 63 else value
 
 
 def _page_row(page: EnginePage, before: PageRow | None, *, after_ocr: bool) -> PageRow:
@@ -44,7 +37,7 @@ def refresh_pages(context: Context, blob: BlobFacts, *, after_ocr: bool = False)
     before = {page.page_no: page for page in context.records.pages(blob.id)}
     rows = [_page_row(page, before.get(page.n), after_ocr=after_ocr) for page in result.pages]
     if rows:
-        rows[0] = PageRow(**{**rows[0].__dict__, "phash": _signed64(result.phash)})
+        rows[0] = replace(rows[0], phash=result.phash)
     context.records.replace_pages(blob.id, rows)
 
 
@@ -58,14 +51,28 @@ def read_mail(context: Context, blob: BlobFacts) -> dict[str, Any] | None:
 
 
 def _placed(context: Context, attachment: Attachment) -> dict[str, Any]:
-    # ``store`` on a file that is already placed tells its type and size.
-    stored = context.engine.store(context.paths.blob(attachment.sha256))
+    """The type and size of an attachment that ``mail`` put into the store.
+
+    ``store`` on a placed file tells both, and refuses some files (an encrypted one): those stay
+    "other", and their own ``analyze`` records why.
+    """
+    path = context.paths.blob(attachment.sha256)
+    try:
+        stored = context.engine.store(path)
+        mime, kind, size = stored.mime, stored.kind, stored.size
+    except Permanent as error:
+        if error.code.startswith("engine_"):
+            raise
+        mime, kind, size = attachment.mime, "other", path.stat().st_size
+    # A message with few header lines looks like text; the e-mail that carried it says what it is.
+    if attachment.mime == "message/rfc822":
+        mime, kind = attachment.mime, "email"
     return {
         "sha256": attachment.sha256,
         "filename": attachment.filename,
-        "mime": stored.mime,
-        "kind": stored.kind,
-        "size": stored.size,
+        "mime": mime,
+        "kind": kind,
+        "size": size,
     }
 
 

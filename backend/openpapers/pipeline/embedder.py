@@ -1,7 +1,7 @@
 """The embedding model and its tokenizer on the CPU, from the local model folder.
 
 fastembed with ``specific_model_path`` and ``local_files_only``: nothing is downloaded here
-(https://github.com/qdrant/fastembed/blob/v0.10.0/README.md and ``TextEmbedding.__init__``).
+(both documented on ``TextEmbedding.__init__`` in fastembed 0.10.0, ``text/onnx_embedding.py``).
 The revision and the folder layout are OpenSuite's, whose model folder is shared.
 
 Provenance: the loading copied from OpenSuite's portal/embed/fastembed_embedder.py (commit 4752f1a).

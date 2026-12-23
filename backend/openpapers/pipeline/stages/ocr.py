@@ -18,7 +18,7 @@ def run(context: Context, blob: BlobFacts) -> None:
     image = blob.kind == "image" and source != view
     if image and blob.mime in _HEIC:
         # OCRmyPDF cannot read HEIC: the engine's full-size JPEG of it (see the plan, 10.1).
-        source = context.paths.derived(blob.hex, blob.recipe) / "source.jpg"
+        source = context.paths.derived(blob.hex, blob.recipe) / "image.jpg"
         if not source.exists():
             raise Permanent("heic_not_converted")
     view.parent.mkdir(parents=True, exist_ok=True)

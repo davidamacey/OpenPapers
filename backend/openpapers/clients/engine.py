@@ -50,7 +50,7 @@ class AnalyzeResult(BaseModel):
 
     pages: list[EnginePage] = Field(default_factory=list)
     derived: list[str] = Field(default_factory=list)
-    phash: int | str | None = None
+    phash: int | None = None
 
 
 class Attachment(BaseModel):

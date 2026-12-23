@@ -184,16 +184,19 @@ class FakeEngine:
         self.sha256 = SHA.hex()
         self.kind = "pdf"
         self.mail_result = MailResult()
+        self.refuses = False
 
     def store(self, path: Path) -> StoreResult:
         self.calls.append("store")
+        if self.refuses:
+            raise Permanent("encrypted")
         return StoreResult(
             sha256=self.sha256, size=10, mime="application/pdf", kind=self.kind, existed=False
         )
 
     def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeResult:
         self.calls.append("analyze view" if source_view else "analyze")
-        return AnalyzeResult.model_validate({"pages": self.pages, "phash": "ffffffffffffffff"})
+        return AnalyzeResult.model_validate({"pages": self.pages, "phash": -1})
 
     def mail(self, sha256: str) -> MailResult:
         self.calls.append("mail")
@@ -256,7 +259,7 @@ def _blob(kind: str = "pdf", state: str = "processing") -> BlobFacts:
 def _geometry(paths: StorePaths) -> None:
     target = paths.geometry(SHA.hex(), 1)
     target.parent.mkdir(parents=True, exist_ok=True)
-    lines = [{"t": "The boiler was serviced.", "b": [60, 80, 300, 96]}]
+    lines = [{"t": "The boiler was serviced.", "b": [0.1, 0.1, 0.5, 0.12]}]
     target.write_bytes(
         json.dumps({"pages": [{"n": 1, "w_pt": 600, "h_pt": 800, "lines": lines}]}).encode()
     )
@@ -417,6 +420,35 @@ def test_an_email_attachment_becomes_a_child_blob_that_is_analysed(tmp_path: Pat
     assert ("analyze", child.id) in queued
 
 
+@pytest.mark.parametrize(
+    ("mime", "refused", "kind"),
+    [("application/pdf", True, "other"), ("message/rfc822", False, "email")],
+)
+def test_an_attachment_the_engine_cannot_type_does_not_fail_the_email(
+    tmp_path: Path, mime: str, refused: bool, kind: str
+) -> None:
+    records = MemoryRecords(_blob(kind="email"))
+    engine = FakeEngine()
+    engine.pages = []
+    # The engine's mail command keeps every part; its store command refuses some.
+    engine.refuses = refused
+    # A message with few header lines looks like text to the sniffer.
+    engine.kind = "text"
+    engine.mail_result = MailResult.model_validate(
+        {"attachments": [{"sha256": "11" * 32, "filename": "a", "mime": mime}]}
+    )
+    context = _context(tmp_path, records, engine)
+    part = context.paths.blob("11" * 32)
+    part.parent.mkdir(parents=True)
+    part.write_bytes(b"part")
+
+    runner.run_stage(context, 1, "analyze")
+
+    [(_, found)] = records.attachments
+    assert (found.kind, found.mime, found.size_bytes) == (kind, mime, 4 if refused else 10)
+    assert records.states[1, "analyze"] == "done"
+
+
 def test_resume_queues_only_blobs_whose_bytes_are_in_the_store(tmp_path: Path) -> None:
     stored = BlobFacts(1, SHA, "pdf", "application/pdf", 1, "new")
     missing = BlobFacts(2, bytes(32), "pdf", "application/pdf", 1, "new")
@@ -539,6 +571,27 @@ def test_a_scan_gets_a_text_layer_that_becomes_its_view(tmp_path: Path) -> None:
     assert [(p.text_source, p.ocr_state) for p in records.page_rows[1]] == [("ocr", "done")]
 
 
+def test_ocr_reads_the_engines_jpeg_copy_of_a_heic_picture(tmp_path: Path) -> None:
+    records = MemoryRecords(BlobFacts(1, SHA, "image", "image/heic", 1, "processing", 1))
+    records.page_rows[1] = [PageRow(1, 600.0, 800.0, 0, "none", "pending")]
+    seen: list[str] = []
+
+    def ocr(source: Path, target: Path, *, image: bool, pages: int) -> None:
+        seen.append(source.name)
+        target.write_bytes(b"%PDF-1.7 searchable")
+
+    context = _context(tmp_path, records, FakeEngine())
+    context.ocr = ocr
+    _stored(context, b"heic")
+    copy = context.paths.derived(SHA.hex(), 1) / "image.jpg"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(b"jpeg")
+
+    runner.run_stage(context, 1, "ocr")
+
+    assert seen == ["image.jpg"]
+
+
 class Docling:
     def convert(self, pdf: Path) -> dict[str, Any]:
         document = json.loads(
@@ -568,14 +621,22 @@ def test_an_email_has_a_header_chunk_first(tmp_path: Path) -> None:
     records = MemoryRecords(_blob(kind="email"))
     context = _context(tmp_path, records, FakeEngine())
     _geometry(context.paths)
-    saved = {"headers": {"from": "a sender", "subject": "Invoice"}, "attachments": []}
+    headers = {
+        "from": "a sender",
+        "to": ["one", "two"],
+        "cc": [],
+        "subject": "Invoice",
+        "date": None,
+    }
+    saved = {"headers": headers, "attachments": []}
     target = context.paths.mail(SHA.hex(), 1)
     target.write_text(json.dumps(saved))
 
     runner.run_stage(context, 1, "chunk")
 
     header, body = records.chunk_rows[1]
-    assert (header.kind, header.text) == ("email_header", "From: a sender\nSubject: Invoice")
+    assert header.kind == "email_header"
+    assert header.text == "From: a sender\nTo: one, two\nSubject: Invoice"
     assert (header.ordinal, body.ordinal) == (0, 1)
 
 
