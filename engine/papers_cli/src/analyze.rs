@@ -8,7 +8,7 @@ use papers_core::contract::{AnalyzeOutput, GeometryPage, PageSummary};
 use papers_core::{EngineError, Limits, RefusalCode, Result, Sha256Hex};
 use papers_pdf::{GeometryWriter, PdfBackend, PdfiumBackend};
 use papers_sniff::Format;
-use papers_store::{AtomicFile, Store};
+use papers_store::{AtomicFile, Store, sync_written};
 
 use crate::args::Source;
 
@@ -23,11 +23,12 @@ pub(crate) struct Request<'a> {
     pub(crate) source: Source,
 }
 
-/// The files written so far, in the folder of one recipe.
+/// The files written so far, in the folder of one recipe. They are synced to disk together, once,
+/// before the answer names them: one sync after each file takes longer than rendering it.
 struct Derived<'a> {
     store: &'a Store,
     folder: PathBuf,
-    written: Vec<String>,
+    written: Vec<PathBuf>,
 }
 
 impl Derived<'_> {
@@ -36,10 +37,19 @@ impl Derived<'_> {
     }
 
     fn commit(&mut self, name: &str, file: AtomicFile) -> Result<()> {
-        file.commit()?;
-        self.written
-            .push(self.store.relative(&self.folder.join(name)));
+        file.publish()?;
+        self.written.push(self.folder.join(name));
         Ok(())
+    }
+
+    /// Makes the files durable and names them as the answer does.
+    fn finish(self) -> Result<Vec<String>> {
+        sync_written(&self.written)?;
+        Ok(self
+            .written
+            .iter()
+            .map(|path| self.store.relative(path))
+            .collect())
     }
 
     fn jpeg(&mut self, name: &str, picture: &RgbImage) -> Result<()> {
@@ -92,7 +102,7 @@ pub(crate) fn run(store: &Store, request: &Request<'_>, limits: &Limits) -> Resu
         // Office, e-mail and text have pages only once they are a view PDF.
         _ => Ok(AnalyzeOutput {
             pages: Vec::new(),
-            derived: derived.written,
+            derived: Vec::new(),
             phash: None,
         }),
     }
@@ -138,7 +148,7 @@ fn pdf(mut derived: Derived<'_>, path: &Path, limits: &Limits) -> Result<Analyze
     derived.commit(geometry, finished)?;
     Ok(AnalyzeOutput {
         pages,
-        derived: derived.written,
+        derived: derived.finish()?,
         phash,
     })
 }
@@ -148,6 +158,7 @@ fn picture_page(mut derived: Derived<'_>, picture: &RgbImage) -> Result<AnalyzeO
     let (width, height) = picture.dimensions();
     let shown = papers_image::shrink_to_width(picture, PAGE_WIDTH)?;
     derived.page_images(1, &shown)?;
+    let phash = Some(papers_image::phash(&shown));
     Ok(AnalyzeOutput {
         pages: vec![PageSummary {
             n: 1,
@@ -157,7 +168,7 @@ fn picture_page(mut derived: Derived<'_>, picture: &RgbImage) -> Result<AnalyzeO
             has_text: false,
             chars: 0,
         }],
-        derived: derived.written,
-        phash: Some(papers_image::phash(&shown)),
+        derived: derived.finish()?,
+        phash,
     })
 }

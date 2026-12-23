@@ -16,7 +16,7 @@ use papers_core::contract::VerifyOutput;
 use papers_core::{EngineError, Result, Sha256Hex};
 use sha2::{Digest, Sha256};
 
-pub use atomic::AtomicFile;
+pub use atomic::{AtomicFile, sync_written};
 pub use place::{Placed, Staged};
 
 const BUFFER: usize = 1024 * 1024;
