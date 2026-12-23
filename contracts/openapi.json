@@ -20,6 +20,36 @@
         "title": "AskIn",
         "type": "object"
       },
+      "Attachment": {
+        "description": "An attached file: a document of its own.",
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "mime",
+          "size_bytes"
+        ],
+        "title": "Attachment",
+        "type": "object"
+      },
       "CitationsEvent": {
         "description": "The passages offered, before the answer starts.",
         "properties": {
@@ -525,6 +555,48 @@
         "title": "DuplicateBody",
         "type": "object"
       },
+      "Email": {
+        "description": "An e-mail. ``body_html`` is sanitised; ``body_text`` is the same body without markup.",
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "body_html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Html"
+          },
+          "body_text": {
+            "title": "Body Text",
+            "type": "string"
+          },
+          "headers": {
+            "items": {
+              "$ref": "#/components/schemas/Header"
+            },
+            "title": "Headers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "headers",
+          "body_html",
+          "body_text",
+          "attachments"
+        ],
+        "title": "Email",
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "What every refused request answers.",
         "properties": {
@@ -639,6 +711,66 @@
           "owner"
         ],
         "title": "Facets",
+        "type": "object"
+      },
+      "Failure": {
+        "description": "Failed runs of one stage with one code.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "stage": {
+            "enum": [
+              "store",
+              "analyze",
+              "convert",
+              "ocr",
+              "layout",
+              "chunk",
+              "embed",
+              "classify"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "error_code",
+          "count"
+        ],
+        "title": "Failure",
+        "type": "object"
+      },
+      "Header": {
+        "description": "One header line, ready to show.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "Header",
         "type": "object"
       },
       "Health": {
@@ -1198,6 +1330,48 @@
         "title": "ShareList",
         "type": "object"
       },
+      "StageCount": {
+        "description": "Runs of one stage in one state that are not done.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "stage": {
+            "enum": [
+              "store",
+              "analyze",
+              "convert",
+              "ocr",
+              "layout",
+              "chunk",
+              "embed",
+              "classify"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "skipped",
+              "waiting_gpu"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "state",
+          "count"
+        ],
+        "title": "StageCount",
+        "type": "object"
+      },
       "StageInfo": {
         "description": "One stage of the processing.",
         "properties": {
@@ -1245,6 +1419,36 @@
           "error_code"
         ],
         "title": "StageInfo",
+        "type": "object"
+      },
+      "Status": {
+        "description": "What the pipeline is doing.",
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/StageCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/Failure"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "waiting_gpu": {
+            "title": "Waiting Gpu",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "failures",
+          "waiting_gpu"
+        ],
+        "title": "Status",
         "type": "object"
       },
       "UploadResult": {
@@ -1901,15 +2105,50 @@
     },
     "/v1/documents/{document_id}/email": {
       "get": {
+        "description": "An e-mail's headers, sanitised body and attachments.",
         "operationId": "get_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Email"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -1922,7 +2161,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get email",
+        "summary": "Get Email",
         "tags": [
           "files"
         ]
@@ -3583,15 +3822,40 @@
     },
     "/v1/status": {
       "get": {
+        "description": "What the pipeline is doing: counts and error codes.",
         "operationId": "pipeline_status",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3604,9 +3868,8 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Pipeline status",
+        "summary": "Pipeline Status",
         "tags": [
-          "status",
           "status"
         ]
       }

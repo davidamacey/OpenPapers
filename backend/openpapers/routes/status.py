@@ -5,8 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from ..schemas.common import ErrorBody, Health
-from ._stub import stub_router
-from .deps import Store
+from ..schemas.status import Status
+from ..services.status import pipeline_status as read_status
+from .deps import REFUSALS, Db, Me, Store
 
 router = APIRouter(tags=["status"])
 
@@ -24,4 +25,7 @@ async def readyz(resources: Store) -> Health:
     return Health()
 
 
-router.include_router(stub_router("status", (("GET", "/status", "pipeline_status"),)))
+@router.get("/v1/status", operation_id="pipeline_status", responses=REFUSALS)
+async def pipeline_status(actor: Me, db: Db) -> Status:
+    """What the pipeline is doing: counts and error codes."""
+    return Status.model_validate(await read_status(db), from_attributes=True)

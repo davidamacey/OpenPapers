@@ -24,7 +24,6 @@ from . import (
 
 ROUTERS: tuple[APIRouter, ...] = (
     session.gate_router,
-    files.email_router,
     status.router,
     session.router,
     uploads.router,

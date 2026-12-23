@@ -134,6 +134,7 @@ def test_one_document_is_found_by_its_public_id(engine: Engine) -> None:
         (documents.versions_statement(100, None, 21), "uq_document_version_document_id_version_no"),
         (documents.filename_statement(100, 100), "uq_document_version_document_id_version_no"),
         (documents.held_statement(1, 100), "ix_document_current_blob_id"),
+        (documents.attachments_statement(1, 100, 200), "ix_document_parent_id"),
         (documents.blob_statement(b"x" * 32), "uq_blob_sha256"),
         (pages.list_statement(100, 0, 100), "uq_page_blob_id_page_no"),
         (pages.one_statement(100, 2), "uq_page_blob_id_page_no"),

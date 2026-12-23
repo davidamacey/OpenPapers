@@ -730,7 +730,7 @@ async def test_the_status_counts_open_and_failed_runs_and_those_waiting_for_a_gp
     status = await pipeline_status(cast("AsyncSession", session))
 
     assert status.waiting_gpu == 3
-    assert [(c.stage, c.state, c.count) for c in status.open][1] == ("layout", "queued", 2)
+    assert [(c.stage, c.state, c.count) for c in status.counts][1] == ("layout", "queued", 2)
     assert [(f.stage, f.error_code, f.count) for f in status.failures] == [("ocr", "encrypted", 1)]
 
 

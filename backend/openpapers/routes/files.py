@@ -7,8 +7,8 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
-from ..services import files
-from ._stub import stub_router
+from ..schemas.email import Email
+from ..services import files, messages
 from .deps import REFUSALS, Signed
 
 router = APIRouter(prefix="/v1", tags=["files"], responses=REFUSALS)
@@ -29,5 +29,7 @@ async def get_file(
     return FileResponse(found.path, media_type=found.media_type, headers=dict(found.headers))
 
 
-# Nothing stores an e-mail's headers and body yet.
-email_router = stub_router("files", (("GET", "/documents/{document_id}/email", "get_email"),))
+@router.get("/documents/{document_id}/email", operation_id="get_email")
+async def get_email(document_id: UUID, signed: Signed) -> Email:
+    """An e-mail's headers, sanitised body and attachments."""
+    return await messages.email_of(signed, document_id)

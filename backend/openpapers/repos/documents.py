@@ -221,6 +221,24 @@ async def get(
     return (await session.execute(statement)).first()
 
 
+def attachments_statement(person_id: int, parent_id: int, limit: int) -> Query:
+    """An e-mail's attachment documents the person may read (``ix_document_parent_id``)."""
+    return (
+        _readable(person_id, Document.public_id, Document.title, Blob.mime, Blob.size_bytes)
+        .where(Document.parent_id == parent_id, Document.deleted_at.is_(None))
+        .order_by(Document.id)
+        .limit(limit)
+    )
+
+
+async def attachments(
+    session: AsyncSession, person_id: int, parent_id: int, limit: int
+) -> list[Row[Any]]:
+    """The documents made from an e-mail's attachments."""
+    statement = attachments_statement(person_id, parent_id, limit)
+    return list((await session.execute(statement)).all())
+
+
 def versions_statement(document_id: int, before: int | None, limit: int) -> Query:
     """Q-versions: newest first (``uq_document_version_document_id_version_no``)."""
     statement = (

@@ -123,6 +123,9 @@ class SyncSession:
     async def execute(self, statement: Any) -> Any:
         return self._session.execute(statement)
 
+    async def run_sync(self, run: Any) -> Any:
+        return run(self._session)
+
     async def commit(self) -> None:
         self._session.commit()
 

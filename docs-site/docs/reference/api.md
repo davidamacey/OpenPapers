@@ -20,7 +20,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/documents/{document_id}` | One document. | none |
 | PATCH | `/v1/documents/{document_id}` | Change the title, date, visibility or sensitive mark. | none |
 | DELETE | `/v1/documents/{document_id}` | Move a document to the trash. | none |
-| GET | `/v1/documents/{document_id}/email` | Get email | none |
+| GET | `/v1/documents/{document_id}/email` | An e-mail's headers, sanitised body and attachments. | none |
 | GET | `/v1/documents/{document_id}/events` | The processing stages as they change, as server-sent ``state`` events. | none |
 | GET | `/v1/documents/{document_id}/file` | The original or the view PDF, with Range. | `variant` (optional) |
 | POST | `/v1/documents/{document_id}/links` | Create link | none |
@@ -49,7 +49,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | POST | `/v1/sources` | Add source | none |
 | PATCH | `/v1/sources/{source_id}` | Change source | none |
 | POST | `/v1/sources/{source_id}/scan` | Scan source | none |
-| GET | `/v1/status` | Pipeline status | none |
+| GET | `/v1/status` | What the pipeline is doing: counts and error codes. | none |
 | GET | `/v1/suite/assets` | List suite assets | none |
 | GET | `/v1/suite/assets/{asset_id}` | Get suite asset | none |
 | GET | `/v1/suite/assets/{asset_id}/thumbnail` | Get suite thumbnail | none |

@@ -24,3 +24,5 @@ python-multipart==0.0.37
 docling-core[chunking]==2.110.0
 ocrmypdf==17.15.1
 zstandard==0.26.0
+# Sanitises e-mail HTML before the API sends it (https://nh3.readthedocs.io/).
+nh3==0.3.8

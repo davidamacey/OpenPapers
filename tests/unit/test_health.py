@@ -33,9 +33,7 @@ def test_healthz_answers_ok(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("GET", "/v1/status"),
         ("POST", "/v1/session/gate"),
-        ("GET", "/v1/documents/01890000-0000-7000-8000-000000000000/email"),
         ("GET", "/v1/links"),
     ],
 )
@@ -47,7 +45,15 @@ def test_a_part_not_built_yet_answers_not_ready(client: TestClient, method: str,
     assert answer.headers["retry-after"] == "60"
 
 
-@pytest.mark.parametrize(("method", "path"), [("GET", "/v1/search"), ("POST", "/v1/ask")])
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/v1/search"),
+        ("POST", "/v1/ask"),
+        ("GET", "/v1/status"),
+        ("GET", "/v1/documents/01890000-0000-7000-8000-000000000000/email"),
+    ],
+)
 def test_search_and_ask_want_a_signed_in_person(client: TestClient, method: str, path: str) -> None:
     answer = client.request(method, path)
 
