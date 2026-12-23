@@ -135,3 +135,4 @@ export type Email = {
 export type Status = Schema['Status'];
 export type Source = Schema['Source'];
 export type SourceList = Schema['SourceList'];
+export type HouseholdSettings = Schema['HouseholdSettings'];
