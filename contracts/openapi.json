@@ -1321,6 +1321,21 @@
         "title": "Health",
         "type": "object"
       },
+      "HouseholdSettings": {
+        "description": "The household's settings, as read and as written.",
+        "properties": {
+          "purge_originals": {
+            "description": "Whether the purge of the trash also deletes the stored original files.",
+            "title": "Purge Originals",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "purge_originals"
+        ],
+        "title": "HouseholdSettings",
+        "type": "object"
+      },
       "Link": {
         "description": "One link as its maker sees it.",
         "properties": {
@@ -5127,6 +5142,122 @@
         "summary": "Make Version",
         "tags": [
           "duplicates"
+        ]
+      }
+    },
+    "/v1/household-settings": {
+      "get": {
+        "description": "What the household has set.",
+        "operationId": "read_household_settings",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Household Settings",
+        "tags": [
+          "household"
+        ]
+      },
+      "put": {
+        "description": "Set whether the purge of the trash deletes originals. Admins only.",
+        "operationId": "change_household_settings",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Change Household Settings",
+        "tags": [
+          "household"
         ]
       }
     },

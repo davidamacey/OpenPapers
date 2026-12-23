@@ -41,6 +41,8 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/duplicates` | Pairs of which the person reads both documents. | `cursor` (optional), `limit` (optional) |
 | POST | `/v1/duplicates/{pair_id}/dismiss` | Keep both. | none |
 | POST | `/v1/duplicates/{pair_id}/make-version` | Make the newer document a version of the older one. | none |
+| GET | `/v1/household-settings` | What the household has set. | none |
+| PUT | `/v1/household-settings` | Set whether the purge of the trash deletes originals. Admins only. | none |
 | GET | `/v1/library/years` | The years that hold documents the person may read. | none |
 | GET | `/v1/links` | The links the person made, newest first. | `cursor` (optional), `limit` (optional) |
 | DELETE | `/v1/links/{link_id}` | End a link. | none |
