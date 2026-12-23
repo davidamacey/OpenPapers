@@ -34,21 +34,21 @@ INSERT INTO person (subject, display_name, role)
 SELECT 'local:p' || n, 'p' || n, 'member' FROM generate_series(1, 8) n;
 INSERT INTO blob (sha256, size_bytes, state)
 SELECT sha256(n::text::bytea), 1000,
-       CASE WHEN n % 1000 = 0 THEN 'new' WHEN n % 1001 = 0 THEN 'failed' ELSE 'ready' END
+       CASE WHEN mod(n, 1000) = 0 THEN 'new' WHEN mod(n, 1001) = 0 THEN 'failed' ELSE 'ready' END
   FROM generate_series(1, {DOCUMENTS}) n;
 INSERT INTO document (owner_id, source_id, title, current_blob_id, visibility)
-SELECT 1 + b.id % 8, 1, 'd' || b.id, b.id, 'private' FROM blob b;
+SELECT 1 + mod(b.id, 8), 1, 'd' || b.id, b.id, 'private' FROM blob b;
 INSERT INTO doc_reader (person_id, document_id) SELECT owner_id, id FROM document;
 INSERT INTO page (blob_id, page_no, width_pt, height_pt)
 SELECT b.id, n, 595, 842 FROM blob b, generate_series(1, 5) n;
 INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, text, token_count,
                    needs_embedding)
-SELECT b.id, 1, n, 'text', 1, 1, 'synthetic', 1, b.id % 1000 = 0
+SELECT b.id, 1, n, 'text', 1, 1, 'synthetic', 1, mod(b.id, 1000) = 0
   FROM blob b, generate_series(0, 3) n;
 INSERT INTO embed_model (name, revision, dim) VALUES ('seeded', 'r', 384);
 INSERT INTO processing_run (blob_id, stage, state, attempts, started_at)
 SELECT b.id, s.stage,
-       CASE WHEN b.id % 500 <> 0 THEN 'done'
+       CASE WHEN mod(b.id, 500) <> 0 THEN 'done'
             WHEN s.stage = 'ocr' THEN 'failed'
             WHEN s.stage = 'layout' THEN 'running'
             ELSE 'queued' END,

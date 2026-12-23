@@ -15,9 +15,10 @@ from typing import Any
 
 import pytest
 from pg_database import migrated_database
-from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.pool import NullPool
 
+from openpapers.db.models import Document
 from openpapers.repos import audit, documents, links, pages, people, shares
 from openpapers.repos.documents import After, ListFilter
 
@@ -33,9 +34,9 @@ INSERT INTO team_member (team_id, person_id) SELECT 1, id FROM person;
 INSERT INTO blob (sha256, size_bytes, state)
 SELECT sha256(n::text::bytea), 1000, 'ready' FROM generate_series(1, {DOCUMENTS}) n;
 INSERT INTO document (owner_id, source_id, title, current_blob_id, visibility, doc_date, added_at)
-SELECT 1 + b.id % 8, 1, 'd' || b.id, b.id,
-       CASE WHEN b.id % 4 = 0 THEN 'family' ELSE 'private' END,
-       CASE WHEN b.id % 3 = 0 THEN NULL ELSE DATE '2020-01-01' + (b.id % 2000)::int END,
+SELECT CASE WHEN mod(b.id, 1000) = 0 THEN 8 ELSE 1 + mod(b.id, 7) END, 1, 'd' || b.id, b.id,
+       CASE WHEN mod(b.id, 4) = 0 THEN 'family' ELSE 'private' END,
+       CASE WHEN mod(b.id, 3) = 0 THEN NULL ELSE DATE '2020-01-01' + (mod(b.id, 2000))::int END,
        now() - (b.id || ' minutes')::interval
   FROM blob b;
 INSERT INTO document_version (document_id, blob_id, version_no, filename, created_by)
@@ -43,10 +44,10 @@ SELECT id, current_blob_id, 1, 'd.pdf', owner_id FROM document;
 INSERT INTO page (blob_id, page_no, width_pt, height_pt)
 SELECT b.id, n, 595, 842 FROM blob b, generate_series(1, 5) n;
 INSERT INTO share (document_id, person_id, permission)
-SELECT id, 1 + owner_id % 8, 'view' FROM document WHERE id % 10 = 0;
+SELECT id, 1 + mod(owner_id, 8), 'view' FROM document WHERE mod(id, 10) = 0;
 INSERT INTO share_link (document_id, token_sha256, expires_at, created_by)
 SELECT id, sha256(id::text::bytea), now() + interval '7 days', owner_id
-  FROM document WHERE id % 5 = 0;
+  FROM document WHERE mod(id, 5) = 0;
 """
 
 
@@ -56,9 +57,8 @@ def engine() -> Iterator[Engine]:
         made = create_engine(url, poolclass=NullPool)
         with made.begin() as connection:
             connection.exec_driver_sql(SEED)
-            for statement in shares.reader_statements(
-                list(connection.execute(text("SELECT id FROM document")).scalars())
-            ):
+            # As recompute_readers does: the documents as a query, not 50,000 bound parameters.
+            for statement in shares.reader_statements(select(Document.id)):
                 connection.execute(statement)
         with made.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
             connection.exec_driver_sql("ANALYZE")
@@ -99,16 +99,18 @@ def one(engine: Engine, sql: str) -> Any:
         return connection.execute(text(sql)).scalar_one()
 
 
+# Person 8 owns 50 of the 50,000 documents (a child's few): walking every newest document to find
+# theirs would read the table, so their own list must come from the owner index.
 @pytest.mark.parametrize(
-    ("wanted", "index"),
+    ("person", "wanted", "index"),
     [
-        (ListFilter(scope="mine"), "ix_document_owner_id_added_at_id"),
-        (ListFilter(), "ix_document_added_at_id"),
-        (ListFilter(sort="date"), "ix_document_date_sort"),
+        (8, ListFilter(scope="mine"), "ix_document_owner_id_added_at_id"),
+        (1, ListFilter(), "ix_document_added_at_id"),
+        (1, ListFilter(sort="date"), "ix_document_date_sort"),
     ],
 )
 def test_a_page_of_the_library_walks_its_order(
-    engine: Engine, wanted: ListFilter, index: str
+    engine: Engine, person: int, wanted: ListFilter, index: str
 ) -> None:
     last = uuid.UUID(str(one(engine, "SELECT public_id FROM document WHERE id = 100")))
     value = (
@@ -116,7 +118,9 @@ def test_a_page_of_the_library_walks_its_order(
     )
 
     for after in (None, After(value, last)):
-        assert_served_by(explain(engine, documents.list_statement(1, wanted, after, 21)), index)
+        assert_served_by(
+            explain(engine, documents.list_statement(person, wanted, after, 21)), index
+        )
 
 
 def test_one_document_is_found_by_its_public_id(engine: Engine) -> None:

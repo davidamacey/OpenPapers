@@ -27,11 +27,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, create_engine, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from openpapers.db.models import EMBEDDING_DIM
+from openpapers.db.models import EMBEDDING_DIM, Document
 from openpapers.repos import shares
 from openpapers.repos.search import SqlSearchRepo
 from openpapers.schemas.search import SearchParams
@@ -117,9 +117,9 @@ def seed(connection: Connection, *, chunks: int, documents: int, words: Sequence
     connection.execute(text(_TEAM))
     connection.execute(text(_BLOBS), {"documents": documents})
     connection.execute(text(_DOCUMENTS), {"people": PEOPLE})
-    made = list(connection.execute(text("SELECT id FROM document")).scalars())
-    # Who reads what is the access rules' own statement.
-    for statement in shares.reader_statements(made):
+    # Who reads what is the access rules' own statement, over the documents as a query (a list of
+    # every id would pass the 65,535 bound parameters PostgreSQL takes in one statement).
+    for statement in shares.reader_statements(select(Document.id)):
         connection.execute(statement)
     for first in range(0, chunks, BATCH):
         last = min(first + BATCH, chunks) - 1

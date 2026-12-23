@@ -19,7 +19,8 @@ SEED = (
     "INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, text, token_count) "
     "SELECT 1, 1, n, 'text', 1, 1, 't', 1 FROM generate_series(1, 2000) n",
     "INSERT INTO chunk_embedding (chunk_id, model_id, embedding) "
-    "SELECT c.id, 1, (SELECT array_agg(random() + c.id * 0) FROM generate_series(1, 384))::vector "
+    "SELECT c.id, 1, (SELECT array_agg(random()) FROM generate_series(1, 384) "
+    "WHERE c.id IS NOT NULL)::vector "
     "FROM chunk c",
 )
 
