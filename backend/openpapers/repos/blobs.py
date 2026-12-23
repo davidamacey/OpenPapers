@@ -7,6 +7,7 @@ document's owner, visibility and readers, who can already read the attachment in
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import timedelta
 
 from sqlalchemy import (
     ColumnElement,
@@ -22,7 +23,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from ..db.models import Blob, DocReader, Document, DocumentVersion, Page, ProcessingRun
+from ..db.models import (
+    Blob,
+    DocReader,
+    Document,
+    DocumentVersion,
+    Page,
+    ProcessingRun,
+    Source,
+)
 from ..pipeline.rows import AttachmentBlob, BlobFacts, PageRow
 from .documents import blob_statement
 
@@ -85,6 +94,24 @@ def pending_statement(max_attempts: int, limit: int) -> Select[int]:
 def pending(session: Session, max_attempts: int, limit: int) -> list[int]:
     """Blobs that wait to be processed and have attempts left."""
     return list(session.scalars(pending_statement(max_attempts, limit)))
+
+
+def recent_uploads_statement(window: timedelta) -> Select[int, str]:
+    """The two newest documents of the window (``ix_document_added_at_id``), each source by its
+    primary key: enough to tell one upload from a batch."""
+    return (
+        select(Document.current_blob_id, Source.kind)
+        .join(Source, Source.id == Document.source_id)
+        .where(Document.deleted_at.is_(None), Document.added_at > func.now() - window)
+        .order_by(Document.added_at.desc(), Document.id.desc())
+        .limit(2)
+    )
+
+
+def single_upload(session: Session, blob_id: int, window: timedelta) -> bool:
+    """Whether the only document added lately holds this blob, and a person uploaded it."""
+    found = session.execute(recent_uploads_statement(window)).all()
+    return [tuple(row) for row in found] == [(blob_id, "upload")]
 
 
 def pages_statement(blob_id: int) -> Select[int, float, float, int, str, str, int | None]:

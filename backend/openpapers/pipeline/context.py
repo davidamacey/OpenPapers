@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
@@ -14,13 +15,17 @@ from redis import Redis
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from ..clients import gpu_lease
+from ..clients.backends import OcrBackend, ocr_backend
+from ..clients.backends import embedder as embedding_backend
 from ..clients.docling import DoclingClient
 from ..clients.engine import AnalyzeResult, EngineClient, MailResult, StoreResult
 from ..clients.gotenberg import GotenbergClient
 from ..db.session import database_url
 from ..ocr_plugin import run_ocr
+from ..repos import blobs
 from ..settings import Settings
-from .embedder import Embedder, FastEmbedder, load_tokenizer
+from .embedder import Embedder, load_tokenizer
 from .paths import StorePaths
 from .records import Records, SqlRecords
 from .slots import single_slot
@@ -31,6 +36,8 @@ STATEMENT_TIMEOUT_MS = 60_000
 LAYOUT_SLOT = "openpapers:layout"
 # On top of Docling's own limit: sending the file and reading the answer.
 SLOT_GRACE_S = 300
+# Documents added within this time tell an upload of one file from a batch.
+SINGLE_UPLOAD_WINDOW = timedelta(minutes=10)
 
 
 class Engine(Protocol):
@@ -61,10 +68,16 @@ class Enqueue(Protocol):
     def __call__(self, stage: str, blob_id: int, *, delay_s: int = 0) -> None: ...
 
 
-class Ocr(Protocol):
-    """``ocr_plugin.run_ocr``."""
+@dataclass(frozen=True)
+class OcrGate:
+    """When an OCR engine that uses a graphics card may be asked (plan 10.3)."""
 
-    def __call__(self, source: Path, target: Path, *, image: bool, pages: int) -> None: ...
+    # Whether the engine's card is reserved now.
+    reserved: Callable[[], bool]
+    # Whether a blob is a single upload that somebody waits for.
+    interactive: Callable[[int], bool]
+    # After waiting this long the fallback reads the scan.
+    max_wait: timedelta
 
 
 @dataclass
@@ -80,7 +93,10 @@ class Context:
     tokenizer: Callable[[], BaseTokenizer]
     embedder: Callable[[], Embedder]
     enqueue: Enqueue
-    ocr: Ocr = run_ocr
+    ocr: OcrBackend = run_ocr
+    ocr_fallback: OcrBackend = run_ocr
+    # None: ``ocr`` needs no graphics card, so nothing is waited for.
+    ocr_gate: OcrGate | None = None
     layout_slot: Callable[[], AbstractContextManager[None]] = nullcontext
 
 
@@ -113,16 +129,32 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
         hold_s = settings.docling_timeout_s + SLOT_GRACE_S
         return single_slot(broker, LAYOUT_SLOT, hold_s=hold_s)
 
+    sessions = sessionmaker(database, expire_on_commit=False)
+
+    def interactive(blob_id: int) -> bool:
+        with sessions.begin() as session:
+            return blobs.single_upload(session, blob_id, SINGLE_UPLOAD_WINDOW)
+
+    gate = None
+    if settings.ocr_engine == "openprocessor":
+        gate = OcrGate(
+            reserved=lambda: gpu_lease.reserved(
+                settings.gpu_lease_status_cmd, settings.openprocessor_gpu
+            ),
+            interactive=interactive,
+            max_wait=timedelta(hours=settings.ocr_max_wait_h),
+        )
+
     @cache
     def tokenizer() -> BaseTokenizer:
         return load_tokenizer(settings)
 
     @cache
     def embedder() -> Embedder:
-        return FastEmbedder(settings)
+        return embedding_backend(settings)
 
     return Context(
-        records=SqlRecords(sessionmaker(database, expire_on_commit=False)),
+        records=SqlRecords(sessions),
         paths=StorePaths(Path(settings.store_dir)),
         engine=EngineClient(
             settings.store_dir,
@@ -139,4 +171,6 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
         embedder=embedder,
         enqueue=enqueue,
         layout_slot=layout_slot,
+        ocr=ocr_backend(settings),
+        ocr_gate=gate,
     )

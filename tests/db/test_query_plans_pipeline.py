@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -131,6 +132,14 @@ def assert_index_only(nodes: list[dict[str, Any]], *indexes: str) -> None:
 )
 def test_a_read_uses_its_index(engine: Engine, statement: Any, index: str) -> None:
     assert_index_only(explain(engine, statement), index)
+
+
+def test_the_uploads_of_the_last_minutes_are_found_by_an_index(engine: Engine) -> None:
+    # The seeded documents were all just added: the worst case, a large batch.
+    nodes = explain(engine, blobs.recent_uploads_statement(timedelta(minutes=10)))
+
+    assert_served_by(nodes, "ix_document_added_at_id")
+    assert "Seq Scan" not in {n["Node Type"] for n in nodes if n.get("Relation Name") == "document"}
 
 
 def test_chunks_that_wait_for_a_vector_are_found_by_an_index(engine: Engine) -> None:

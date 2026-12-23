@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from datetime import timedelta
 from pathlib import Path
 
-from ..clients.errors import Busy, Permanent, StepError, Transient
+from ..clients.errors import Busy, Permanent, StepError, Transient, Waiting
 from .context import Context
 from .flow import advance
 from .planner import MAX_ATTEMPTS, STAGES, TIME_LIMITS
@@ -20,6 +20,8 @@ from .stages.store import consume
 RESUME_LIMIT = 500
 # How long a stage waits before it asks for a taken slot again.
 BUSY_DELAY_S = 30
+# How long a stage waits before it looks at a reserved or unavailable graphics card again.
+GPU_DELAY_S = 600
 # An upload writes all the time it arrives: an hour without a byte means it has ended.
 STAGING_AGE = timedelta(hours=1)
 STAGING_LIMIT = 100
@@ -68,6 +70,13 @@ def run_stage(
         handled = True
         records.postpone(blob_id, stage)
         context.enqueue(stage, blob_id, delay_s=BUSY_DELAY_S)
+        return
+    except Waiting as error:
+        handled = True
+        # Waiting spends no attempt: give the claim back, then say what is waited for.
+        records.postpone(blob_id, stage)
+        records.finish(blob_id, stage, Outcome("waiting_gpu", error.code))
+        context.enqueue(stage, blob_id, delay_s=GPU_DELAY_S)
         return
     except Permanent as error:
         handled = True
