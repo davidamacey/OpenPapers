@@ -19,6 +19,10 @@
 </form>
 
 <style>
+  form {
+    margin-top: 1rem;
+  }
+
   p {
     margin: 0;
   }
