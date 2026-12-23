@@ -283,6 +283,10 @@ store/
   derived/<sha256>/r<recipe>/docling.json.zst    DoclingDocument
 ```
 
+An original is deleted only when an administrator has turned on `household_setting.purge_originals` (off by default;
+decided 2026-12-23): `purge_trash` then removes the stored copy of a content that no document, version or library file
+holds, after the rows' transaction has committed. A file in a mounted library is never deleted, only the store's link.
+
 Derived files are a pure function of `(sha256, recipe)`: deleting `derived/` and reprocessing rebuilds them. Libraries
 indexed in place stay where they are (mounted read-only); only their derived files go to the store. Size estimate:
 about 250 KB per page for image + thumb + geometry; one million pages ≈ 250 GB on the NAS (34 TB free).
@@ -327,6 +331,7 @@ one processing run, one set of chunks, and each sees only their own document.
 | `processing_run` | `blob_id`, `stage` (`store`,`analyze`,`convert`,`ocr`,`layout`,`chunk`,`embed`,`classify`), `state` (`queued`,`running`,`done`,`failed`,`skipped`,`waiting_gpu`), `attempts`, `error_code`, `started_at`, `finished_at` | unique (`blob_id`,`stage`) (Q-stage-upsert); partial (`state`,`stage`) WHERE `state <> 'done'` (Q-status) |
 | `service_principal`, `service_token`, `service_grant` | name; `token_sha256`, `scopes text[]`, `expires_at`, `revoked_at`, `last_used_at`; (`principal_id`,`person_id`) | unique `name`; unique `token_sha256`; PK grant |
 | `audit_event` | `at`, `actor_person_id`, `actor_principal_id`, `action` (`view`,`download`,`share`,`unshare`,`link_create`,`link_open`,`link_revoke`,`delete`,`restore`,`ask_cited`), `document_id`, `detail` jsonb (small, never text or questions) | (`document_id`,`at` DESC) (Q-doc-audit); (`at`) (Q-prune, 400 days) |
+| `household_setting` | one row (`id` = 1): `purge_originals` (false), `updated_at`, `updated_by`; no row means every default | primary key |
 | `mail_account` (phase 2) | `owner_id`, `host`, `port`, `username`, `secret_name` (file), `folder`, `rules` jsonb, `last_uid` | unique (`owner_id`,`host`,`username`,`folder`) |
 
 - **Access** is one table: `doc_reader` holds every (person, document) that may be read. The service recomputes a
@@ -383,7 +388,7 @@ fallback runs. A single uploaded scan is OCRed at once (interactive).
 ### 10.4 Schedules (beat)
 
 `resume_pending` every 60 s (blobs in `new`/`failed` with attempts left); `scan_libraries` every
-`OPENPAPERS_SCAN_INTERVAL_S` (900); `poll_mail` every 300 s (phase 2); `purge_trash` daily (30 days); `prune_audit`
+`OPENPAPERS_SCAN_INTERVAL_S` (900); `poll_mail` every 300 s (phase 2); `purge_trash` daily (30 days; originals only when `purge_originals` is on, §8); `prune_audit`
 daily; `expire_links` hourly; `resize_vector_index` daily (Q-resize, §9); `pg_dump` nightly (phase 2). The library backfill is paced
 (`OPENPAPERS_BACKFILL_DOCS_PER_HOUR`, 600) and runs at idle priority.
 
@@ -550,6 +555,7 @@ chunks. Every page tested at 1440 × 900 and 430 × 932 with screenshots.
 | `GET/POST/PATCH/DELETE /v1/tags`, `/v1/tag-rules` | session | |
 | `GET/POST/PATCH /v1/sources`, `POST /v1/sources/{id}/scan` | admin | |
 | `GET /v1/status` | session | pipeline counts, failures, waiting |
+| `GET /v1/household-settings`, `PUT` | session; `PUT` admin | `{purge_originals}`; everybody reads it because the trash page says what is removed |
 | `GET /v1/suite/assets?updated_since=&cursor=&limit=`, `GET /v1/suite/assets/{id}`, `GET /v1/suite/assets/{id}/thumbnail`, `GET /v1/suite/deleted?since=&cursor=&limit=` | service token, scope `suite:feed` | §16 |
 | `GET /v1/service/whoami` | any live service token | the `service-access.md` §4.4 shape |
 | `GET /metrics` | loopback only | prometheus |

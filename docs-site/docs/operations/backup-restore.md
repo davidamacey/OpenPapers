@@ -14,6 +14,9 @@ Three things hold your data. Back up all three.
 
 Page images and text positions under `derived/` can be made again from the originals under `blobs/`.
 
+If an administrator has turned on [deleting originals](../using/trash-and-versions.md), a restored
+database can name files that the store no longer has. Restore the store from a backup of the same age.
+
 ## The nightly dump
 
 At 02:15 UTC the worker runs `pg_dump` in its custom format into the `backups/` folder beside the
