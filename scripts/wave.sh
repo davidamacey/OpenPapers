@@ -43,7 +43,8 @@ step_db() (
     trap 'scripts/db_stack.sh down' EXIT
     scripts/db_stack.sh up > /dev/null
     eval "$(scripts/db_stack.sh env)"
-    timeout 1800 .venv/bin/pytest tests/db -v -m db
+    # The search plan tests seed two million chunks (about 30 minutes on their own).
+    timeout 3600 .venv/bin/pytest tests/db -v -m db
 )
 
 # The sizes of the plan (docs/design/00_plan.md section 23); the memory cap keeps the seeding of two
