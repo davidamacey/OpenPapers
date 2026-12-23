@@ -8,5 +8,15 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+cfb = { workspace = true }
+file-format = { workspace = true, features = ["reader-cfb", "reader-txt", "reader-zip"] }
+infer = { workspace = true, features = ["std"] }
+papers_core = { workspace = true }
+zip = { workspace = true, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
 [lints]
 workspace = true
