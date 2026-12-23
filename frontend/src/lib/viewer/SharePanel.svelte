@@ -50,7 +50,7 @@
   <form method="POST" action="?/link" class="stack">
     <strong>Link for somebody outside</strong>
     <label for="days">Works for this many days</label>
-    <input id="days" name="days" type="number" min="1" value="7" required />
+    <input id="days" name="days" type="number" min="1" max="90" value="7" required />
     <label for="passphrase">Passphrase (optional)</label>
     <input id="passphrase" name="passphrase" type="password" autocomplete="new-password" />
     <label for="max">Times it may be opened (optional)</label>

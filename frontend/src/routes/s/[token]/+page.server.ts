@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import type { GuestDocument } from '#lib/api/types.ts';
+import type { GuestDocument, LinkSession } from '#lib/api/types.ts';
 import { callApi, refusalOf } from '#lib/server/api.ts';
 import { callGuest, linkPath, setGuest } from '#lib/server/guest.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -25,8 +25,7 @@ export const actions: Actions = {
       body: JSON.stringify({ passphrase: String(form.get('passphrase') ?? '') || undefined })
     });
     if (!answer.ok) return fail(answer.status, { problem: await refusalOf(answer) });
-    // TODO-contract: the shape of the answer to opening a link.
-    const opened = (await answer.json()) as { token: string; expires_at: string };
+    const opened = (await answer.json()) as LinkSession;
     setGuest(event, token, opened.token, opened.expires_at);
     return { problem: null };
   }

@@ -2,6 +2,17 @@
 // group mirrors the Pydantic models of the API and search lanes name for name, so each becomes
 // components['schemas'][...] at merge. The second group has no model anywhere yet.
 import type { Box } from '#lib/viewer/boxes.ts';
+import type { components } from './schema';
+
+type Schema = components['schemas'];
+export type Activity = Schema['Activity'];
+export type ActivityList = Schema['ActivityList'];
+export type GuestDocument = Schema['GuestDocument'];
+export type LinkCreated = Schema['LinkCreated'];
+export type LinkList = Schema['LinkList'];
+export type LinkSession = Schema['LinkSession'];
+export type Version = Schema['Version'];
+export type VersionList = Schema['VersionList'];
 
 export type Visibility = 'private' | 'family' | 'household';
 export type BlobKind = 'pdf' | 'image' | 'office' | 'email' | 'text' | 'other';
@@ -62,16 +73,6 @@ export type PageInfo = {
 
 export type PageList = { items: PageInfo[]; next_cursor: string | null };
 
-export type Version = {
-  id: string;
-  version_no: number;
-  filename: string;
-  created_at: string;
-  size_bytes: number;
-};
-
-export type VersionList = { items: Version[]; next_cursor: string | null };
-
 export type DocumentEvent = {
   state: BlobState;
   stages: { stage: Stage; state: StageState; error_code: string | null }[];
@@ -125,19 +126,6 @@ export type Email = {
   attachments: { id: string; filename: string }[];
 };
 
-type Link = {
-  id: string;
-  document_id: string;
-  title: string;
-  expires_at: string;
-  uses: number;
-  max_uses: number | null;
-  allow_download: boolean;
-  revoked: boolean;
-};
-
-export type LinkList = { items: Link[]; next_cursor: string | null };
-
 export type Status = {
   counts: { stage: Stage; state: StageState; count: number }[];
   failures: { document_id: string | null; title: string; error_code: string }[];
@@ -146,5 +134,3 @@ export type Status = {
 type Source = { id: string; name: string; kind: string; last_scan_at: string | null };
 
 export type SourceList = { items: Source[] };
-
-export type GuestDocument = { title: string; allow_download: boolean; pages: PageInfo[] };

@@ -1,9 +1,11 @@
 import { error, redirect } from '@sveltejs/kit';
 import type {
+  ActivityList,
   ChunkAnchor,
   DocumentDetail,
   Email,
   PageList,
+  LinkCreated,
   ShareList,
   VersionList
 } from '#lib/api/types.ts';
@@ -23,7 +25,7 @@ export const load: PageServerLoad = async (event) => {
   const anchor = readAnchor(event.url.searchParams);
   const optional = async <T>(wanted: boolean, url: string) =>
     wanted ? (await readApi<T>(event, url)).data : null;
-  const [pages, versions, chunk, email, shares] = await Promise.all([
+  const [pages, versions, chunk, email, shares, activity] = await Promise.all([
     optional<PageList>(true, `${path}/pages`),
     optional<VersionList>(true, `${path}/versions`),
     optional<ChunkAnchor>(
@@ -31,9 +33,10 @@ export const load: PageServerLoad = async (event) => {
       `${path}/chunks/${encodeURIComponent(anchor.chunk ?? '')}`
     ),
     optional<Email>(document.data.kind === 'email', `${path}/email`),
-    optional<ShareList>(document.data.can_edit, `${path}/shares`)
+    optional<ShareList>(document.data.can_edit, `${path}/shares`),
+    optional<ActivityList>(document.data.can_manage, `${path}/activity`)
   ]);
-  return { document: document.data, anchor, pages, versions, chunk, email, shares };
+  return { document: document.data, anchor, pages, versions, chunk, email, shares, activity };
 };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
@@ -79,7 +82,7 @@ export const actions: Actions = {
     });
     if (!('done' in result)) return result;
     // Shown once: only the token's hash is kept.
-    const { token } = result.answer as { token: string };
+    const { token } = result.answer as LinkCreated;
     return { done: true, link: `${event.url.origin}/s/${token}` };
   }
 };

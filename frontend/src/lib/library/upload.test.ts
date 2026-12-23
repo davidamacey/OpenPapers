@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { uploadFile, type UploadRequest } from './upload';
+import { uploadFile, uploadVersion, type UploadRequest } from './upload';
 
 class FakeXhr implements UploadRequest {
   upload: UploadRequest['upload'] = { onprogress: null };
@@ -61,6 +61,18 @@ describe('uploadFile', () => {
       () => xhr
     );
     expect(xhr.opened[1]).toBe('/v1/uploads?keep_both=true');
+  });
+
+  it('sends a new version to its document', () => {
+    const xhr = new FakeXhr();
+    void uploadVersion(
+      'd1',
+      file,
+      () => {},
+      () => xhr
+    );
+    expect(xhr.opened).toEqual(['POST', '/v1/documents/d1/versions']);
+    expect([...xhr.sent!.keys()]).toEqual(['file']);
   });
 
   it('names the existing document of a duplicate', async () => {

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { DocumentDetail, Version } from '#lib/api/types.ts';
+  import type { DocumentDetail, VersionList } from '#lib/api/types.ts';
   import { dayOf, options, sizeOf, VISIBILITY } from '#lib/words.ts';
+  import VersionsPanel from './VersionsPanel.svelte';
 
-  let { document, versions }: { document: DocumentDetail; versions: Version[] } = $props();
+  let { document, versions }: { document: DocumentDetail; versions: VersionList | null } = $props();
 </script>
 
 <dl class="soft">
@@ -49,16 +50,7 @@
   </form>
 {/if}
 
-{#if versions.length > 1}
-  <h2>Versions</h2>
-  <ul>
-    {#each versions as version (version.id)}
-      <li>
-        {version.version_no}. {version.filename} · {dayOf(version.created_at)}
-      </li>
-    {/each}
-  </ul>
-{/if}
+<VersionsPanel id={document.id} canEdit={document.can_edit} first={versions} />
 
 {#if document.can_manage}
   <form method="POST" action="?/delete"><button class="chip">Move to trash</button></form>
@@ -77,9 +69,5 @@
 
   .stack {
     padding: 0 0 1rem;
-  }
-
-  h2 {
-    font-size: 1rem;
   }
 </style>

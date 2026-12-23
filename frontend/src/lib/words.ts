@@ -1,6 +1,7 @@
 // Provenance: periodOf copied from OpenSuite's frontend/src/lib/words.ts (commit 4752f1a).
 
 import type {
+  Activity,
   BlobKind,
   BlobState,
   Permission,
@@ -28,6 +29,13 @@ export function dayOf(value: string | null): string {
   // A date with no time is read as midnight UTC: shown in UTC it stays the day that was written.
   const timeZone = value.includes('T') ? undefined : 'UTC';
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone }).format(
+    new Date(value)
+  );
+}
+
+/** A stored time, to the minute, as the visitor writes it. */
+export function momentOf(value: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(value)
   );
 }
@@ -98,6 +106,28 @@ export const STAGE_STATE: Record<StageState, string> = {
 export const PERMISSION: Record<Permission, string> = { view: 'May view', edit: 'May edit' };
 
 export const TEAM: Record<TeamKey, string> = { family: 'Family', kids: 'Kids' };
+
+const ACTION: Record<Activity['action'], string> = {
+  view: 'Viewed',
+  download: 'Downloaded',
+  share: 'Shared',
+  unshare: 'Sharing removed',
+  link_create: 'Link made',
+  link_open: 'Link opened',
+  link_revoke: 'Link revoked',
+  delete: 'Moved to the trash',
+  restore: 'Restored',
+  ask_cited: 'Used in an answer'
+};
+
+/** One line of a document's activity: who, then what. */
+export function activityOf(entry: Activity): string {
+  const who = entry.actor?.name ?? (entry.via_link ? 'Somebody with a link' : 'A former account');
+  let what = ACTION[entry.action];
+  if (entry.refused) what = 'Wrong passphrase for a link';
+  else if (entry.visibility) what = `Visibility set to ${VISIBILITY[entry.visibility]}`;
+  return `${who}: ${what}`;
+}
 
 export const options = <Value extends string>(words: Record<Value, string>) =>
   (Object.entries(words) as [Value, string][]).map(([value, label]) => ({ value, label }));
