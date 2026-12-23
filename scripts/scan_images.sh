@@ -10,7 +10,7 @@ cd "$root"
 export TRIVY_CACHE_BACKEND="${TRIVY_CACHE_BACKEND:-memory}"
 
 status=0
-for image in openpapers-api:dev openpapers-web:dev openpapers-postgres:dev; do
+for image in openpapers-api:dev openpapers-web:dev openpapers-postgres:dev openpapers-gotenberg:dev; do
     echo "== $image"
     scripts/release/trivy_gate.sh image "$image" || status=1
 done

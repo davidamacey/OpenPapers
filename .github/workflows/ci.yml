@@ -137,18 +137,11 @@ jobs:
           tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP/bin" trivy
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Build
-        if: matrix.service != 'gotenberg'
         run: docker compose --env-file /dev/null build "${{ matrix.service }}"
-      # Gotenberg is not built here: it is scanned at the digest the compose file pins.
       - name: Scan
         env:
           SERVICE: ${{ matrix.service }}
-        run: |
-          image="openpapers-$SERVICE:dev"
-          if [[ "$SERVICE" == gotenberg ]]; then
-            image="$(sed -n 's/^ *image: \(gotenberg\/.*\)$/\1/p' docker-compose.yaml)"
-          fi
-          scripts/release/trivy_gate.sh image "$image"
+        run: scripts/release/trivy_gate.sh image "openpapers-$SERVICE:dev"
 
   # The database tier on the stack's own PostgreSQL image, which a service container cannot build.
   # Benchmarks at full size stay on the development machine.

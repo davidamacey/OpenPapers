@@ -65,11 +65,7 @@ step_images() {
     timeout 3600 docker compose build || return 3
     # Other projects scan on this host too: an in-memory scan cache does not wait for their lock.
     export TRIVY_CACHE_BACKEND="${TRIVY_CACHE_BACKEND:-memory}"
-    # Gotenberg is not built here; it is scanned at the digest the compose file pins.
-    local gotenberg
-    gotenberg="$(sed -n 's/^ *image: \(gotenberg\/.*\)$/\1/p' docker-compose.yaml)"
-    [[ -n "$gotenberg" ]] || return 1
-    for image in openpapers-api:dev openpapers-web:dev openpapers-postgres:dev "$gotenberg"; do
+    for image in openpapers-api:dev openpapers-web:dev openpapers-postgres:dev openpapers-gotenberg:dev; do
         echo "== $image"
         timeout 900 scripts/release/trivy_gate.sh image "$image" || status=1
     done

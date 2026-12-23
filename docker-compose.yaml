@@ -253,7 +253,9 @@ services:
   # network is internal, and it is told to refuse private and public addresses as well.
   gotenberg:
     <<: *service
-    image: gotenberg/gotenberg:9.16.0@sha256:bb1516dc41ef6cfdea4a38101db56613d21238c6e7bd4cc0066c054a83634c1d
+    # The pinned release plus Debian's security updates (docker/gotenberg/Dockerfile).
+    build: ./docker/gotenberg
+    image: openpapers-gotenberg:dev
     # Any user with group 0 (the image's support for arbitrary user IDs); the user is the owner of
     # the secret file.
     user: "${OPENPAPERS_UID:-1000}:0"

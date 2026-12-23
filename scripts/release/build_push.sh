@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the three images, pass each through the Trivy gate and push them to Docker Hub. Nothing is
+# Build the four images, pass each through the Trivy gate and push them to Docker Hub. Nothing is
 # pushed unless every image passes. See docs-site/docs/development/releasing.md.
 #
 # Provenance: copied from OpenSuite's scripts/release/build_push.sh (commit 4752f1a).
@@ -29,7 +29,8 @@ done
 tags=()
 # name:Dockerfile:build context
 for entry in api:docker/backend/Dockerfile:. web:frontend/Dockerfile:frontend \
-    postgres:docker/postgres/Dockerfile:docker/postgres; do
+    postgres:docker/postgres/Dockerfile:docker/postgres \
+    gotenberg:docker/gotenberg/Dockerfile:docker/gotenberg; do
     IFS=: read -r name dockerfile context <<< "$entry"
     image="$repository/openpapers-$name"
     echo "== $image:$version"
