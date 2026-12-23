@@ -1,0 +1,358 @@
+# Provenance: copied from OpenSuite's .pre-commit-config.yaml (commit 4752f1a); the cargo hooks are
+# the claude-setup kit's (templates/pre-commit/50-rust.yaml, 51-rust-deny.yaml).
+# Install all hook types once, in the main checkout:
+#   .venv/bin/pre-commit install --hook-type pre-commit --hook-type pre-merge-commit --hook-type commit-msg --hook-type pre-push
+# Run on everything (the integration branch, CI):
+#   .venv/bin/pre-commit run --all-files
+#   .venv/bin/pre-commit run --all-files --hook-stage pre-push
+# Revs come from the claude-setup kit; run its standards_drift.py to see what is behind.
+repos:
+  # Meta hooks: a hook that passes on zero files, or an exclude left behind after its files moved,
+  # fails here instead of going unnoticed.
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(.*\.md|.*\.txt|tests/fixtures/.*)$
+      - id: end-of-file-fixer
+        exclude: ^(.*\.md|.*\.txt|tests/fixtures/.*)$
+      - id: check-yaml
+        args: [--unsafe]
+      - id: check-added-large-files
+        args: [--maxkb=10240]
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: ^tests/fixtures/
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: detect-private-key
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-json
+
+  # Secrets. The first entry scans the staged diff, so with --all-files (the wave, CI), where nothing is
+  # staged, it reads nothing: there the second entry, at the push stage that both run, reads every line of
+  # every commit. `git log -p` shows no patch for a merge commit, hence --diff-merges; --log-opts replaces
+  # gitleaks' own log options, which are repeated (sources/git.go of v8.30.1).
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        args: [--verbose, --no-banner]
+      - id: gitleaks
+        alias: gitleaks-history
+        name: Detect hardcoded secrets (whole history)
+        entry: gitleaks git --redact --no-banner --log-level warn --log-opts="--all --full-history --diff-filter=tuxdb --diff-merges=first-parent"
+        stages: [pre-push]
+        always_run: true
+
+  # Conventional commits, scope optional. The global exclude must never match .git/.
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, security]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-toml
+
+  # Ratchet and integrity guards (scripts/guards/). Baselines only shrink; see standards/02 and 03.
+  - repo: local
+    hooks:
+      - id: max-file-size
+        name: File size by concern (warn 700, fail 1000; tests 1500; instruction files 400)
+        entry: python3 -B scripts/guards/check_file_size.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-suppressions
+        name: Suppression comments per file may not grow
+        entry: python3 -B scripts/guards/check_suppressions.py
+        language: system
+        pass_filenames: false
+        files: \.(py|pyi|ts|tsx|js|jsx|mjs|svelte|rs|sh)$|^scripts/guards/baselines/suppressions\.txt$
+      - id: check-test-skips
+        name: Skipped and ignored tests only fall in number
+        entry: python3 -B scripts/guards/check_test_skips.py
+        language: system
+        pass_filenames: false
+        files: \.(py|rs|ts|tsx|js|jsx|mjs)$|^scripts/guards/baselines/test_skips\.txt$
+      - id: check-parity-ledger
+        name: A deleted or renamed test has a row in the parity ledger
+        entry: python3 -B scripts/guards/check_parity_ledger.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-tier-matrix
+        name: Every test file and marker belongs to a tier (scripts/guards/tiers.toml)
+        entry: python3 -B scripts/guards/check_tier_matrix.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: docs-vs-code
+        name: Docs name only links, variables and routes that exist
+        entry: python3 -B scripts/guards/check_docs_vs_code.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: check-cited-paths
+        name: Comments cite repo files that exist
+        entry: python3 -B scripts/guards/check_cited_paths.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix, --show-fixes]
+        types_or: [python, pyi]
+      - id: ruff-format
+        types_or: [python, pyi]
+
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: v1.10.0
+    hooks:
+      - id: python-check-blanket-noqa
+      - id: python-check-blanket-type-ignore
+      - id: python-use-type-annotations
+
+  - repo: local
+    hooks:
+      # A coded noqa says why: `# noqa: CODE  # <reason>`.
+      - id: noqa-needs-reason
+        name: noqa carries a reason
+        language: pygrep
+        entry: '# noqa: ?[A-Z][A-Z0-9, ]*$'
+        types: [python]
+      # Both ratchets run ruff from the project venv, so they use the pinned version.
+      - id: check-ruff-ratchet
+        name: Complexity (per function) and broad-except (per file) ratchets
+        entry: python3 -B scripts/guards/check_ruff_ratchet.py
+        language: system
+        pass_filenames: false
+        files: \.py$|^scripts/guards/baselines/(complexity|broad_except)\.txt$
+      - id: check-test-assertions
+        name: A Python test has an assertion and no early return
+        entry: python3 -B scripts/guards/check_test_assertions.py
+        language: system
+        pass_filenames: false
+        files: \.py$|^scripts/guards/baselines/test_assertions\.txt$
+
+  - repo: local
+    hooks:
+      # mypy runs from the project interpreter so third-party types are real. The isolated mirror hook sees
+      # none of them and passes vacuously.
+      - id: mypy
+        name: mypy
+        entry: bash -c 'py=python3; [ -x .venv/bin/python ] && py=.venv/bin/python; exec "$py" -B -m mypy'
+        language: system
+        pass_filenames: false
+        files: \.pyi?$|^(pyproject\.toml|requirements.*\.txt)$
+        stages: [pre-push]
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.9.4
+    hooks:
+      - id: bandit
+        args: [-c, pyproject.toml]
+        additional_dependencies: ["bandit[toml]"]
+        exclude: ^(tests|scripts/guards|scripts/spike)/
+      # The guards and the spike run other programs with fixed argument lists and no shell: the
+      # three subprocess notices are skipped there and every other check runs.
+      - id: bandit
+        alias: bandit-guards
+        name: bandit (guards and spike)
+        args: [-c, pyproject.toml, --skip, "B404,B603,B607"]
+        additional_dependencies: ["bandit[toml]"]
+        files: ^scripts/(guards|spike)/
+
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
+    hooks:
+      - id: shellcheck
+        args: [--severity=warning]
+
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.15.0-1
+    hooks:
+      - id: shfmt
+        args: [-w, -i, "4", -ci, -sr, -bn]
+
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+  - repo: local
+    hooks:
+      - id: check-actions-pinned
+        name: Every Actions `uses:` is pinned to a full commit SHA
+        entry: python3 -B scripts/guards/check_actions_pinned.py
+        language: system
+        pass_filenames: false
+        files: ^\.github/(workflows|actions)/.*\.ya?ml$|^scripts/guards/check_actions_pinned\.py$
+
+  # Needs node on PATH (language_version: system). Put the rule choices in .markdownlint-cli2.yaml.
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.25.0
+    hooks:
+      - id: markdownlint-cli2
+        language_version: system
+
+
+  # Frontend checks (svelte-check is the type check, in place of the kit's ts-typecheck), run from frontend/ with its own node_modules (npm ci). A missing node_modules
+  # fails the hook instead of passing vacuously.
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier --check (frontend)
+        entry: bash -c 'cd frontend && exec node_modules/.bin/prettier --check .'
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: eslint
+        name: eslint (frontend)
+        entry: bash -c 'cd frontend && exec node_modules/.bin/eslint . --max-warnings 0'
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: openapi-current
+        name: The OpenAPI contract matches the code
+        entry: bash -c 'PYTHONPATH=backend exec .venv/bin/python -m openpapers.export_openapi --check'
+        language: system
+        pass_filenames: false
+        files: ^(backend/openpapers/.*\.py|contracts/openapi\.json)$
+      - id: api-types
+        name: Frontend types match the OpenAPI contract
+        entry: bash -c 'cd frontend && exec npm run -s types:check'
+        language: system
+        pass_filenames: false
+        files: ^(contracts/openapi\.json|frontend/src/lib/api/schema\.d\.ts)$
+      - id: svelte-check
+        name: svelte-check (0 errors, 0 warnings)
+        entry: bash -c 'cd frontend && exec npm run -s check'
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+        stages: [pre-push]
+      - id: knip
+        name: knip (unused files, exports and packages)
+        entry: bash -c 'cd frontend && exec npm run -s knip'
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+        stages: [pre-push]
+
+  # Generated pages, one migration head and a docs site that builds. The first two run from the venv.
+  - repo: local
+    hooks:
+      - id: docs-reference-current
+        name: The docs reference pages match the settings, .env.example and the contract
+        entry: .venv/bin/python -B scripts/docs_reference.py --check
+        language: system
+        pass_filenames: false
+        files: ^(contracts/openapi\.json|backend/openpapers/settings\.py|\.env\.example|docker-compose\.yaml|scripts/docs_reference\.py|docs-site/docs/reference/)
+      # Passes while there is no revision yet; from the first one on, exactly one head.
+      - id: alembic-heads
+        name: The migrations have at most one head
+        entry: >-
+          bash -c 'heads=$(.venv/bin/alembic -c backend/alembic.ini heads) || exit 1;
+          [ "$(grep -c "(head)" <<< "$heads")" -le 1 ] || { echo "$heads"; exit 1; }'
+        language: system
+        pass_filenames: false
+        files: ^backend/(alembic\.ini|openpapers/db/)
+      # Needs docs-site/node_modules (npm ci). In CI the docs workflow builds the site, on every branch,
+      # so this does not build it a second time there.
+      - id: docs-site-build
+        name: The docs site builds (a broken link or anchor fails it)
+        entry: bash -c 'if [ -n "${CI:-}" ]; then exit 0; fi; cd docs-site && exec npm run -s build'
+        language: system
+        pass_filenames: false
+        files: ^docs-site/
+        stages: [pre-push]
+
+  # The engine's gates (rules/rust.md), run in engine/ with build output outside the source tree.
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt --check (engine)
+        entry: bash -c 'cd engine && exec cargo fmt --all -- --check'
+        language: system
+        pass_filenames: false
+        files: ^engine/
+      - id: cargo-clippy
+        name: cargo clippy -D warnings (engine)
+        entry: >-
+          bash -c 'export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/.claude/tmp/target}";
+          cd engine && exec cargo clippy --workspace --all-targets --locked -- -D warnings'
+        language: system
+        pass_filenames: false
+        files: ^engine/
+      - id: cargo-deny
+        name: cargo deny (licences, bans, sources)
+        entry: bash -c 'cd engine && exec cargo deny check licenses bans sources'
+        language: system
+        pass_filenames: false
+        files: ^engine/(.*Cargo\.(toml|lock)|deny\.toml)$
+      - id: cargo-test
+        name: cargo test and cargo doc (engine)
+        entry: >-
+          bash -c 'export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/.claude/tmp/target}";
+          cd engine && cargo test --workspace --locked &&
+          RUSTDOCFLAGS="-D warnings" exec cargo doc --workspace --no-deps --locked'
+        language: system
+        pass_filenames: false
+        files: ^engine/
+        stages: [pre-push]
+      - id: cargo-deny-advisories
+        name: cargo deny advisories (needs the network)
+        entry: bash -c 'cd engine && exec cargo deny check advisories'
+        language: system
+        pass_filenames: false
+        files: ^engine/
+        stages: [pre-push]
+
+  # hadolint uses the binary on PATH. Pin the same version in CI and put it first on PATH locally.
+  - repo: local
+    hooks:
+      - id: hadolint
+        name: hadolint (Dockerfiles)
+        entry: hadolint
+        language: system
+        files: (^|/)(Dockerfile[^/]*|[^/]*\.Dockerfile)$
+
+  # This repo will be public: no home-network address, personal e-mail or credential in a tracked file.
+  - repo: local
+    hooks:
+      - id: public-repo-scan
+        name: No private IPs, personal e-mails or credentials (public repo)
+        entry: python3 -B scripts/hooks/public_repo_scan.py
+        language: system
+        types: [text]
+
+# `pre-commit install` installs all four hook types. pre-merge-commit makes `git merge --no-ff` run the
+# commit-stage hooks on what the merge brings in. A hook that names no `stages` runs at commit and merge.
+default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg, pre-push]
+default_stages: [pre-commit, pre-merge-commit]
+fail_fast: false
+
+# Do not add a global `exclude` that can match .git/: pre-commit applies it to .git/COMMIT_EDITMSG and would
+# drop the message file from the commit-msg hook. Ignored folders (.venv, node_modules) are not tracked, so
+# pre-commit never sees them.
