@@ -1661,7 +1661,7 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number | null;
-                scope?: "mine" | "shared" | "family" | "all";
+                scope?: "mine" | "shared" | "family" | "all" | "trash";
                 sort?: "added" | "date";
                 tag?: string | null;
                 kind?: ("pdf" | "image" | "office" | "email" | "text" | "other") | null;

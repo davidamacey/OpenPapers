@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import time
 from contextlib import suppress
 from dataclasses import dataclass
@@ -42,6 +43,11 @@ class StorePaths:
 
     def derived(self, sha256: str, recipe: int) -> Path:
         return derived_dir(self.root, bytes.fromhex(sha256), recipe)
+
+    def remove_derived(self, sha256: bytes) -> None:
+        """Everything made from a content, of every recipe; the original stays (plan section 8)."""
+        with suppress(FileNotFoundError):
+            shutil.rmtree(self.root / "derived" / sha256.hex())
 
     def view(self, sha256: str, recipe: int) -> Path:
         return self.derived(sha256, recipe) / "view.pdf"

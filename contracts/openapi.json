@@ -2004,7 +2004,8 @@
                 "mine",
                 "shared",
                 "family",
-                "all"
+                "all",
+                "trash"
               ],
               "title": "Scope",
               "type": "string"

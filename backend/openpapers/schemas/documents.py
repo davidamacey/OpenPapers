@@ -14,6 +14,8 @@ Visibility = Literal["private", "family", "household"]
 BlobKind = Literal["pdf", "image", "office", "email", "text", "other"]
 BlobState = Literal["new", "processing", "ready", "failed"]
 Scope = Literal["mine", "shared", "family", "all"]
+# The library also lists the trash; search does not.
+LibraryScope = Literal[Scope, "trash"]
 Sort = Literal["added", "date"]
 TextSource = Literal["pdf", "ocr", "none"]
 OcrState = Literal["not_needed", "pending", "done", "failed"]
@@ -41,7 +43,7 @@ class LibraryQuery(BaseModel):
 
     cursor: str | None = None
     limit: int | None = Field(default=None, ge=1, le=100)
-    scope: Scope = "all"
+    scope: LibraryScope = "all"
     sort: Sort = "added"
     tag: str | None = Field(default=None, max_length=100)
     kind: BlobKind | None = None

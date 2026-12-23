@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import CompoundSelect, Delete, Insert, Row, and_, delete, insert, or_, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from ..db.models import DocReader, Document, Person, Share, Team, TeamMember
 from . import Query
@@ -80,6 +81,15 @@ async def recompute_readers(session: AsyncSession, document_ids: Sequence[int] |
     removed, added = reader_statements(ids)
     await session.execute(removed)
     await session.execute(added)
+
+
+def recompute_left_behind(session: Session, document_ids: Sequence[int]) -> None:
+    """:func:`recompute_readers` on the worker's session."""
+    ids = subtree_statement(document_ids)
+    session.execute(lock_statement(ids))
+    removed, added = reader_statements(ids)
+    session.execute(removed)
+    session.execute(added)
 
 
 def opened_to_a_team() -> Query:

@@ -197,6 +197,11 @@ class MemoryRecords:
     def prune_audit(self, before: datetime, limit: int) -> int:
         return 0
 
+    def purge_trash(
+        self, before: datetime, limit: int, remove_derived: Callable[[bytes], None]
+    ) -> int:
+        return 0
+
 
 class FakeEngine:
     """Answers ``analyze``, ``store`` and ``mail`` from what a test sets."""

@@ -18,7 +18,7 @@ from pg_database import migrated_database
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.pool import NullPool
 
-from openpapers.repos import audit, documents, links, pages, people, shares
+from openpapers.repos import audit, documents, links, pages, people, shares, trash
 from openpapers.repos.documents import After, ListFilter
 
 pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
@@ -193,5 +193,22 @@ def test_a_link_is_found_and_listed_by_its_indexes(engine: Engine) -> None:
         (links.mine_statement(2, now, None, 21), "ix_share_link_created_by_created_at"),
         (links.mine_statement(2, now, after, 21), "ix_share_link_created_by_created_at"),
         (links.one_statement(2, public_id), "uq_share_link_public_id"),
+    ):
+        assert_served_by(explain(engine, statement), index)
+
+
+def test_the_purge_finds_old_trash_and_unused_content_by_their_indexes(engine: Engine) -> None:
+    before = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=30)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "UPDATE document SET deleted_at = now() - interval '40 days' WHERE id % 500 = 0"
+        )
+        connection.exec_driver_sql("ANALYZE document")
+
+    assert_served_by(explain(engine, trash.due_statement(before, 200)), "ix_document_deleted_at")
+    for statement, index in (
+        (trash.left_behind_statement([100]), "ix_document_parent_id"),
+        (trash.blobs_statement([100]), "pk_blob"),
+        (trash.unused_blobs_statement([100]), "pk_blob"),
     ):
         assert_served_by(explain(engine, statement), index)

@@ -162,7 +162,11 @@ def _midnight(day: date) -> datetime:
 
 def library_filters(person_id: int, wanted: ListFilter) -> list[ColumnElement[bool]]:
     where: list[ColumnElement[bool]] = [Document.deleted_at.is_(None)]
-    if wanted.scope == "mine":
+    if wanted.scope == "trash":
+        # Who may restore: the owner, and an admin who can read it (``ix_document_deleted_at``).
+        admin = exists().where(Person.id == person_id, Person.role == "admin")
+        where = [Document.deleted_at.is_not(None), or_(Document.owner_id == person_id, admin)]
+    elif wanted.scope == "mine":
         where.append(Document.owner_id == person_id)
     elif wanted.scope == "shared":
         where += [
