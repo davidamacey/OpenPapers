@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # Files and addresses
     store_dir: Path
     libraries_config: Path = Path("config/libraries.yaml")
+    mail_config: Path = Path("config/mail.yaml")
     bind: str = "127.0.0.1"
     hearth_network: str = "run_openwebui_oi_net"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"

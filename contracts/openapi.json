@@ -1330,6 +1330,191 @@
         "title": "ShareList",
         "type": "object"
       },
+      "Source": {
+        "description": "One folder or mailbox.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "library",
+              "scanner",
+              "mail"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_scan_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scan At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root"
+          },
+          "scan_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan State"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "family",
+              "household"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "root",
+          "visibility",
+          "enabled",
+          "last_scan_at",
+          "scan_state",
+          "waiting",
+          "refused"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "SourceChange": {
+        "description": "What can be changed; the name ties a source to its declaration.",
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "family",
+                  "household"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility"
+          }
+        },
+        "title": "SourceChange",
+        "type": "object"
+      },
+      "SourceIn": {
+        "description": "A folder to add. Mailboxes are declared in ``config/mail.yaml``.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "library",
+              "scanner"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "root": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Root",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "private",
+            "enum": [
+              "private",
+              "family",
+              "household"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "root"
+        ],
+        "title": "SourceIn",
+        "type": "object"
+      },
+      "SourceList": {
+        "description": "Every source.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SourceList",
+        "type": "object"
+      },
       "StageCount": {
         "description": "Runs of one stage in one state that are not done.",
         "properties": {
@@ -3708,15 +3893,40 @@
     },
     "/v1/sources": {
       "get": {
+        "description": "Every folder and mailbox.",
         "operationId": "list_sources",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3729,21 +3939,56 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List sources",
+        "summary": "List Sources",
         "tags": [
           "sources"
         ]
       },
       "post": {
+        "description": "Add a folder below the mounted places.",
         "operationId": "add_source",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Source"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3756,7 +4001,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Add source",
+        "summary": "Add Source",
         "tags": [
           "sources"
         ]
@@ -3764,15 +4009,60 @@
     },
     "/v1/sources/{source_id}": {
       "patch": {
+        "description": "Switch a source on or off, or change the visibility of what it brings.",
         "operationId": "change_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceChange"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Source"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3785,7 +4075,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Change source",
+        "summary": "Change Source",
         "tags": [
           "sources"
         ]
@@ -3793,15 +4083,48 @@
     },
     "/v1/sources/{source_id}/scan": {
       "post": {
+        "description": "Ask the worker to scan or poll now.",
         "operationId": "scan_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {}
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -3814,7 +4137,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Scan source",
+        "summary": "Scan Source",
         "tags": [
           "sources"
         ]

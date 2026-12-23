@@ -17,6 +17,10 @@ def consume(context: Context, blob: BlobFacts, staging_name: str) -> None:
     is a success."""
     upload = context.paths.staging(staging_name)
     if upload.exists():
+        # A link to a library file is not a copy: the upload's bytes take its place.
+        placed = context.paths.blob(blob.hex)
+        if placed.is_symlink():
+            placed.unlink()
         stored = context.engine.store(upload)
         upload.unlink(missing_ok=True)
         if stored.sha256 != blob.hex:

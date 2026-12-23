@@ -186,6 +186,8 @@ class Source(Base):
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
     last_scan_at: Mapped[datetime | None]
     scan_state: Mapped[str | None]
+    # The number of the last library scan; a removal is believed when a later one reports it too.
+    scan_no: Mapped[int] = _count()
 
 
 class Blob(Base):
@@ -285,6 +287,12 @@ class LibraryFile(Base):
     __table_args__ = (
         UniqueConstraint("source_id", "rel_path"),
         Index("ix_library_file_document_id", "document_id"),
+        Index("ix_library_file_sha256", "sha256"),
+        Index(
+            "ix_library_file_pending",
+            "id",
+            postgresql_where=text("pending AND missing_scan IS NULL"),
+        ),
     )
 
     id: Mapped[int] = _key()
@@ -292,9 +300,36 @@ class LibraryFile(Base):
     rel_path: Mapped[str]
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     mtime: Mapped[datetime]
-    blob_id: Mapped[int | None] = _fk("blob")
+    blob_id: Mapped[int | None] = _fk("blob", ondelete="SET NULL")
     document_id: Mapped[int | None] = _fk("document", ondelete="SET NULL")
     seen_scan: Mapped[int] = _count()
+    # The hash the last scan read, whether or not it has been ingested yet.
+    sha256: Mapped[bytes | None]
+    pending: Mapped[bool] = mapped_column(server_default=text("false"))
+    missing_scan: Mapped[int | None]
+    error_code: Mapped[str | None]
+
+
+class MailAccount(Base):
+    """An IMAP folder whose messages become documents; its password is a secret file."""
+
+    __tablename__ = "mail_account"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "host", "username", "folder"),
+        UniqueConstraint("source_id"),
+    )
+
+    id: Mapped[int] = _small_key()
+    source_id: Mapped[int] = _fk("source", ondelete="CASCADE")
+    owner_id: Mapped[int] = _fk("person")
+    host: Mapped[str]
+    port: Mapped[int] = _count(Integer, 993)
+    username: Mapped[str]
+    secret_name: Mapped[str]
+    folder: Mapped[str] = mapped_column(server_default="INBOX")
+    rules: Mapped[list[Any]] = mapped_column(JsonDoc, server_default=text("'[]'"))
+    last_uid: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    uid_validity: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class Page(Base):

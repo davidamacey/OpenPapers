@@ -45,10 +45,10 @@ Who may call a route is described on the [security page](../architecture/securit
 | POST | `/v1/session` | Exchange a name and password for a session token. | none |
 | DELETE | `/v1/session` | End the session. | none |
 | POST | `/v1/session/gate` | Sign in from gate | none |
-| GET | `/v1/sources` | List sources | none |
-| POST | `/v1/sources` | Add source | none |
-| PATCH | `/v1/sources/{source_id}` | Change source | none |
-| POST | `/v1/sources/{source_id}/scan` | Scan source | none |
+| GET | `/v1/sources` | Every folder and mailbox. | none |
+| POST | `/v1/sources` | Add a folder below the mounted places. | none |
+| PATCH | `/v1/sources/{source_id}` | Switch a source on or off, or change the visibility of what it brings. | none |
+| POST | `/v1/sources/{source_id}/scan` | Ask the worker to scan or poll now. | none |
 | GET | `/v1/status` | What the pipeline is doing: counts and error codes. | none |
 | GET | `/v1/suite/assets` | List suite assets | none |
 | GET | `/v1/suite/assets/{asset_id}` | Get suite asset | none |

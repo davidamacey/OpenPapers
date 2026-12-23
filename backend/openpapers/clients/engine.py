@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -51,6 +51,20 @@ class AnalyzeResult(BaseModel):
     pages: list[EnginePage] = Field(default_factory=list)
     derived: list[str] = Field(default_factory=list)
     phash: int | None = None
+
+
+class ScanEntry(BaseModel):
+    """One line of ``scan``. ``sha256`` is None for a removed or unreadable file."""
+
+    rel_path: str
+    size: int
+    mtime: int
+    sha256: str | None = None
+    change: Literal["new", "modified", "unchanged", "removed"]
+
+
+# The first scan of a large folder reads every file in it.
+SCAN_TIMEOUT_S = 6 * 3600
 
 
 class Attachment(BaseModel):
@@ -97,19 +111,23 @@ class EngineClient:
         self._binary = binary
 
     def _call(self, model: type[Result], command: str, *args: str) -> Result:
+        stdout = self._run(command, *args, timeout_s=self._timeout_s)
+        try:
+            return model.model_validate_json(stdout)
+        except ValidationError:
+            raise Permanent("engine_output") from None
+
+    def _run(self, command: str, *args: str, timeout_s: float) -> bytes:
         finished = run_bounded(
             [self._binary, command, "--store", str(self._store), *args],
-            timeout_s=self._timeout_s,
+            timeout_s=timeout_s,
             memory_mb=self._memory_mb,
         )
         if finished.timed_out:
             raise Permanent("engine_timeout")
         code = finished.returncode
         if code == EXIT_OK:
-            try:
-                return model.model_validate_json(finished.stdout)
-            except ValidationError:
-                raise Permanent("engine_output") from None
+            return finished.stdout
         if code == EXIT_USAGE:
             raise Permanent("engine_usage")
         if code == EXIT_REFUSED:
@@ -131,6 +149,16 @@ class EngineClient:
         return self._call(
             AnalyzeResult, "analyze", "--sha256", sha256, "--recipe", str(recipe), *view
         )
+
+    def scan(self, root: Path, manifest: Path) -> list[ScanEntry]:
+        """Every file below ``root`` compared with the manifest (NDJSON, plan section 11.2)."""
+        stdout = self._run(
+            "scan", "--root", str(root), "--manifest", str(manifest), timeout_s=SCAN_TIMEOUT_S
+        )
+        try:
+            return [ScanEntry.model_validate_json(line) for line in stdout.splitlines() if line]
+        except ValidationError:
+            raise Permanent("engine_output") from None
 
     def mail(self, sha256: str) -> MailResult:
         """Headers, body and attachments of a stored e-mail."""

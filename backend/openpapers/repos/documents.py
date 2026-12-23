@@ -12,6 +12,7 @@ from sqlalchemy import (
     ColumnElement,
     Date,
     DateTime,
+    Executable,
     Row,
     and_,
     delete,
@@ -337,9 +338,9 @@ async def upload_source_id(session: AsyncSession) -> int:
     return int((await session.execute(statement)).scalar_one())
 
 
-async def create(session: AsyncSession, new: NewDocument) -> tuple[int, UUID]:
-    """A document with its first version; the caller recomputes the readers."""
-    statement = (
+def create_statement(new: NewDocument) -> Executable:
+    """A new document; returns its id and public id."""
+    return (
         insert(Document)
         .values(
             owner_id=new.owner_id,
@@ -350,43 +351,55 @@ async def create(session: AsyncSession, new: NewDocument) -> tuple[int, UUID]:
         )
         .returning(Document.id, Document.public_id)
     )
-    document_id, public_id = (await session.execute(statement)).one()
+
+
+async def create(session: AsyncSession, new: NewDocument) -> tuple[int, UUID]:
+    """A document with its first version; the caller recomputes the readers."""
+    document_id, public_id = (await session.execute(create_statement(new))).one()
     first = NewVersion(new.blob_id, new.filename, new.owner_id, 1)
     await add_version(session, document_id, first)
     return document_id, public_id
 
 
-async def next_version_no(session: AsyncSession, document_id: int) -> int:
-    """The number after the newest version; the caller holds the document's lock."""
-    statement = select(func.max(DocumentVersion.version_no)).where(
+def last_version_statement(document_id: int) -> Query:
+    """The newest version number (``uq_document_version_document_id_version_no``)."""
+    return select(func.max(DocumentVersion.version_no)).where(
         DocumentVersion.document_id == document_id
     )
-    return int((await session.execute(statement)).scalar() or 0) + 1
+
+
+async def next_version_no(session: AsyncSession, document_id: int) -> int:
+    """The number after the newest version; the caller holds the document's lock."""
+    return int((await session.execute(last_version_statement(document_id))).scalar() or 0) + 1
 
 
 async def add_version(session: AsyncSession, document_id: int, version: NewVersion) -> None:
     """Record one content of the document."""
-    await session.execute(
-        insert(DocumentVersion).values(
-            document_id=document_id,
-            blob_id=version.blob_id,
-            version_no=version.number,
-            filename=version.filename,
-            created_by=version.created_by,
-        )
+    await session.execute(version_statement(document_id, version))
+
+
+def version_statement(document_id: int, version: NewVersion) -> Executable:
+    """One row of ``document_version``."""
+    return insert(DocumentVersion).values(
+        document_id=document_id,
+        blob_id=version.blob_id,
+        version_no=version.number,
+        filename=version.filename,
+        created_by=version.created_by,
     )
 
 
 async def change(session: AsyncSession, document_id: int, **values: object) -> None:
     """Change a document; every change a reader of the feed must see bumps ``revision``."""
-    await session.execute(
+    await session.execute(change_statement(Document.id == document_id, **values))
+
+
+def change_statement(which: ColumnElement[bool], **values: object) -> Executable:
+    """A change of the documents ``which`` selects, with a new revision."""
+    return (
         update(Document)
-        .where(Document.id == document_id)
-        .values(
-            revision=Document.revision + 1,
-            updated_at=func.current_timestamp(),
-            **values,
-        )
+        .where(which)
+        .values(revision=Document.revision + 1, updated_at=func.current_timestamp(), **values)
     )
 
 
@@ -405,15 +418,8 @@ def attachments_below(document_id: int) -> Query:
 
 async def change_attachments(session: AsyncSession, document_id: int, **values: object) -> None:
     """:func:`change` for every attachment of an e-mail, in one statement."""
-    await session.execute(
-        update(Document)
-        .where(Document.id.in_(attachments_below(document_id)))
-        .values(
-            revision=Document.revision + 1,
-            updated_at=func.current_timestamp(),
-            **values,
-        )
-    )
+    below = Document.id.in_(attachments_below(document_id))
+    await session.execute(change_statement(below, **values))
 
 
 async def discard(session: AsyncSession, document_id: int, blob_id: int) -> None:

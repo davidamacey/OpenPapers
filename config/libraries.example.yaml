@@ -1,0 +1,18 @@
+# Folders indexed in place, and the scanner's folder. Copy to config/libraries.yaml (git-ignored) and
+# mount the folders with docker-compose.libraries.yaml. The paths are those inside the containers.
+libraries:
+  # Read-only, never copied: only derived files are written to the store.
+  - name: Documents
+    root: /libraries/documents
+    # The sign-in name of the person who owns the documents.
+    owner: alex
+    # private (default), family or household
+    visibility: private
+    # Optional: fewer types than the full list (pdf doc docx odt rtf xls xlsx ods ppt pptx txt md
+    # eml msg jpg png tif heic). It can only narrow that list.
+    include: [pdf, docx, jpg]
+  # Files are taken into the store and moved to done/ (or failed/) inside the folder.
+  - name: Scanner
+    kind: scanner
+    root: /scanner/inbox
+    owner: alex

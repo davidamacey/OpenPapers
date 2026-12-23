@@ -22,7 +22,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from ..db.models import Blob, DocReader, Document, DocumentVersion, Page, ProcessingRun
+from ..db.models import (
+    Blob,
+    DocReader,
+    Document,
+    DocumentTag,
+    DocumentVersion,
+    Page,
+    ProcessingRun,
+)
 from ..pipeline.rows import AttachmentBlob, BlobFacts, PageRow
 from .documents import blob_statement
 
@@ -221,6 +229,17 @@ def link_attachment(session: Session, parent_blob_id: int, found: AttachmentBlob
             ["document_id", "person_id"],
             select(Document.id, DocReader.person_id).where(
                 Document.id.in_(ids), DocReader.document_id == Document.parent_id
+            ),
+        )
+        .on_conflict_do_nothing()
+    )
+    # What an e-mail is tagged with, its attachments are too.
+    session.execute(
+        insert(DocumentTag)
+        .from_select(
+            ["document_id", "tag_id"],
+            select(Document.id, DocumentTag.tag_id).where(
+                Document.id.in_(ids), DocumentTag.document_id == Document.parent_id
             ),
         )
         .on_conflict_do_nothing()
