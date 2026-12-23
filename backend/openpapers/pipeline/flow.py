@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..services.formats import SPREADSHEET_MIMES
 from .context import Context
 from .planner import Facts, plan
 
@@ -18,6 +19,7 @@ def advance(context: Context, blob_id: int) -> None:
         pages_to_ocr=sum(page.ocr_state == "pending" for page in records.pages(blob_id)),
         layout_enabled=context.docling is not None,
         text_fallback=context.tika is not None,
+        spreadsheet=blob.mime in SPREADSHEET_MIMES,
     )
     step = plan(records.runs(blob_id), facts)
     if step.skip:

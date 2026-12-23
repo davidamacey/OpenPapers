@@ -49,6 +49,9 @@ class Facts:
     layout_enabled: bool
     # Tika is set up: it reads the kind nothing else reads.
     text_fallback: bool = False
+    # A spreadsheet: its view PDF is a printout with no layout worth reading, and its grid is
+    # what the viewer shows (``services.formats.SPREADSHEET_MIMES``).
+    spreadsheet: bool = False
 
 
 @dataclass(frozen=True)
@@ -70,7 +73,7 @@ def applies(stage: str, facts: Facts) -> bool:
     if stage == "ocr":
         return facts.kind == "image" or facts.pages_to_ocr > 0
     if stage == "layout":
-        return facts.layout_enabled and facts.page_count > 0
+        return facts.layout_enabled and facts.page_count > 0 and not facts.spreadsheet
     if stage in ("chunk", "classify", "embed"):
         return facts.page_count > 0
     return True

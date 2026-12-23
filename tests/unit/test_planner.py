@@ -34,6 +34,12 @@ def _walk(facts: Facts) -> tuple[list[str], list[str], str]:
             Facts("office", 2, 0, True),
             ["analyze", "convert", "layout", "chunk", "classify", "embed"],
         ),
+        # A spreadsheet's printout has no layout to read: a 608-page one took Docling 11 minutes
+        # (GovDocs1 000045.xls). Its chunks come from the engine's lines; its grid is the view.
+        (
+            Facts("office", 608, 0, True, spreadsheet=True),
+            ["analyze", "convert", "chunk", "classify", "embed"],
+        ),
         (Facts("image", 1, 1, False), ["analyze", "ocr", "chunk", "classify", "embed"]),
         (Facts("other", 0, 0, True), ["analyze"]),
     ],
