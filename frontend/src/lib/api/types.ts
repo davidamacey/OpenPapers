@@ -4,11 +4,20 @@
 import type { Box } from '#lib/viewer/boxes.ts';
 import type { components } from './schema';
 
-export type TagList = components['schemas']['TagList'];
-export type Tag = components['schemas']['Tag'];
-export type YearList = components['schemas']['YearList'];
-export type Duplicate = components['schemas']['Duplicate'];
-export type DuplicateList = components['schemas']['DuplicateList'];
+type Schema = components['schemas'];
+export type TagList = Schema['TagList'];
+export type Tag = Schema['Tag'];
+export type YearList = Schema['YearList'];
+export type Duplicate = Schema['Duplicate'];
+export type DuplicateList = Schema['DuplicateList'];
+export type Activity = Schema['Activity'];
+export type ActivityList = Schema['ActivityList'];
+export type GuestDocument = Schema['GuestDocument'];
+export type LinkCreated = Schema['LinkCreated'];
+export type LinkList = Schema['LinkList'];
+export type LinkSession = Schema['LinkSession'];
+export type Version = Schema['Version'];
+export type VersionList = Schema['VersionList'];
 
 export type Visibility = 'private' | 'family' | 'household';
 export type BlobKind = 'pdf' | 'image' | 'office' | 'email' | 'text' | 'other';
@@ -70,16 +79,6 @@ export type PageInfo = {
 
 export type PageList = { items: PageInfo[]; next_cursor: string | null };
 
-export type Version = {
-  id: string;
-  version_no: number;
-  filename: string;
-  created_at: string;
-  size_bytes: number;
-};
-
-export type VersionList = { items: Version[]; next_cursor: string | null };
-
 export type DocumentEvent = {
   state: BlobState;
   stages: { stage: Stage; state: StageState; error_code: string | null }[];
@@ -133,22 +132,6 @@ export type Email = {
   attachments: { id: string; filename: string }[];
 };
 
-type Link = {
-  id: string;
-  document_id: string;
-  title: string;
-  expires_at: string;
-  uses: number;
-  max_uses: number | null;
-  allow_download: boolean;
-  revoked: boolean;
-};
-
-export type LinkList = { items: Link[]; next_cursor: string | null };
-
-export type Status = components['schemas']['Status'];
-
-export type Source = components['schemas']['Source'];
-export type SourceList = components['schemas']['SourceList'];
-
-export type GuestDocument = { title: string; allow_download: boolean; pages: PageInfo[] };
+export type Status = Schema['Status'];
+export type Source = Schema['Source'];
+export type SourceList = Schema['SourceList'];

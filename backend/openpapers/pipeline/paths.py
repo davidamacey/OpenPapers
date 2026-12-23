@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import time
 from contextlib import suppress
 from dataclasses import dataclass
@@ -42,6 +43,17 @@ class StorePaths:
 
     def derived(self, sha256: str, recipe: int) -> Path:
         return derived_dir(self.root, bytes.fromhex(sha256), recipe)
+
+    def remove_content(self, sha256: bytes) -> None:
+        """What the store holds of a content nothing uses: everything made from it, and its blob
+        when that is a link to a file of a library. A link is removed and never followed, so
+        nothing under a library changes; a stored original stays (plan section 8)."""
+        original = blob_path(self.root, sha256)
+        if original.is_symlink():
+            original.unlink(missing_ok=True)
+        # rmtree removes the links inside a tree without following them.
+        with suppress(FileNotFoundError):
+            shutil.rmtree(self.root / "derived" / sha256.hex())
 
     def view(self, sha256: str, recipe: int) -> Path:
         return self.derived(sha256, recipe) / "view.pdf"

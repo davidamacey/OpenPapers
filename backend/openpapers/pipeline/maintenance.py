@@ -1,5 +1,5 @@
-"""The scheduled upkeep (plan 10.4): old links, old audit events, set-aside uploads and the
-vector index."""
+"""The scheduled upkeep (plan 10.4): old links, old audit events, the trash, set-aside uploads
+and the vector index."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from ..settings import Settings
 from .context import Context
 
 AUDIT_DAYS = 400
+TRASH_DAYS = 30
+PURGE_BATCH = 200
 # One transaction deletes at most this many; a run stops after MAX_BATCHES and the next goes on.
 AUDIT_BATCH = 5000
 MAX_BATCHES = 200
@@ -39,6 +41,15 @@ def prune_audit(context: Context) -> None:
     before = datetime.now(UTC) - timedelta(days=AUDIT_DAYS)
     for _ in range(MAX_BATCHES):
         if context.records.prune_audit(before, AUDIT_BATCH) < AUDIT_BATCH:
+            return
+
+
+def purge_trash(context: Context) -> None:
+    """Delete what has been in the trash for ``TRASH_DAYS``, a batch per transaction."""
+    before = datetime.now(UTC) - timedelta(days=TRASH_DAYS)
+    for _ in range(MAX_BATCHES):
+        purged = context.records.purge_trash(before, PURGE_BATCH, context.paths.remove_content)
+        if purged < PURGE_BATCH:
             return
 
 

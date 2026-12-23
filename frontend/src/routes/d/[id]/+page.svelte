@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import Page from '#lib/components/Page.svelte';
+  import ActivityPanel from '#lib/viewer/ActivityPanel.svelte';
   import { anchorBoxes } from '#lib/viewer/anchor.ts';
   import DetailsPanel from '#lib/viewer/DetailsPanel.svelte';
   import DocumentViewer from '#lib/viewer/DocumentViewer.svelte';
@@ -9,14 +10,16 @@
 
   let { data, form } = $props();
 
-  type Tab = 'details' | 'share' | 'ask' | 'processing';
+  type Tab = 'details' | 'share' | 'ask' | 'activity' | 'processing';
   const tabs = $derived<[Tab, string][]>([
     ['details', 'Details'],
     ...(data.shares ? [['share', 'Share'] as [Tab, string]] : []),
     ['ask', 'Ask this document'],
+    ...(data.document.can_manage ? [['activity', 'Activity'] as [Tab, string]] : []),
     ['processing', 'Processing']
   ]);
-  let open = $state<Tab | null>('details');
+  // A new link is shown once, after the page has loaded again: its tab is the one to show.
+  let open = $derived<Tab | null>(form && 'link' in form ? 'share' : 'details');
   const boxes = $derived(anchorBoxes(data.anchor, data.chunk));
 
   function keys(event: KeyboardEvent): void {
@@ -53,7 +56,7 @@
       {#if open === 'details'}
         <DetailsPanel
           document={data.document}
-          versions={data.versions?.items ?? []}
+          versions={data.versions}
           tags={data.tags}
           allTags={data.allTags}
         />
@@ -70,6 +73,8 @@
           <input type="hidden" name="document" value={data.document.id} />
           <button class="chip primary">Ask</button>
         </form>
+      {:else if open === 'activity'}
+        <ActivityPanel id={data.document.id} first={data.activity} />
       {:else if open === 'processing'}
         <ProcessingPanel id={data.document.id} canRun={data.document.can_edit} />
       {/if}

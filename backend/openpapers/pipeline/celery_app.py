@@ -27,6 +27,7 @@ MAINTENANCE = {
     "expire_links": crontab(minute=17),
     "backup_database": crontab(hour=2, minute=15),
     "prune_audit": crontab(hour=3, minute=5),
+    "purge_trash": crontab(hour=3, minute=15),
     "resize_vector_index": crontab(hour=3, minute=30),
     "drop_failed_uploads": crontab(hour=4, minute=0),
 }

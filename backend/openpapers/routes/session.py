@@ -2,31 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Annotated
-
-from fastapi import APIRouter, Header, Request, status
+from fastapi import APIRouter, status
 
 from ..schemas import session as wire
 from ..services import people
 from ._stub import stub_router
-from .deps import REFUSALS, Db, Me, Store, Token
+from .deps import REFUSALS, Client, Db, Me, Store, Token
 
 router = APIRouter(prefix="/v1", tags=["session"], responses=REFUSALS)
 
 
 @router.post("/session", operation_id="sign_in")
 async def sign_in(
-    body: wire.SessionIn,
-    request: Request,
-    db: Db,
-    resources: Store,
-    x_forwarded_for: Annotated[str | None, Header()] = None,
+    body: wire.SessionIn, client: Client, db: Db, resources: Store
 ) -> wire.SessionOut:
     """Exchange a name and password for a session token."""
-    # The web overwrites this header with the visitor's address; it is not appended to.
-    client = (x_forwarded_for or "").split(",")[0].strip() or (
-        request.client.host if request.client else "unknown"
-    )
     return await people.sign_in(db, resources, body, client)
 
 

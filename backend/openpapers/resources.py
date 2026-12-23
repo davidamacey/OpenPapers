@@ -20,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth.local import LoginLimits
-from .auth.sessions import KeyValue, Sessions
+from .auth.sessions import KeyValue, Sessions, Tokens
 from .db.session import create_engine, session_factory
 from .errors import PapersError, not_ready
 from .queue import CeleryQueue, TaskQueue
@@ -33,6 +33,8 @@ REDIS_TIMEOUT_S = 2.0
 # Database 0 is the broker's (plan section 8).
 SESSION_REDIS_DB = 1
 _READY_TIMEOUT_S = 3.0
+# How long a guest reads after opening a share link.
+LINK_SESSION_S = 3600
 
 
 @dataclass
@@ -49,6 +51,12 @@ class Resources:
     def sessions(self) -> Sessions:
         """The sign-in sessions."""
         return Sessions(self.redis, self.settings)
+
+    @property
+    def link_sessions(self) -> Tokens:
+        """The guests' sessions: a token stands for one link."""
+        secret = self.settings.link_secret
+        return Tokens(self.redis, secret, "openpapers:link:", LINK_SESSION_S)
 
     async def check_ready(self) -> None:
         """503 until the database, Redis and the store answer."""

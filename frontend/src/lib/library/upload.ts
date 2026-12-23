@@ -42,17 +42,14 @@ function read(status: number, text: string): UploadResult {
   return { outcome: 'failed', message };
 }
 
-export function uploadFile(
+const browserRequest = () => new XMLHttpRequest() as unknown as UploadRequest;
+
+function send(
+  url: string,
   file: File,
-  fields: UploadFields,
   progress: (share: number) => void,
-  request: () => UploadRequest = () => new XMLHttpRequest() as unknown as UploadRequest
+  request: () => UploadRequest
 ): Promise<UploadResult> {
-  const query = new URLSearchParams();
-  if (fields.visibility) query.set('visibility', fields.visibility);
-  if (fields.keepBoth) query.set('keep_both', 'true');
-  for (const tag of fields.tags ?? []) query.append('tag', tag);
-  const url = query.size ? `/v1/uploads?${query}` : '/v1/uploads';
   const body = new FormData();
   body.set('file', file);
 
@@ -66,4 +63,28 @@ export function uploadFile(
     xhr.open('POST', url);
     xhr.send(body);
   });
+}
+
+export function uploadFile(
+  file: File,
+  fields: UploadFields,
+  progress: (share: number) => void,
+  request: () => UploadRequest = browserRequest
+): Promise<UploadResult> {
+  const query = new URLSearchParams();
+  if (fields.visibility) query.set('visibility', fields.visibility);
+  if (fields.keepBoth) query.set('keep_both', 'true');
+  for (const tag of fields.tags ?? []) query.append('tag', tag);
+  const url = query.size ? `/v1/uploads?${query}` : '/v1/uploads';
+  return send(url, file, progress, request);
+}
+
+/** A new content for a document the visitor may edit. */
+export function uploadVersion(
+  documentId: string,
+  file: File,
+  progress: (share: number) => void,
+  request: () => UploadRequest = browserRequest
+): Promise<UploadResult> {
+  return send(`/v1/documents/${documentId}/versions`, file, progress, request);
 }

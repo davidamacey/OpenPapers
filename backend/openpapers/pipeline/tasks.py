@@ -126,6 +126,11 @@ def prune_audit() -> None:
     maintenance.prune_audit(get_context())
 
 
+@app.task(name=f"{TASKS}.purge_trash")
+def purge_trash() -> None:
+    maintenance.purge_trash(get_context())
+
+
 @app.task(name=f"{TASKS}.drop_failed_uploads")
 def drop_failed_uploads() -> None:
     maintenance.drop_failed_uploads(get_context())

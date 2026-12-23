@@ -94,3 +94,19 @@ def test_a_share_of_an_email_reaches_the_attachments_below_it(connection: Connec
         )
     )
     assert (len(ids), reached.scalar_one()) == (3, 3)
+
+
+def test_a_new_team_member_is_found_by_the_documents_opened_to_a_team(
+    connection: Connection,
+) -> None:
+    connection.execute(
+        text(
+            "INSERT INTO share (document_id, team_id, permission) SELECT d.id, t.id, 'view' "
+            "FROM document d, team t WHERE t.key = 'kids'"
+        )
+    )
+    connection.execute(text("UPDATE document SET visibility = 'private'"))
+
+    found = list(connection.execute(shares.opened_to_a_team()).scalars())
+
+    assert found == list(connection.execute(text("SELECT id FROM document")).scalars())

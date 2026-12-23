@@ -19,7 +19,7 @@ from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.pool import NullPool
 
 from openpapers.db.models import Document
-from openpapers.repos import audit, documents, links, pages, people, shares
+from openpapers.repos import audit, documents, links, pages, people, shares, trash
 from openpapers.repos.documents import After, ListFilter
 
 pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
@@ -170,3 +170,58 @@ def test_the_people_queries_read_only_the_household(engine: Engine) -> None:
         nodes = explain(engine, statement)
 
         assert {n.get("Relation Name") for n in nodes} - {None} == {"person"}
+
+
+def test_what_is_shared_with_a_person_is_found_through_the_shares(engine: Engine) -> None:
+    for statement, index in (
+        (documents.list_statement(2, ListFilter(scope="shared"), None, 21), "ix_share_person_id"),
+        (
+            documents.one_statement(
+                2, uuid.UUID(str(one(engine, "SELECT public_id FROM document WHERE id = 10")))
+            ),
+            "uq_share_document_id_person_id_team_id",
+        ),
+    ):
+        assert_served_by(explain(engine, statement), index, "ix_share_team_id")
+
+
+def test_a_link_is_found_and_listed_by_its_indexes(engine: Engine) -> None:
+    now = datetime.datetime.now(datetime.UTC)
+    public_id = uuid.UUID(str(one(engine, "SELECT public_id FROM share_link LIMIT 1")))
+    token = bytes(one(engine, "SELECT token_sha256 FROM share_link LIMIT 1"))
+    after = links.After(now, public_id)
+
+    for statement, index in (
+        (links.live_statement(token, now), "uq_share_link_token_sha256"),
+        (links.use_statement(1, now), "pk_share_link"),
+        (links.mine_statement(2, now, None, 21), "ix_share_link_created_by_created_at"),
+        (links.mine_statement(2, now, after, 21), "ix_share_link_created_by_created_at"),
+        (links.one_statement(2, public_id), "uq_share_link_public_id"),
+    ):
+        assert_served_by(explain(engine, statement), index)
+
+
+def test_the_purge_finds_old_trash_and_unused_content_by_their_indexes(engine: Engine) -> None:
+    before = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=30)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "UPDATE document SET deleted_at = now() - interval '40 days' WHERE id % 500 = 0"
+        )
+        connection.exec_driver_sql("ANALYZE document")
+
+    assert_served_by(explain(engine, trash.due_statement(before, 200)), "ix_document_deleted_at")
+    for statement, index in (
+        (trash.left_behind_statement([100]), "ix_document_parent_id"),
+        (trash.blobs_statement([100]), "pk_blob"),
+        (trash.unused_blobs_statement([100]), "pk_blob"),
+    ):
+        assert_served_by(explain(engine, statement), index)
+
+
+def test_a_documents_activity_is_read_by_its_index(engine: Engine) -> None:
+    now = datetime.datetime.now(datetime.UTC)
+    for before in (None, now):
+        assert_served_by(
+            explain(engine, audit.history_statement(100, before, 21)),
+            "ix_audit_event_document_id_at",
+        )

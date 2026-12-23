@@ -122,3 +122,50 @@ def test_a_change_of_an_attachment_leaves_the_email_alone(mail: Mail) -> None:
 
     rows = mail.harness.rows("SELECT visibility FROM document ORDER BY id")
     assert [row[0] for row in rows] == ["private", "private", "family"]
+
+
+@pytest.mark.parametrize("permission", ["view", "edit"])
+def test_the_attachments_of_a_shared_email_are_shared_with_the_same_right(
+    mail: Mail, permission: str
+) -> None:
+    mail.send("POST", "/shares", json={"person_id": str(mail.bob_id), "permission": permission})
+    bob = mail.harness.sign_in(mail.client, "bob")
+
+    listed = mail.client.get("/v1/documents?scope=shared", headers=bob).json()["items"]
+
+    assert {card["id"] for card in listed} == {str(public_id) for public_id in mail.ids}
+    for public_id in mail.ids:
+        found = mail.client.get(f"/v1/documents/{public_id}", headers=bob).json()
+        assert found["can_edit"] is (permission == "edit"), found
+    changed = mail.client.patch(
+        f"/v1/documents/{mail.ids[2]}", headers=bob, json={"title": "Invoice"}
+    )
+    assert changed.status_code == (200 if permission == "edit" else 403), changed.text
+
+
+def test_an_email_goes_to_the_trash_and_back_with_its_attachments(mail: Mail) -> None:
+    def trashed() -> list[bool]:
+        rows = mail.harness.rows("SELECT deleted_at FROM document ORDER BY id")
+        return [row[0] is not None for row in rows]
+
+    mail.send("DELETE")
+
+    assert trashed() == [True, True, True]
+
+    mail.send("POST", "/restore")
+
+    assert trashed() == [False, False, False]
+
+
+def test_restoring_an_email_leaves_an_attachment_trashed_before_it(mail: Mail) -> None:
+    with mail.harness.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE document SET deleted_at = '2020-01-01 00:00:00.000000' WHERE id = :d"),
+            {"d": mail.keys[2]},
+        )
+
+    mail.send("DELETE")
+    mail.send("POST", "/restore")
+
+    rows = mail.harness.rows("SELECT deleted_at FROM document ORDER BY id")
+    assert [row[0] for row in rows] == [None, None, "2020-01-01 00:00:00.000000"]

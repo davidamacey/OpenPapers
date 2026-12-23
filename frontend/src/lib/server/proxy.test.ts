@@ -13,6 +13,10 @@ describe('mayProxy', () => {
     ['GET', `/v1/documents/${id}/email`],
     ['GET', `/v1/documents/${id}/sheet`],
     ['GET', `/v1/documents/${id}/events`],
+    ['GET', `/v1/documents/${id}/versions`],
+    ['POST', `/v1/documents/${id}/versions`],
+    ['GET', `/v1/documents/${id}/activity`],
+    ['GET', '/v1/links'],
     ['GET', '/v1/search'],
     ['POST', '/v1/uploads'],
     ['POST', '/v1/ask']
@@ -22,6 +26,9 @@ describe('mayProxy', () => {
 
   it.each([
     ['DELETE', `/v1/documents/${id}`],
+    ['POST', `/v1/documents/${id}/links`],
+    ['DELETE', `/v1/links/${id}`],
+    ['POST', `/v1/documents/${id}/activity`],
     ['GET', '/v1/status'],
     ['GET', '/v1/suite/assets'],
     ['POST', '/v1/session/gate'],

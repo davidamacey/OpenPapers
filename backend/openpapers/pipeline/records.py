@@ -11,7 +11,7 @@ from typing import Concatenate, ParamSpec, Protocol, TypeVar
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from ..repos import audit, blobs, chunks, links, processing
+from ..repos import audit, blobs, chunks, links, processing, trash
 from .rows import AttachmentBlob, BlobFacts, ChunkRow, Outcome, PageRow, PendingChunk
 
 Arguments = ParamSpec("Arguments")
@@ -52,6 +52,9 @@ class Records(Protocol):
     def touch_documents(self, blob_id: int) -> None: ...
     def expire_links(self) -> int: ...
     def prune_audit(self, before: datetime, limit: int) -> int: ...
+    def purge_trash(
+        self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
+    ) -> int: ...
 
 
 class SqlRecords:
@@ -145,3 +148,8 @@ class SqlRecords:
 
     def prune_audit(self, before: datetime, limit: int) -> int:
         return self._do(audit.prune, before, limit)
+
+    def purge_trash(
+        self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
+    ) -> int:
+        return self._do(trash.purge, before, limit, remove_content)

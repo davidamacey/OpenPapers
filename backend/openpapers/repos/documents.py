@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    CTE,
     ColumnElement,
     Date,
     DateTime,
@@ -28,6 +29,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ..db.models import (
     Blob,
@@ -118,11 +120,28 @@ def _teams_of(person_id: int) -> Query:
     return select(TeamMember.team_id).where(TeamMember.person_id == person_id)
 
 
-def _shared_with(person_id: int, *more: ColumnElement[bool]) -> ColumnElement[bool]:
-    return exists().where(
-        Share.document_id == Document.id,
+def _grants(person_id: int, *more: ColumnElement[bool]) -> Query:
+    """What is shared with the person or a team of theirs (``ix_share_person_id``,
+    ``ix_share_team_id``). A share of an e-mail holds for its attachments too."""
+    return select(Share.document_id).where(
         or_(Share.person_id == person_id, Share.team_id.in_(_teams_of(person_id))),
         *more,
+    )
+
+
+def lineage(*where: ColumnElement[bool]) -> CTE:
+    """Each of these documents with itself and every e-mail it was attached to, as
+    ``(document_id, holder_id, parent_id)``, up the ``parent_id`` chain (``pk_document``)."""
+    chain = (
+        select(Document.id.label("document_id"), Document.id.label("holder_id"), Document.parent_id)
+        .where(*where)
+        .cte("lineage", recursive=True)
+    )
+    above = aliased(Document, name="above")
+    return chain.union_all(
+        select(chain.c.document_id, above.id, above.parent_id).join(
+            above, above.id == chain.c.parent_id
+        )
     )
 
 
@@ -144,10 +163,17 @@ def _midnight(day: date) -> datetime:
 
 def library_filters(person_id: int, wanted: ListFilter) -> list[ColumnElement[bool]]:
     where: list[ColumnElement[bool]] = [Document.deleted_at.is_(None)]
-    if wanted.scope == "mine":
+    if wanted.scope == "trash":
+        # Who may restore: the owner, and an admin who can read it (``ix_document_deleted_at``).
+        admin = exists().where(Person.id == person_id, Person.role == "admin")
+        where = [Document.deleted_at.is_not(None), or_(Document.owner_id == person_id, admin)]
+    elif wanted.scope == "mine":
         where.append(Document.owner_id == person_id)
     elif wanted.scope == "shared":
-        where += [Document.owner_id != person_id, _shared_with(person_id)]
+        where += [
+            Document.owner_id != person_id,
+            Document.id.in_(subtree_statement(_grants(person_id))),
+        ]
     elif wanted.scope == "family":
         where.append(Document.visibility.in_(("family", "household")))
     if wanted.kind:
@@ -194,7 +220,12 @@ def one_statement(
     person_id: int, public_id: UUID, *, include_deleted: bool = False, lock: bool = False
 ) -> Query:
     """One document the person may read (``uq_document_public_id``, ``pk_doc_reader``)."""
-    editable = _shared_with(person_id, Share.permission == "edit").label("shared_edit")
+    holders = select(lineage(Document.public_id == public_id).c.holder_id)
+    editable = (
+        _grants(person_id, Share.permission == "edit", Share.document_id.in_(holders))
+        .exists()
+        .label("shared_edit")
+    )
     statement = _readable(person_id, *_CARD, editable).where(Document.public_id == public_id)
     if not include_deleted:
         statement = statement.where(Document.deleted_at.is_(None))
@@ -416,10 +447,29 @@ def attachments_below(document_id: int) -> Query:
     return select(tree.c.id).where(tree.c.id != document_id)
 
 
-async def change_attachments(session: AsyncSession, document_id: int, **values: object) -> None:
-    """:func:`change` for every attachment of an e-mail, in one statement."""
-    below = Document.id.in_(attachments_below(document_id))
+async def change_attachments(
+    session: AsyncSession, document_id: int, *where: ColumnElement[bool], **values: object
+) -> None:
+    """:func:`change` for every attachment of an e-mail (that meets ``where``), in one
+    statement."""
+    below = and_(Document.id.in_(attachments_below(document_id)), *where)
     await session.execute(change_statement(below, **values))
+
+
+async def trash(session: AsyncSession, document_id: int) -> None:
+    """Into the trash, and with it the attachments that are not there yet: they share the time."""
+    await change(session, document_id, deleted_at=func.current_timestamp())
+    await change_attachments(
+        session, document_id, Document.deleted_at.is_(None), deleted_at=func.current_timestamp()
+    )
+
+
+async def restore(session: AsyncSession, document_id: int) -> None:
+    """Out of the trash, and with it the attachments that went in when it did."""
+    holder = aliased(Document, name="holder")
+    went_in = select(holder.deleted_at).where(holder.id == document_id).scalar_subquery()
+    await change_attachments(session, document_id, Document.deleted_at == went_in, deleted_at=None)
+    await change(session, document_id, deleted_at=None)
 
 
 async def discard(session: AsyncSession, document_id: int, blob_id: int) -> None:

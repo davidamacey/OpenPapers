@@ -1,14 +1,20 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { DocumentDetail, Tag, Version } from '#lib/api/types.ts';
+  import type { DocumentDetail, Tag, VersionList } from '#lib/api/types.ts';
   import { dayOf, options, sizeOf, VISIBILITY } from '#lib/words.ts';
+  import VersionsPanel from './VersionsPanel.svelte';
 
   let {
     document,
     versions,
     tags,
     allTags
-  }: { document: DocumentDetail; versions: Version[]; tags: Tag[]; allTags: Tag[] } = $props();
+  }: {
+    document: DocumentDetail;
+    versions: VersionList | null;
+    tags: Tag[];
+    allTags: Tag[];
+  } = $props();
 
   const held = $derived(new Set(tags.map((tag) => tag.id)));
 </script>
@@ -80,16 +86,7 @@
   </ul>
 {/if}
 
-{#if versions.length > 1}
-  <h2>Versions</h2>
-  <ul>
-    {#each versions as version (version.id)}
-      <li>
-        {version.version_no}. {version.filename} · {dayOf(version.created_at)}
-      </li>
-    {/each}
-  </ul>
-{/if}
+<VersionsPanel id={document.id} canEdit={document.can_edit} first={versions} />
 
 {#if document.can_manage}
   <form method="POST" action="?/delete"><button class="chip">Move to trash</button></form>

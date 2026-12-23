@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Executable, delete, insert, select
+from sqlalchemy import Executable, Row, delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.dml import ReturningDelete
 
-from ..db.models import AuditEvent
+from ..db.models import AuditEvent, Person
+from . import Query
 
 
 async def record(
@@ -20,7 +22,8 @@ async def record(
     document_id: int,
     detail: dict[str, str] | None = None,
 ) -> None:
-    """One event. ``detail`` never holds text, a question or a file name."""
+    """One event; no actor is a guest or the worker. ``detail`` never holds text, a question, a
+    file name or a link's token."""
     await session.execute(event_statement(action, actor_person_id, document_id, detail))
 
 
@@ -30,13 +33,39 @@ def event_statement(
     document_id: int,
     detail: dict[str, str] | None = None,
 ) -> Executable:
-    """The row of one event; no actor for what the worker does by itself."""
+    """The row of one event; no actor for a guest or for what the worker does by itself."""
     return insert(AuditEvent).values(
         action=action,
         actor_person_id=actor_person_id,
         document_id=document_id,
         detail=detail or {},
     )
+
+
+def history_statement(document_id: int, before: datetime | None, limit: int) -> Query:
+    """A document's events, newest first (``ix_audit_event_document_id_at``). The caller has
+    checked that the person may see them."""
+    statement = (
+        select(
+            AuditEvent.at,
+            AuditEvent.action,
+            AuditEvent.detail,
+            Person.public_id.label("actor_public_id"),
+            Person.display_name.label("actor_name"),
+        )
+        .outerjoin(Person, Person.id == AuditEvent.actor_person_id)
+        .where(AuditEvent.document_id == document_id)
+    )
+    if before is not None:
+        statement = statement.where(AuditEvent.at < before)
+    return statement.order_by(AuditEvent.at.desc(), AuditEvent.id.desc()).limit(limit)
+
+
+async def history(
+    session: AsyncSession, document_id: int, before: datetime | None, limit: int
+) -> list[Row[Any]]:
+    """One page of a document's events."""
+    return list((await session.execute(history_statement(document_id, before, limit))).all())
 
 
 def prune_statement(before: datetime, limit: int) -> ReturningDelete[tuple[int]]:

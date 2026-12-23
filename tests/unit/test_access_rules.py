@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
-from api_harness import Harness
+from api_harness import PASSWORD, Harness
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, text
 
 from openpapers.db.models import Share, ShareLink
+from openpapers.schemas.session import Role
+from openpapers.services.people import NewAccount, create_account
 
 
 def readers(harness: Harness, document: int) -> set[str]:
@@ -81,6 +85,8 @@ OUTSIDE = [
     ("GET", "/pages", None),
     ("GET", "/pages/1/image", None),
     ("GET", "/versions", None),
+    ("GET", "/activity", None),
+    ("POST", "/links", {}),
     ("GET", "/shares", None),
     ("GET", "/events", None),
     ("PATCH", "", {"title": "mine now"}),
@@ -166,3 +172,30 @@ def test_an_edit_share_changes_the_title_but_not_the_audience(
     assert client.patch(path, headers=headers, json={"visibility": "family"}).status_code == 403
     assert client.delete(path, headers=headers).status_code == 403
     assert client.post(f"{path}/shares", headers=headers, json={"team": "kids"}).status_code == 403
+
+
+@pytest.mark.parametrize(("role", "team_id"), [("member", 1), ("child", 2)])
+def test_a_new_team_member_reads_what_is_shared_with_the_team(
+    harness: Harness, household: dict[str, int], role: Role, team_id: int
+) -> None:
+    mail, _ = harness.document(household["ann"], content=b"Subject: visit")
+    attachment, _ = harness.document(household["ann"], content=b"%PDF attachment")
+    other, _ = harness.document(household["ann"], content=b"%PDF not shared")
+    with harness.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE document SET parent_id = :p WHERE id = :c"),
+            {"p": mail, "c": attachment},
+        )
+        connection.execute(
+            insert(Share).values(document_id=mail, team_id=team_id, permission="view")
+        )
+
+    async def join() -> None:
+        async with harness.resources.sessions_db() as db:
+            await create_account(db, NewAccount("new", "New", role), PASSWORD)
+
+    asyncio.run(join())
+
+    assert "new" in readers(harness, mail)
+    assert "new" in readers(harness, attachment)
+    assert "new" not in readers(harness, other)

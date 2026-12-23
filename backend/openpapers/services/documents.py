@@ -1,4 +1,4 @@
-"""The library and one document: reading, changing, deleting and watching."""
+"""The library and one document: reading, changing and watching."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, func
+from sqlalchemy import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import cursors
@@ -167,31 +167,6 @@ async def change_document(
                 document_id=row.id,
                 detail={"visibility": changed["visibility"]},
             )
-    answer = await view(db, actor, await readable(db, actor, public_id))
-    await db.commit()
-    return answer
-
-
-async def delete_document(db: AsyncSession, actor: Actor, public_id: UUID) -> None:
-    """Move a document to the trash and end its links."""
-    row = await readable(db, actor, public_id, lock=True)
-    if not can_manage(row, actor):
-        raise forbidden()
-    await documents.change(db, row.id, deleted_at=func.current_timestamp())
-    await links.revoke_all(db, row.id)
-    await audit.record(db, "delete", actor_person_id=actor.id, document_id=row.id)
-    await db.commit()
-
-
-async def restore_document(db: AsyncSession, actor: Actor, public_id: UUID) -> Document:
-    """Take a document back out of the trash."""
-    row = await readable(db, actor, public_id, include_deleted=True, lock=True)
-    if not can_manage(row, actor):
-        # A deleted document is there only for who may restore it.
-        raise not_found() if row.deleted_at is not None else forbidden()
-    if row.deleted_at is not None:
-        await documents.change(db, row.id, deleted_at=None)
-        await audit.record(db, "restore", actor_person_id=actor.id, document_id=row.id)
     answer = await view(db, actor, await readable(db, actor, public_id))
     await db.commit()
     return answer

@@ -11,7 +11,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from ..repos.documents import ListFilter
 from ..schemas import documents as wire
-from ..services import documents, uploads
+from ..services import activity, documents, trash, uploads
 from ..services.context import Paging
 from ..services.people import Actor
 from .deps import REFUSALS, Db, Me, Paged, Signed, Store
@@ -52,13 +52,13 @@ async def change_document(
 )
 async def delete_document(document_id: UUID, actor: Me, db: Db) -> None:
     """Move a document to the trash."""
-    await documents.delete_document(db, actor, document_id)
+    await trash.delete_document(db, actor, document_id)
 
 
 @router.post("/documents/{document_id}/restore", operation_id="restore_document")
 async def restore_document(document_id: UUID, actor: Me, db: Db) -> wire.Document:
     """Take a document out of the trash."""
-    return await documents.restore_document(db, actor, document_id)
+    return await trash.restore_document(db, actor, document_id)
 
 
 @router.post(
@@ -86,6 +86,12 @@ async def list_versions(document_id: UUID, signed: Signed, page: Paged) -> wire.
 async def add_version(document_id: UUID, request: Request, signed: Signed) -> wire.UploadResult:
     """A new content for the document."""
     return await uploads.upload_version(signed, document_id, upload_of(request))
+
+
+@router.get("/documents/{document_id}/activity", operation_id="list_activity")
+async def list_activity(document_id: UUID, signed: Signed, page: Paged) -> wire.ActivityList:
+    """Who did what to the document; for who manages it."""
+    return await activity.list_activity(signed, document_id, page)
 
 
 async def _watched(document_id: UUID, actor: Me, resources: Store) -> Actor:

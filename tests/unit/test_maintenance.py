@@ -40,6 +40,7 @@ def test_beat_queues_every_task_of_the_plan(
         "scan_libraries",
         "ingest_folders",
         "poll_mail",
+        "purge_trash",
     }
     for entry in queued.values():
         assert entry["task"] in app.tasks

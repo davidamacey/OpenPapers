@@ -14,6 +14,8 @@ Visibility = Literal["private", "family", "household"]
 BlobKind = Literal["pdf", "image", "office", "email", "text", "other"]
 BlobState = Literal["new", "processing", "ready", "failed"]
 Scope = Literal["mine", "shared", "family", "all"]
+# The library also lists the trash; search does not.
+LibraryScope = Literal[Scope, "trash"]
 Sort = Literal["added", "date"]
 TextSource = Literal["pdf", "ocr", "none"]
 OcrState = Literal["not_needed", "pending", "done", "failed"]
@@ -41,7 +43,7 @@ class LibraryQuery(BaseModel):
 
     cursor: str | None = None
     limit: int | None = Field(default=None, ge=1, le=100)
-    scope: Scope = "all"
+    scope: LibraryScope = "all"
     sort: Sort = "added"
     tag: str | None = Field(default=None, max_length=100)
     kind: BlobKind | None = None
@@ -109,6 +111,41 @@ class VersionList(BaseModel):
     """Versions, newest first."""
 
     items: list[Version]
+    next_cursor: str | None
+
+
+AuditAction = Literal[
+    "view",
+    "download",
+    "share",
+    "unshare",
+    "link_create",
+    "link_open",
+    "link_revoke",
+    "delete",
+    "restore",
+    "ask_cited",
+]
+
+
+class Activity(BaseModel):
+    """One thing that was done to the document."""
+
+    at: datetime
+    action: AuditAction
+    # No actor: a guest with a link, or an account that is gone.
+    actor: PersonRef | None
+    via_link: bool
+    # A link that was tried with a wrong passphrase.
+    refused: bool
+    # What a share or unshare by visibility set.
+    visibility: Visibility | None
+
+
+class ActivityList(BaseModel):
+    """What was done to the document, newest first."""
+
+    items: list[Activity]
     next_cursor: str | None
 
 

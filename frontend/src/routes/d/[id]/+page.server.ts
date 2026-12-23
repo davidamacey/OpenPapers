@@ -1,9 +1,11 @@
 import { error, redirect } from '@sveltejs/kit';
 import type {
+  ActivityList,
   ChunkAnchor,
   DocumentDetail,
   Email,
   PageList,
+  LinkCreated,
   ShareList,
   Tag,
   TagList,
@@ -25,7 +27,7 @@ export const load: PageServerLoad = async (event) => {
   const anchor = readAnchor(event.url.searchParams);
   const optional = async <T>(wanted: boolean, url: string) =>
     wanted ? (await readApi<T>(event, url)).data : null;
-  const [pages, versions, chunk, email, shares, tags, allTags] = await Promise.all([
+  const [pages, versions, chunk, email, shares, tags, allTags, activity] = await Promise.all([
     optional<PageList>(true, `${path}/pages`),
     optional<VersionList>(true, `${path}/versions`),
     optional<ChunkAnchor>(
@@ -35,7 +37,8 @@ export const load: PageServerLoad = async (event) => {
     optional<Email>(document.data.kind === 'email', `${path}/email`),
     optional<ShareList>(document.data.can_edit, `${path}/shares`),
     optional<TagList>(true, `${path}/tags`),
-    optional<TagList>(document.data.can_edit, '/v1/tags')
+    optional<TagList>(document.data.can_edit, '/v1/tags'),
+    optional<ActivityList>(document.data.can_manage, `${path}/activity`)
   ]);
   return {
     document: document.data,
@@ -46,7 +49,8 @@ export const load: PageServerLoad = async (event) => {
     email,
     shares,
     tags: tags?.items ?? [],
-    allTags: allTags?.items ?? []
+    allTags: allTags?.items ?? [],
+    activity
   };
 };
 
@@ -104,7 +108,7 @@ export const actions: Actions = {
     });
     if (!('done' in result)) return result;
     // Shown once: only the token's hash is kept.
-    const { token } = result.answer as { token: string };
+    const { token } = result.answer as LinkCreated;
     return { done: true, link: `${event.url.origin}/s/${token}` };
   }
 };

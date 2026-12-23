@@ -206,6 +206,11 @@ class MemoryRecords:
     def prune_audit(self, before: datetime, limit: int) -> int:
         return 0
 
+    def purge_trash(
+        self, before: datetime, limit: int, remove_content: Callable[[bytes], None]
+    ) -> int:
+        return 0
+
 
 def _mail(
     attachments: Sequence[Mapping[str, str]] = (),
