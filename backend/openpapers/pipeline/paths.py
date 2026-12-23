@@ -25,11 +25,12 @@ class StorePaths:
             raise Permanent("bad_staging_name")
         return self.root / "staging" / name
 
-    def old_uploads(self, age: timedelta, limit: int) -> list[Path]:
-        """Uploads (``*.part``) that nothing has written to for ``age``, the oldest first."""
+    def old_uploads(self, age: timedelta, limit: int, pattern: str = "*.part") -> list[Path]:
+        """Staging files that nothing has written to for ``age``, the oldest first: uploads
+        (``*.part``), or with ``pattern`` the ones set aside (``*.failed``)."""
         before = time.time() - age.total_seconds()
         found: list[tuple[float, Path]] = []
-        for path in (self.root / "staging").glob("*.part"):
+        for path in (self.root / "staging").glob(pattern):
             with suppress(FileNotFoundError):
                 changed = path.stat().st_mtime
                 if changed < before:

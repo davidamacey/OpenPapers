@@ -18,7 +18,7 @@ from pg_database import migrated_database
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.pool import NullPool
 
-from openpapers.repos import documents, links, pages, people, shares
+from openpapers.repos import audit, documents, links, pages, people, shares
 from openpapers.repos.documents import After, ListFilter
 
 pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
@@ -139,11 +139,25 @@ def test_one_document_is_found_by_its_public_id(engine: Engine) -> None:
         (pages.one_statement(100, 2), "uq_page_blob_id_page_no"),
         (shares.list_statement(100), "uq_share_document_id_person_id_team_id"),
         (links.revoke_statement(100), "ix_share_link_document_id"),
+        (links.expire_statement(datetime.datetime.now(datetime.UTC)), "ix_share_link_expires_at"),
         (shares.reader_statements([100])[0], "ix_doc_reader_document_id"),
     ],
 )
 def test_a_lookup_uses_its_index(engine: Engine, statement: Any, index: str) -> None:
     assert_served_by(explain(engine, statement), index)
+
+
+def test_the_audit_is_pruned_from_its_oldest_end(engine: Engine) -> None:
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO audit_event (at, action) "
+            "SELECT now() - (n || ' minutes')::interval, 'view' "
+            "FROM generate_series(1, 200000) n"
+        )
+        connection.exec_driver_sql("ANALYZE audit_event")
+    before = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=100)
+
+    assert_served_by(explain(engine, audit.prune_statement(before, 1000)), "ix_audit_event_at")
 
 
 def test_the_people_queries_read_only_the_household(engine: Engine) -> None:

@@ -11,7 +11,7 @@ from array import array
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -190,6 +190,12 @@ class MemoryRecords:
 
     def touch_documents(self, blob_id: int) -> None:
         self.touched.append(blob_id)
+
+    def expire_links(self) -> int:
+        return 0
+
+    def prune_audit(self, before: datetime, limit: int) -> int:
+        return 0
 
 
 class FakeEngine:
@@ -858,6 +864,8 @@ def test_what_the_resume_pass_does_with_other_files_in_staging(
     runner.sweep_staging(context)
 
     assert [p.suffix for p in (tmp_path / "staging").iterdir()] == left
+    for failed in (tmp_path / "staging").glob("*.failed"):
+        assert time.time() - failed.stat().st_mtime < 60
     assert "store" not in engine.calls
 
 
