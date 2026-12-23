@@ -54,7 +54,8 @@ step_bench() (
     scripts/db_stack.sh up > /dev/null
     eval "$(scripts/db_stack.sh env)"
     # The stack's database starts empty: migrate it, then seed it with words of the GovDocs1 sample.
-    timeout 300 .venv/bin/alembic -c backend/alembic.ini upgrade head
+    # Settings asks for a store folder; migrating never writes to it.
+    OPENPAPERS_STORE_DIR="$root/.claude/tmp" timeout 300 .venv/bin/alembic -c backend/alembic.ini upgrade head
     timeout 7200 systemd-run --user --scope --quiet -p MemoryMax=16G \
         nice -n 19 .venv/bin/python scripts/bench_search.py --seed --chunks 2000000 \
         --corpus "${OPENPAPERS_CORPUS_DIR:-/mnt/nas/ai/datasets/documents/govdocs1}"
