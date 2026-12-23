@@ -13,10 +13,11 @@ from typing import Any
 
 import pytest
 from pg_database import migrated_database
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.pool import NullPool
 from test_query_plans_core import assert_served_by, explain, one
 
+from openpapers.db.models import Document
 from openpapers.repos import documents, pages, people, service, shares, suite
 
 pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
@@ -30,15 +31,15 @@ SELECT 'local:p' || n, 'p' || n, 'p' || n || '@example.test', 'member'
 INSERT INTO team_member (team_id, person_id) SELECT 1, id FROM person WHERE id <= 8;
 INSERT INTO service_principal (name) SELECT 's' || n FROM generate_series(1, 2000) n;
 INSERT INTO service_token (principal_id, token_sha256, scopes, expires_at)
-SELECT 1 + n % 2000, sha256(n::text::bytea), ARRAY['suite:feed'], now() + interval '1 day'
+SELECT 1 + mod(n, 2000), sha256(n::text::bytea), ARRAY['suite:feed'], now() + interval '1 day'
   FROM generate_series(1, 20000) n;
 INSERT INTO service_grant (principal_id, person_id)
-SELECT s.id, 1 + (s.id + n) % 5000 FROM service_principal s, generate_series(1, 4) n;
+SELECT s.id, 1 + mod((s.id + n), 5000) FROM service_principal s, generate_series(1, 4) n;
 INSERT INTO blob (sha256, size_bytes, state)
 SELECT sha256(n::text::bytea), 1000, 'ready' FROM generate_series(1, {DOCUMENTS}) n;
 INSERT INTO document (owner_id, source_id, title, current_blob_id, visibility, updated_at)
-SELECT 1 + b.id % 8, 1, 'd' || b.id, b.id,
-       CASE WHEN b.id % 4 = 0 THEN 'family' ELSE 'private' END,
+SELECT 1 + mod(b.id, 8), 1, 'd' || b.id, b.id,
+       CASE WHEN mod(b.id, 4) = 0 THEN 'family' ELSE 'private' END,
        -- Ten documents share each moment: the keyset has ties to break.
        now() - ((b.id / 10) || ' minutes')::interval
   FROM blob b;
@@ -56,9 +57,8 @@ def engine() -> Iterator[Engine]:
         made = create_engine(url, poolclass=NullPool)
         with made.begin() as connection:
             connection.exec_driver_sql(SEED)
-            for statement in shares.reader_statements(
-                list(connection.execute(text("SELECT id FROM document")).scalars())
-            ):
+            # The documents as a query: 50,000 ids would pass PostgreSQL's 65,535 parameters.
+            for statement in shares.reader_statements(select(Document.id)):
                 connection.execute(statement)
         with made.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
             connection.exec_driver_sql("ANALYZE")

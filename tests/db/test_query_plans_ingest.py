@@ -20,7 +20,7 @@ SEED = """
 INSERT INTO source (kind, name, root) VALUES ('library', 'Docs', '/libraries/docs');
 INSERT INTO library_file (source_id, rel_path, size_bytes, mtime, sha256, pending)
 SELECT 2, 'f/' || lpad(n::text, 7, '0') || '.pdf', 1000, now(), sha256(n::text::bytea),
-       n % 1000 = 0
+       mod(n, 1000) = 0
   FROM generate_series(1, 300000) n;
 ANALYZE;
 """

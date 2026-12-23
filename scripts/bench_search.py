@@ -82,28 +82,53 @@ SELECT people.ids[CAST(1 + b.id % :people AS int)], 1, 'Bench document ' || b.id
        now() - (b.id % 3000) * interval '1 day', b.id % 50 = 0
 FROM blob b, people
 """
-# Chunk g goes to the (g mod n)-th blob; the blob ids and the words are read once, not per row.
-_CHUNKS = """
-WITH blobs AS (SELECT array_agg(id ORDER BY id) AS ids FROM blob),
-     vocab AS (SELECT CAST(:words AS text[]) AS list)
-INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, elements, text,
-                   token_count, needs_embedding)
-SELECT b.id, 1, g / b.n, 'text', 1 + (g / b.n) % 20, 1 + (g / b.n) % 20,
-       jsonb_build_array(jsonb_build_object(
-           'text', body.text, 'page', 1 + (g / b.n) % 20, 'box', '[0.1,0.1,0.9,0.2]'::jsonb)),
-       body.text, :length, false
-FROM generate_series(CAST(:first AS int), CAST(:last AS int)) g
-CROSS JOIN blobs
+# Random words for each of 2 million chunks cost minutes; a pool of texts made once costs seconds,
+# and a chunk takes one by a fixed hash of its number. Each text is reused about 20 times, so how
+# often words meet in one chunk, which the word index's plan depends on, stays the same.
+TEXTS = 100_000
+_POOL = """
+CREATE TEMPORARY TABLE seed_text (n int PRIMARY KEY, text text NOT NULL);
+CREATE TEMPORARY TABLE seed_blob (at int PRIMARY KEY, id bigint NOT NULL);
+"""
+_TEXT_POOL = """
+WITH vocab AS (SELECT CAST(:words AS text[]) AS list)
+INSERT INTO seed_text (n, text)
+SELECT n, body.text
+FROM generate_series(0, CAST(:texts AS int) - 1) n
 CROSS JOIN vocab
 CROSS JOIN LATERAL (
-    SELECT blobs.ids[1 + g % cardinality(blobs.ids)] AS id, cardinality(blobs.ids) AS n
-) b
-CROSS JOIN LATERAL (
-    -- w * 0 keeps the aggregate at this level (its other columns are the outer query's).
+    -- w * 0 keeps the aggregate at this level; n >= 0 ties the words to the row (without it the
+    -- text is made once for every row).
     SELECT string_agg(vocab.list[1 + w * 0 + floor(random() * cardinality(vocab.list))::int], ' ')
         AS text
-    FROM generate_series(1, :length) w
+    FROM generate_series(1, :length) w WHERE n >= 0
 ) body
+"""
+_BLOB_POOL = """
+INSERT INTO seed_blob (at, id) SELECT row_number() OVER (ORDER BY id) - 1, id FROM blob
+"""
+# PostgreSQL's "Populating a Database": build an index once after a bulk load, not row by row. The
+# secondary indexes of the loaded tables are dropped and made again from their own definitions.
+_LOADED_INDEXES = """
+SELECT i.indexname, i.indexdef FROM pg_indexes i
+WHERE i.schemaname = current_schema() AND i.tablename IN ('chunk', 'chunk_embedding')
+  AND NOT EXISTS (
+      SELECT 1 FROM pg_constraint c WHERE c.conname = i.indexname
+  )
+"""
+# Chunk g goes to the (g mod n)-th blob and takes text g * 7919 mod TEXTS (7919 is prime to it).
+_CHUNKS = """
+WITH counted AS (SELECT count(*) AS n FROM seed_blob)
+INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, elements, text,
+                   token_count, needs_embedding)
+SELECT b.id, 1, g / counted.n, 'text', 1 + mod(g / counted.n, 20), 1 + mod(g / counted.n, 20),
+       jsonb_build_array(jsonb_build_object(
+           'text', t.text, 'page', 1 + mod(g / counted.n, 20), 'box', '[0.1,0.1,0.9,0.2]'::jsonb)),
+       t.text, :length, false
+FROM generate_series(CAST(:first AS int), CAST(:last AS int)) g
+CROSS JOIN counted
+JOIN seed_blob b ON b.at = mod(g, counted.n)
+JOIN seed_text t ON t.n = mod(CAST(g AS bigint) * 7919, CAST(:texts AS int))
 """
 _MODEL = "INSERT INTO embed_model (name, revision, dim) VALUES (:model, '1', :dim)"
 _EMBEDDINGS = """
@@ -127,14 +152,26 @@ def seed(connection: Connection, *, chunks: int, documents: int, words: Sequence
     # every id would pass the 65,535 bound parameters PostgreSQL takes in one statement).
     for statement in shares.reader_statements(select(Document.id)):
         connection.execute(statement)
+    loaded = connection.execute(text(_LOADED_INDEXES)).all()
+    for name, _ in loaded:
+        connection.exec_driver_sql(f'DROP INDEX "{name}"')
+    connection.exec_driver_sql(_POOL)
+    connection.execute(
+        text(_TEXT_POOL), {"words": list(words), "texts": TEXTS, "length": WORDS_PER_CHUNK}
+    )
+    connection.execute(text(_BLOB_POOL))
+    connection.exec_driver_sql("ANALYZE seed_text, seed_blob")
     for first in range(0, chunks, BATCH):
         last = min(first + BATCH, chunks) - 1
         connection.execute(
             text(_CHUNKS),
-            {"first": first, "last": last, "words": list(words), "length": WORDS_PER_CHUNK},
+            {"first": first, "last": last, "texts": TEXTS, "length": WORDS_PER_CHUNK},
         )
+    connection.exec_driver_sql("DROP TABLE seed_text, seed_blob")
     connection.execute(text(_MODEL), {"model": MODEL, "dim": EMBEDDING_DIM})
     connection.execute(text(_EMBEDDINGS), {"dim": EMBEDDING_DIM})
+    for _, definition in loaded:
+        connection.exec_driver_sql(definition)
     connection.execute(text("ANALYZE"))
 
 

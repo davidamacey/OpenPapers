@@ -10,11 +10,12 @@ from collections.abc import Iterator
 
 import pytest
 from pg_database import migrated_database
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 from test_query_plans_core import SEED, assert_served_by, explain
 
+from openpapers.db.models import Document
 from openpapers.repos import duplicates, shares, tags
 from openpapers.repos.duplicates import Pair, Wanted
 
@@ -22,12 +23,12 @@ pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
 
 MORE = """
 INSERT INTO tag (name) SELECT 't' || n FROM generate_series(1, 20) n;
-INSERT INTO document_tag (document_id, tag_id) SELECT id, 1 + id % 20 FROM document;
+INSERT INTO document_tag (document_id, tag_id) SELECT id, 1 + mod(id, 20) FROM document;
 INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, text, token_count)
 SELECT id, 1, 0, 'text', 1, 1, 'policy POL-' || lpad(id::text, 7, '0'), 3 FROM blob;
 UPDATE page SET phash = hashtextextended(blob_id::text, 0) WHERE page_no = 1;
 INSERT INTO similar_pair (a_blob_id, b_blob_id, score, kind)
-SELECT id, id + 1, 0.8, 'version' FROM blob WHERE id % 10 = 0 AND id < 50000;
+SELECT id, id + 1, 0.8, 'version' FROM blob WHERE mod(id, 10) = 0 AND id < 50000;
 """
 
 
@@ -38,9 +39,8 @@ def engine() -> Iterator[Engine]:
         with made.begin() as connection:
             connection.exec_driver_sql(SEED)
             connection.exec_driver_sql(MORE)
-            for statement in shares.reader_statements(
-                list(connection.execute(text("SELECT id FROM document")).scalars())
-            ):
+            # The documents as a query: 50,000 ids would pass PostgreSQL's 65,535 parameters.
+            for statement in shares.reader_statements(select(Document.id)):
                 connection.execute(statement)
         with made.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
             connection.exec_driver_sql("ANALYZE")

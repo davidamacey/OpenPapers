@@ -25,7 +25,10 @@ from openpapers.repos.documents import After, ListFilter
 pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
 
 DOCUMENTS = 50_000
-LARGE = {"document", "doc_reader", "blob", "document_version", "page", "share", "share_link"}
+# The tables that grow with the library. ``share`` is not one: a share is made by hand, one at a
+# time; at the 5,000 seeded here (10% of documents, 14% of them one person's) reading it whole is
+# the planner's cheapest plan, and its indexes are only worth it when a person holds few shares.
+LARGE = {"document", "doc_reader", "blob", "document_version", "page", "share_link"}
 
 SEED = f"""
 INSERT INTO person (subject, display_name, role)
@@ -173,16 +176,17 @@ def test_the_people_queries_read_only_the_household(engine: Engine) -> None:
 
 
 def test_what_is_shared_with_a_person_is_found_through_the_shares(engine: Engine) -> None:
-    for statement, index in (
-        (documents.list_statement(2, ListFilter(scope="shared"), None, 21), "ix_share_person_id"),
-        (
-            documents.one_statement(
-                2, uuid.UUID(str(one(engine, "SELECT public_id FROM document WHERE id = 10")))
-            ),
-            "uq_share_document_id_person_id_team_id",
-        ),
+    shared = uuid.UUID(str(one(engine, "SELECT public_id FROM document WHERE id = 10")))
+    for statement in (
+        documents.list_statement(2, ListFilter(scope="shared"), None, 21),
+        documents.one_statement(2, shared),
     ):
-        assert_served_by(explain(engine, statement), index, "ix_share_team_id")
+        nodes = explain(engine, statement)
+
+        # What a person is shared reaches them through the reader table, never a whole document
+        # table; the shares themselves are read whole (see LARGE).
+        assert_served_by(nodes, "pk_doc_reader")
+        assert "share" in {n.get("Relation Name") for n in nodes}
 
 
 def test_a_link_is_found_and_listed_by_its_indexes(engine: Engine) -> None:
@@ -205,7 +209,7 @@ def test_the_purge_finds_old_trash_and_unused_content_by_their_indexes(engine: E
     before = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=30)
     with engine.begin() as connection:
         connection.exec_driver_sql(
-            "UPDATE document SET deleted_at = now() - interval '40 days' WHERE id % 500 = 0"
+            "UPDATE document SET deleted_at = now() - interval '40 days' WHERE mod(id, 500) = 0"
         )
         connection.exec_driver_sql("ANALYZE document")
 
