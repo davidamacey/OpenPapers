@@ -10,6 +10,7 @@ from . import (
     duplicates,
     files,
     links,
+    page_text,
     pages,
     public,
     search,
@@ -24,13 +25,13 @@ from . import (
 )
 
 ROUTERS: tuple[APIRouter, ...] = (
-    session.gate_router,
     status.router,
     session.router,
     uploads.router,
     documents.router,
     files.router,
     pages.router,
+    page_text.router,
     shares.router,
     search.router,
     ask.router,

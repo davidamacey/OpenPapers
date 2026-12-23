@@ -16,12 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..errors import not_found, not_ready
 from ..repos import audit, documents, pages
 from .context import Context
-from .documents import readable
+from .documents import readable, readable_content
 from .formats import SPREADSHEET_MIMES
 
 Variant = Literal["original", "view"]
 ImageSize = Literal["thumb", "page"]
-_PROTECT = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
+# A stored file is shown as data: never sniffed into something else, never run.
+PROTECT = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,7 @@ async def stored_file(store: Path, row: Row[Any], name: str, variant: Variant) -
         path, media_type = await _first_file(*candidates), "application/pdf"
         name = f"{Path(name).stem}.pdf"
     headers = {
-        **_PROTECT,
+        **PROTECT,
         "Content-Disposition": disposition(media_type, name),
         "Cache-Control": "private, no-cache",
     }
@@ -91,7 +92,7 @@ async def sheet_grid(ctx: Context, public_id: UUID) -> StoredFile:
     if not await asyncio.to_thread(path.is_file):
         # A processed workbook has none when the engine could not read it.
         raise not_found() if row.state in ("ready", "failed") else not_ready()
-    headers = {**_PROTECT, "Cache-Control": "private, no-cache"}
+    headers = {**PROTECT, "Cache-Control": "private, no-cache"}
     return StoredFile(path, "application/json", headers)
 
 
@@ -107,7 +108,7 @@ async def stored_image(
     base = derived_dir(store, row.sha256, row.recipe)
     path = await _first_file(base / folder / f"{page_no}.jpg")
     headers = {
-        **_PROTECT,
+        **PROTECT,
         "Cache-Control": "private, max-age=86400",
         "ETag": f'"{row.sha256.hex()}-r{row.recipe}-{size}-{page_no}"',
     }
@@ -122,7 +123,7 @@ async def document_file(
     An original that is read from its start is on the audit log: ``view`` when the browser shows
     it, ``download`` when it is sent as an attachment. The later ranges of one read are not.
     """
-    row = await readable(ctx.db, ctx.actor, public_id)
+    row = await readable_content(ctx.db, ctx.actor, public_id)
     name = await documents.filename(ctx.db, row.id, row.current_blob_id) or row.title
     await ctx.db.commit()
     found = await stored_file(ctx.resources.settings.store_dir, row, name, variant)
@@ -135,5 +136,5 @@ async def document_file(
 
 async def page_image(ctx: Context, public_id: UUID, page_no: int, size: ImageSize) -> StoredFile:
     """One page's JPEG."""
-    row = await readable(ctx.db, ctx.actor, public_id)
+    row = await readable_content(ctx.db, ctx.actor, public_id)
     return await stored_image(ctx.db, ctx.resources.settings.store_dir, row, page_no, size)

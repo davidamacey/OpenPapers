@@ -33,3 +33,13 @@ class Me(BaseModel):
     email: str | None
     role: Role
     ask_enabled: bool
+
+
+class GateHeaders(BaseModel):
+    """What the gate sends with a visitor; the header names are these with hyphens."""
+
+    x_gate_secret: str = ""
+    remote_user: str = ""
+    remote_email: str = ""
+    remote_name: str = ""
+    remote_groups: str = ""

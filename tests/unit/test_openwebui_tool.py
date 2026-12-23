@@ -58,7 +58,13 @@ class Events(list[dict[str, Any]]):
 
 def hit(number: int = 1, *, page: int = 3, **changes: Any) -> SearchHit:
     values: dict[str, Any] = {
-        "document": DocumentRef(id=UUID(int=1000 + number), title="Boiler manual", kind="pdf"),
+        "document": DocumentRef(
+            id=UUID(int=1000 + number),
+            title="Boiler manual",
+            kind="pdf",
+            doc_date=None,
+            owner=PersonRef(id=UUID(int=7), name="Sam"),
+        ),
         "page": page,
         "chunk": CHUNK,
         "boxes": [(0.1, 0.2, 0.6, 0.3), (0.2, 0.35, 0.9, 0.4)],

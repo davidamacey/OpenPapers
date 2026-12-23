@@ -11,7 +11,7 @@ from .. import cursors
 from ..repos import pages
 from ..schemas.documents import PageInfo, PageList
 from .context import Context, Paging
-from .documents import readable
+from .documents import readable_content
 
 # A viewer lays out every page at once; this many per request.
 DEFAULT_LIMIT = 100
@@ -34,6 +34,6 @@ async def page_list(
 
 async def list_pages(ctx: Context, public_id: UUID, paging: Paging) -> PageList:
     """Pages in order, after the cursor."""
-    row = await readable(ctx.db, ctx.actor, public_id)
+    row = await readable_content(ctx.db, ctx.actor, public_id)
     secret = ctx.resources.settings.cursor_secret
     return await page_list(ctx.db, secret, row.current_blob_id, paging)

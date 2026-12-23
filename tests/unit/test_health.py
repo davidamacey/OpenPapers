@@ -33,20 +33,6 @@ def test_healthz_answers_ok(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("POST", "/v1/session/gate"),
-    ],
-)
-def test_a_part_not_built_yet_answers_not_ready(client: TestClient, method: str, path: str) -> None:
-    answer = client.request(method, path)
-
-    assert answer.status_code == 503
-    assert answer.json()["code"] == "not_ready"
-    assert answer.headers["retry-after"] == "60"
-
-
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
         ("GET", "/v1/search"),
         ("POST", "/v1/ask"),
         ("GET", "/v1/status"),

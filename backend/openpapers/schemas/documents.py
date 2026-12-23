@@ -73,6 +73,26 @@ class Document(DocumentCard):
     """A spreadsheet: ``GET .../sheet`` has its cells once it is processed."""
 
 
+class PageTextQuery(BaseModel):
+    """Which pages' words: ``last`` is ``first`` when it is not given."""
+
+    first: int = Field(default=1, ge=1, le=1_000_000)
+    last: int | None = Field(default=None, ge=1, le=1_000_000)
+
+
+class PageTextItem(BaseModel):
+    """The words of one page, in reading order."""
+
+    page_no: int
+    text: str
+
+
+class PageText(BaseModel):
+    """The words of a few pages; a page without any has no item."""
+
+    items: list[PageTextItem]
+
+
 class DocumentChange(BaseModel):
     """What may be changed; a field left out stays. ``doc_date: null`` removes the date."""
 

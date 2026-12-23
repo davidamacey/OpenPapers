@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from ..clients.engine_models import SheetGrid
 from ..schemas.email import Email
 from ..services import files, messages
-from .deps import REFUSALS, Signed
+from .deps import REFUSALS, ReaderContext, Signed
 
 router = APIRouter(prefix="/v1", tags=["files"], responses=REFUSALS)
 
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/v1", tags=["files"], responses=REFUSALS)
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
 async def get_file(
-    document_id: UUID, request: Request, signed: Signed, variant: files.Variant = "original"
+    document_id: UUID, request: Request, signed: ReaderContext, variant: files.Variant = "original"
 ) -> FileResponse:
     """The original or the view PDF, with Range."""
     from_start = request.headers.get("range", "bytes=0-").startswith("bytes=0-")

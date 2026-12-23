@@ -50,7 +50,7 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 | --- | --- | --- | --- |
 | `OPENPAPERS_AUTH` | `local` | `local` or `gate` | Who signs people in: local (accounts of this app) or gate (the sign-in gate's headers). |
 | `OPENPAPERS_GATE_SECRET_FILE` | `/run/secrets/gate_secret` | path | File with the secret shared with the gate; only used with OPENPAPERS_AUTH=gate. |
-| `OPENPAPERS_SIGNOUT_URL` | empty | text | Where "Sign out" goes with the gate. Empty: the app's own sign-in page. |
+| `OPENPAPERS_SIGNOUT_URL` | empty | text | Where "Sign out" goes with the gate: the gate's own sign-out page. Empty: only the app's session ends, and the gate signs the person in again. |
 | `OPENPAPERS_SESSION_MAX_AGE_S` | `2592000` | whole number | Seconds a sign-in lasts (30 days). |
 | `OPENPAPERS_LINK_MAX_DAYS` | `90` | whole number | Longest life of a share link, in days. |
 

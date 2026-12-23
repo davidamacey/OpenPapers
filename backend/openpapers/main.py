@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from . import __version__
+from .auth import gate
 from .clients import backends
 from .clients.anthropic_llm import AnthropicLlm
 from .errors import PapersError, bad_request, busy
@@ -76,6 +77,9 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         logging.getLogger("httpx").setLevel(logging.WARNING)
         # Query strings hold search words; this holds however the server was started.
         logging.getLogger("uvicorn.access").disabled = True
+        # Refuses the start of a gate set up without its locks.
+        current = app.state.settings
+        app.state.gate_secret = gate.load_secret(current) if current.auth == "gate" else None
         app.state.llm = AnthropicLlm(app.state.settings)
         try:
             made = nullcontext(resources) if resources else build_resources(app.state.settings)

@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import Page
+from ..db.models import Chunk, Page
 from . import Query
 
 
@@ -31,6 +31,29 @@ def list_statement(blob_id: int, after: int, limit: int) -> Query:
 def one_statement(blob_id: int, page_no: int) -> Query:
     """Whether a page exists (``uq_page_blob_id_page_no``)."""
     return select(Page.page_no).where(Page.blob_id == blob_id, Page.page_no == page_no)
+
+
+def words_statement(blob_id: int, recipe: int, span: range, limit: int) -> Query:
+    """The passages that touch the pages of ``span``, in reading order
+    (``uq_chunk_blob_id_recipe_ordinal``)."""
+    return (
+        select(Chunk.kind, Chunk.heading, Chunk.elements)
+        .where(
+            Chunk.blob_id == blob_id,
+            Chunk.recipe == recipe,
+            Chunk.page_from < span.stop,
+            Chunk.page_to >= span.start,
+        )
+        .order_by(Chunk.ordinal)
+        .limit(limit)
+    )
+
+
+async def words(
+    session: AsyncSession, blob_id: int, recipe: int, span: range, limit: int
+) -> list[Row[Any]]:
+    """At most ``limit`` passages of those pages."""
+    return list((await session.execute(words_statement(blob_id, recipe, span, limit))).all())
 
 
 async def list_after(session: AsyncSession, blob_id: int, after: int, limit: int) -> list[Row[Any]]:

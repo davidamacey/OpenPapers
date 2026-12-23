@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..errors import PapersError, bad_request, forbidden, not_found
 from ..repos import documents, tags
-from ..repos.search import SENSITIVE_TAG
+from ..repos.documents import SENSITIVE_TAG
 from ..schemas import tags as wire
 from .documents import can_edit, can_manage, readable
 from .people import Actor

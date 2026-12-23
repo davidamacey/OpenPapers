@@ -6,7 +6,20 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from sqlalchemy import CompoundSelect, Delete, Insert, Row, and_, delete, insert, or_, select, union
+from sqlalchemy import (
+    CompoundSelect,
+    Delete,
+    Insert,
+    Row,
+    and_,
+    delete,
+    exists,
+    func,
+    insert,
+    or_,
+    select,
+    union,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -92,14 +105,23 @@ def recompute_left_behind(session: Session, document_ids: Sequence[int]) -> None
     session.execute(added)
 
 
-def opened_to_a_team() -> Query:
-    """The documents whose readers depend on who is in a team: by visibility or by a share
-    (``ix_share_team_id``); their attachments come with the recompute. A whole-table statement
-    for the admin's account script."""
-    shared = select(Share.document_id).where(Share.team_id.is_not(None))
-    return select(Document.id).where(
-        or_(Document.visibility.in_(("family", "household")), Document.id.in_(shared))
+def opened_by_teams() -> Query:
+    """The documents a team opens, by visibility or by a share (``ix_share_team_id``): whose
+    readers change when somebody joins or leaves a team. Their attachments come with the
+    recompute."""
+    team_share = exists(
+        select(Share.document_id).where(
+            Share.document_id == Document.id, Share.team_id.is_not(None)
+        )
     )
+    return select(Document.id).where(
+        or_(Document.visibility.in_(("family", "household")), team_share)
+    )
+
+
+async def allow_long(session: AsyncSession, timeout_ms: int) -> None:
+    """Raise the statement limit until this transaction ends (PostgreSQL ``set_config``)."""
+    await session.execute(select(func.set_config("statement_timeout", str(timeout_ms), True)))
 
 
 def list_statement(document_id: int) -> Query:

@@ -107,6 +107,6 @@ def test_a_new_team_member_is_found_by_the_documents_opened_to_a_team(
     )
     connection.execute(text("UPDATE document SET visibility = 'private'"))
 
-    found = list(connection.execute(shares.opened_to_a_team()).scalars())
+    found = list(connection.execute(shares.opened_by_teams()).scalars())
 
     assert found == list(connection.execute(text("SELECT id FROM document")).scalars())

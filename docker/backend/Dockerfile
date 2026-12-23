@@ -81,7 +81,7 @@ RUN ln -s /opt/pdfium/lib/libpdfium.so /usr/local/lib/libpdfium.so \
 COPY backend/openpapers ./openpapers
 COPY backend/alembic.ini ./
 # The one script run inside a container: it makes the accounts.
-COPY scripts/add_person.py ./scripts/add_person.py
+COPY scripts/add_person.py scripts/make_service_token.py ./scripts/
 # Compose runs the app as the owner of the secret files, a user with no home folder here.
 ENV PATH="/opt/venv/bin:$PATH" PYTHONPATH=/app PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
 USER 10001

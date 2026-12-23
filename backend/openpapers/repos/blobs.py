@@ -33,11 +33,9 @@ from ..db.models import (
     Page,
     ProcessingRun,
     Source,
-    Tag,
 )
 from ..pipeline.rows import AttachmentBlob, BlobFacts, PageRow
-from .documents import blob_statement
-from .search import SENSITIVE_TAG
+from .documents import blob_statement, tagged_sensitive
 
 _FACTS = (
     Blob.id,
@@ -192,14 +190,7 @@ def attachment_depth(session: Session, blob_id: int, limit: int) -> int:
 def inherited_sensitive() -> ColumnElement[bool]:
     """An attachment is as sensitive as its e-mail, whether that is marked or tagged
     (``pk_document_tag``)."""
-    tagged = (
-        select(DocumentTag.tag_id)
-        .join(Tag, Tag.id == DocumentTag.tag_id)
-        .where(DocumentTag.document_id == Document.id, func.lower(Tag.name) == SENSITIVE_TAG)
-        .correlate(Document)
-        .exists()
-    )
-    return or_(Document.sensitive, tagged)
+    return or_(Document.sensitive, tagged_sensitive())
 
 
 def link_attachment(session: Session, parent_blob_id: int, found: AttachmentBlob) -> int:

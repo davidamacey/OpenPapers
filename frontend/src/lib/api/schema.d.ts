@@ -364,6 +364,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{document_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Page Text
+         * @description The words of at most 3 pages, at most 12,000 characters.
+         */
+        get: operations["get_page_text"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{document_id}/versions": {
         parameters: {
             query?: never;
@@ -635,7 +655,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whoami */
+        /**
+         * Whoami
+         * @description The program, its scopes and whom it may act for.
+         */
         get: operations["whoami"];
         put?: never;
         post?: never;
@@ -678,7 +701,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in from gate */
+        /**
+         * Sign In From Gate
+         * @description Exchange what the gate says about a visitor for a session token.
+         */
         post: operations["sign_in_from_gate"];
         delete?: never;
         options?: never;
@@ -777,7 +803,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List suite assets */
+        /**
+         * List Suite Assets
+         * @description The household's documents, oldest change first.
+         */
         get: operations["list_suite_assets"];
         put?: never;
         post?: never;
@@ -794,7 +823,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get suite asset */
+        /**
+         * Get Suite Asset
+         * @description One document with its passages.
+         */
         get: operations["get_suite_asset"];
         put?: never;
         post?: never;
@@ -811,7 +843,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get suite thumbnail */
+        /**
+         * Get Suite Thumbnail
+         * @description The first page as a small JPEG.
+         */
         get: operations["get_suite_thumbnail"];
         put?: never;
         post?: never;
@@ -828,7 +863,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List suite deleted */
+        /**
+         * List Suite Deleted
+         * @description Documents to forget, oldest change first.
+         */
         get: operations["list_suite_deleted"];
         put?: never;
         post?: never;
@@ -1048,6 +1086,32 @@ export interface components {
             page: number;
         };
         /**
+         * DeletedPage
+         * @description Removals, oldest change first.
+         */
+        DeletedPage: {
+            /** Items */
+            items: components["schemas"]["DeletedRef"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * DeletedRef
+         * @description A document to forget: deleted, trashed, marked sensitive or no longer the household's.
+         */
+        DeletedRef: {
+            /**
+             * External Id
+             * Format: uuid
+             */
+            external_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
          * DeltaEvent
          * @description More of the answer's text.
          */
@@ -1198,6 +1262,8 @@ export interface components {
          * @description The document a hit or a citation is in.
          */
         DocumentRef: {
+            /** Doc Date */
+            doc_date: string | null;
             /**
              * Id
              * Format: uuid
@@ -1208,6 +1274,7 @@ export interface components {
              * @enum {string}
              */
             kind: "pdf" | "image" | "office" | "email" | "text" | "other";
+            owner: components["schemas"]["PersonRef"];
             /** Title */
             title: string;
         };
@@ -1255,7 +1322,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_ready" | "bad_request" | "signin_required" | "signin_failed" | "rate_limited" | "not_found" | "forbidden" | "too_large" | "duplicate" | "busy";
+            code: "not_ready" | "bad_request" | "signin_required" | "signin_failed" | "rate_limited" | "not_found" | "forbidden" | "too_large" | "duplicate" | "busy" | "on_behalf_of_required" | "on_behalf_of_invalid" | "on_behalf_of_not_allowed" | "on_behalf_of_read_only";
             document?: components["schemas"]["Document"] | null;
             /** Message */
             message: string;
@@ -1293,7 +1360,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_ready" | "bad_request" | "signin_required" | "signin_failed" | "rate_limited" | "not_found" | "forbidden" | "too_large" | "duplicate" | "busy";
+            code: "not_ready" | "bad_request" | "signin_required" | "signin_failed" | "rate_limited" | "not_found" | "forbidden" | "too_large" | "duplicate" | "busy" | "on_behalf_of_required" | "on_behalf_of_invalid" | "on_behalf_of_not_allowed" | "on_behalf_of_read_only";
             /** Message */
             message: string;
         };
@@ -1348,6 +1415,124 @@ export interface components {
              * @enum {string}
              */
             stage: "store" | "analyze" | "convert" | "ocr" | "layout" | "chunk" | "embed" | "classify";
+        };
+        /**
+         * FeedAsset
+         * @description One document with its passages.
+         */
+        FeedAsset: {
+            /** Captured At */
+            captured_at: string | null;
+            /** Content Sha256 */
+            content_sha256: string;
+            /**
+             * External Id
+             * Format: uuid
+             */
+            external_id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "document";
+            link: components["schemas"]["FeedLink"];
+            /** Title */
+            title: string;
+            /** Tracks */
+            tracks: components["schemas"]["FeedTrack"][];
+        };
+        /**
+         * FeedItem
+         * @description One passage, with where it is on its first page.
+         */
+        FeedItem: {
+            /** Label */
+            label: string | null;
+            /**
+             * Origin
+             * @constant
+             */
+            origin: "model";
+            /** Page */
+            page: number;
+            /** Region */
+            region: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Text */
+            text: string;
+        };
+        /**
+         * FeedLink
+         * @description Where the document opens in the app: ``?page=<n>&region=<x0,y0,x1,y1>`` shows a passage.
+         */
+        FeedLink: {
+            /** Page Path */
+            page_path: string;
+        };
+        /**
+         * FeedPage
+         * @description Documents, oldest change first.
+         */
+        FeedPage: {
+            /** Items */
+            items: components["schemas"]["FeedRef"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * FeedRef
+         * @description A document that is in the feed; ``fingerprint`` changes when it does.
+         */
+        FeedRef: {
+            /**
+             * External Id
+             * Format: uuid
+             */
+            external_id: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "document";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * FeedTrack
+         * @description The passages of one kind.
+         */
+        FeedTrack: {
+            /** Items */
+            items: components["schemas"]["FeedItem"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "table" | "ocr" | "email";
+            /** Model */
+            model: string;
+        };
+        /**
+         * GrantedPerson
+         * @description A person the program may act for.
+         */
+        GrantedPerson: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * GuestDocument
@@ -1562,6 +1747,24 @@ export interface components {
             next_cursor: string | null;
         };
         /**
+         * PageText
+         * @description The words of a few pages; a page without any has no item.
+         */
+        PageText: {
+            /** Items */
+            items: components["schemas"]["PageTextItem"][];
+        };
+        /**
+         * PageTextItem
+         * @description The words of one page, in reading order.
+         */
+        PageTextItem: {
+            /** Page No */
+            page_no: number;
+            /** Text */
+            text: string;
+        };
+        /**
          * PairSide
          * @description One document of a pair.
          */
@@ -1586,6 +1789,19 @@ export interface components {
          * @description A person as others see them.
          */
         PersonRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * PrincipalRef
+         * @description The program.
+         */
+        PrincipalRef: {
             /**
              * Id
              * Format: uuid
@@ -2037,6 +2253,22 @@ export interface components {
             items: components["schemas"]["Version"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * Whoami
+         * @description What a token is and may do.
+         */
+        Whoami: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** People */
+            people: components["schemas"]["GrantedPerson"][];
+            principal: components["schemas"]["PrincipalRef"];
+            /** Scopes */
+            scopes: string[];
         };
         /**
          * YearList
@@ -2980,6 +3212,51 @@ export interface operations {
             };
         };
     };
+    get_page_text: {
+        parameters: {
+            query?: {
+                first?: number;
+                last?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageText"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_versions: {
         parameters: {
             query?: {
@@ -3598,7 +3875,9 @@ export interface operations {
     whoami: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3610,11 +3889,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Whoami"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3709,7 +3997,13 @@ export interface operations {
     sign_in_from_gate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-gate-secret"?: string;
+                "remote-user"?: string;
+                "remote-email"?: string;
+                "remote-name"?: string;
+                "remote-groups"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3721,11 +4015,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3949,8 +4252,14 @@ export interface operations {
     };
     list_suite_assets: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                updated_since?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3962,11 +4271,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FeedPage"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3979,8 +4297,12 @@ export interface operations {
     get_suite_asset: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                asset_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -3991,11 +4313,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FeedAsset"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4008,8 +4339,12 @@ export interface operations {
     get_suite_thumbnail: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                asset_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4020,7 +4355,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Service Unavailable */
@@ -4032,12 +4367,27 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     list_suite_deleted: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                since?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4049,11 +4399,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DeletedPage"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -56,13 +56,19 @@ class CitedAudit(Protocol):
 class AuditLog:
     """``audit_event`` rows, each in a short session of its own: the answer is still streaming."""
 
-    def __init__(self, sessions: Callable[[], AbstractAsyncContextManager[AsyncSession]]) -> None:
+    def __init__(
+        self,
+        sessions: Callable[[], AbstractAsyncContextManager[AsyncSession]],
+        principal_id: int | None = None,
+    ) -> None:
         self._sessions = sessions
+        # The program that asked for the person, named in the event beside them.
+        self._principal_id = principal_id
 
     async def ask_cited(self, person_id: int, document_id: int) -> None:
         """One ``ask_cited`` event."""
         async with self._sessions() as db:
-            await audit.record(db, "ask_cited", actor_person_id=person_id, document_id=document_id)
+            await audit.record_cited(db, person_id, document_id, self._principal_id)
             await db.commit()
 
 

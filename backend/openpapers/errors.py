@@ -19,6 +19,10 @@ ErrorCode = Literal[
     "too_large",
     "duplicate",
     "busy",
+    "on_behalf_of_required",
+    "on_behalf_of_invalid",
+    "on_behalf_of_not_allowed",
+    "on_behalf_of_read_only",
 ]
 
 
@@ -48,6 +52,16 @@ class PapersError(Exception):
 def not_ready() -> PapersError:
     """The part behind this route is not built or not set up yet."""
     return PapersError(503, "not_ready", "This part of OpenPapers is not ready.", retry_after=60)
+
+
+def signin_required() -> PapersError:
+    """No live session or token: every way of not being signed in answers the same."""
+    return PapersError(401, "signin_required", "Please sign in.")
+
+
+def rate_limited(wait_s: int) -> PapersError:
+    """Too many requests; try again after ``wait_s`` seconds."""
+    return PapersError(429, "rate_limited", "Too many tries. Wait a moment.", retry_after=wait_s)
 
 
 def not_found() -> PapersError:

@@ -6,15 +6,15 @@ Provenance: the limits are adapted from OpenSuite's portal/auth/limits.py (commi
 from __future__ import annotations
 
 import asyncio
-import math
-import time
 from functools import lru_cache
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from limits import RateLimitItem, RateLimitItemPerHour, RateLimitItemPerMinute
+from limits import RateLimitItemPerHour, RateLimitItemPerMinute
 from limits.aio.storage import Storage
 from limits.aio.strategies import MovingWindowRateLimiter
+
+from .limits import wait_for
 
 PER_CLIENT = RateLimitItemPerMinute(5)
 OVERALL = RateLimitItemPerHour(30)
@@ -59,21 +59,17 @@ class LoginLimits:
     def __init__(self, storage: Storage) -> None:
         self._limiter = MovingWindowRateLimiter(storage)
 
-    async def _hit(self, limit: RateLimitItem, namespace: str, who: str) -> int | None:
-        if await self._limiter.hit(limit, namespace, who):
-            return None
-        stats = await self._limiter.get_window_stats(limit, namespace, who)
-        return max(1, math.ceil(stats.reset_time - time.time()))
-
     async def hit(self, client: str) -> int | None:
         """Count one sign-in attempt; seconds to wait when it is refused."""
         # In this order, so that a refused client does not use up the household's attempts.
         for limit, who in ((PER_CLIENT, client[:_MAX_CLIENT_CHARS]), (OVERALL, "everyone")):
-            wait = await self._hit(limit, "sign-in", who)
+            wait = await wait_for(self._limiter, limit, "sign-in", who)
             if wait is not None:
                 return wait
         return None
 
     async def open_link(self, client: str) -> int | None:
         """Count one try to open a link; seconds to wait when it is refused."""
-        return await self._hit(PER_LINK_CLIENT, "link-open", client[:_MAX_CLIENT_CHARS])
+        return await wait_for(
+            self._limiter, PER_LINK_CLIENT, "link-open", client[:_MAX_CLIENT_CHARS]
+        )

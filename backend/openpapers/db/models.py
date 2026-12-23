@@ -70,6 +70,13 @@ AUDIT_ACTIONS = (
     "delete",
     "restore",
     "ask_cited",
+    "principal_create",
+    "token_create",
+    "token_rotate",
+    "token_revoke",
+    "grant_add",
+    "grant_remove",
+    "service_refused",
 )
 
 SEARCH_EXPRESSION = (
@@ -128,7 +135,10 @@ class Person(Base):
     """Somebody who signs in."""
 
     __tablename__ = "person"
-    __table_args__ = (_one_of("role", ROLES, "role"),)
+    __table_args__ = (
+        _one_of("role", ROLES, "role"),
+        Index("ix_person_email_lower", text("lower(email)")),
+    )
 
     id: Mapped[int] = _small_key()
     public_id: Mapped[uuid.UUID] = _public_id()
@@ -581,6 +591,7 @@ class ServicePrincipal(Base):
     __tablename__ = "service_principal"
 
     id: Mapped[int] = _small_key()
+    public_id: Mapped[uuid.UUID] = _public_id()
     name: Mapped[str] = mapped_column(unique=True)
 
 
@@ -594,6 +605,7 @@ class ServiceToken(Base):
     principal_id: Mapped[int] = _fk("service_principal", ondelete="CASCADE")
     token_sha256: Mapped[bytes] = mapped_column(unique=True)
     scopes: Mapped[list[str]] = mapped_column(ARRAY(Text).with_variant(JSON(), "sqlite"))
+    created_at: Mapped[datetime] = _now()
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
     last_used_at: Mapped[datetime | None]
