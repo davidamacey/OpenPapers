@@ -1,0 +1,6 @@
+# Provenance: copied from OpenProcessor's native/rustfmt.toml (commit b13e967).
+# Every key is a stable option: https://rust-lang.github.io/rustfmt/
+style_edition = "2024"
+max_width = 100
+newline_style = "Unix"
+use_field_init_shorthand = true

@@ -1,0 +1,12 @@
+[package]
+name = "papers_scan"
+description = "Walking a library folder and reporting what changed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

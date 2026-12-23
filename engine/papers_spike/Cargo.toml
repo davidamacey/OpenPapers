@@ -1,0 +1,24 @@
+# Throwaway: the phase-0 measurement of PDFium analysis (docs/design/00_plan.md section 11.5).
+# Delete this crate once the spike's results are written down; papers_pdf replaces it.
+[package]
+name = "papers_spike"
+description = "Phase-0 prototype of PDF analysis, for measurement only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "papers-spike"
+path = "src/main.rs"
+
+[dependencies]
+image = { workspace = true, features = ["jpeg"] }
+pdfium-render = { workspace = true, features = ["image_025", "pdfium_8179", "thread_safe"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

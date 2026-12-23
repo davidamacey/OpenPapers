@@ -17,6 +17,13 @@ needs = []
 paths = ["tests/contract/**", "tests/fakes/**"]
 markers = []
 
+[tier.engine]
+description = "The Rust engine: store, sniffing, text geometry, caps and the hostile files."
+runs = "cd engine && cargo test --workspace --locked"
+needs = ["cargo"]
+paths = ["engine/**"]
+markers = []
+
 [tier.db]
 description = "Migrations, repositories, access rules and query plans on a real PostgreSQL."
 runs = ".venv/bin/pytest tests/db -v -m db"

@@ -1,0 +1,12 @@
+[package]
+name = "papers_pdf"
+description = "PDF pages, text geometry and page images behind a backend trait (PDFium)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

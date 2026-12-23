@@ -1,0 +1,7 @@
+# Provenance: copied from OpenProcessor's native/rust-toolchain.toml (commit b13e967).
+# Pinned exactly; rustup fetches it on first use from this directory or below
+# (https://rust-lang.github.io/rustup/overrides.html). The image build pins the same version.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
