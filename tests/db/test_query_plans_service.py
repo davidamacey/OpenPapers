@@ -103,8 +103,9 @@ def test_a_granted_person_is_found_by_both_keys(engine: Engine) -> None:
 def test_a_page_of_the_feed_walks_the_order_of_changes(engine: Engine, statement: Any) -> None:
     last = suite.After(recently(), an_id(engine, "SELECT public_id FROM document WHERE id = 600"))
 
-    for after in (None, last):
-        nodes = explain(engine, statement(recently(), after, 101))
+    # No ``since`` is a first sync: the whole feed in order, still a page at a time.
+    for since, after in ((recently(), None), (recently(), last), (None, None), (None, last)):
+        nodes = explain(engine, statement(since, after, 101))
         assert_served_by(nodes, "ix_document_updated_at_id")
 
 
