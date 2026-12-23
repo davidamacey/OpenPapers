@@ -66,6 +66,12 @@ pub struct AnalyzeOutput {
     pub derived: Vec<String>,
     /// Perceptual hash of the first page, for near-duplicate scans.
     pub phash: Option<i64>,
+    /// `MinHash` of the text's word 5-shingles, for finding newer versions; none without text. The
+    /// share of equal slots of two signatures estimates how alike the texts are.
+    // Described without the lower bound of u32: datamodel-codegen wraps each bounded item of a
+    // list that may be null in a model of its own.
+    #[schemars(with = "Option<Vec<i64>>", length(equal = 128))]
+    pub minhash: Option<Vec<u32>>,
 }
 
 /// The header lines of an e-mail.

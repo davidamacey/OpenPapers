@@ -13,7 +13,7 @@ from openpapers.clients.engine import EngineClient, Limits
 from openpapers.clients.errors import Permanent, Transient
 
 PAGE = {"n": 1, "w_pt": 595.0, "h_pt": 842.0, "has_text": True, "chars": 7, "rotation": 0}
-ANALYZED = {"pages": [PAGE], "derived": [], "phash": None}
+ANALYZED = {"pages": [PAGE], "derived": [], "phash": None, "minhash": None}
 HEADERS: dict[str, object] = {
     "from": None,
     "to": [],

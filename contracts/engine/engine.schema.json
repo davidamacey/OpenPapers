@@ -64,6 +64,19 @@
             "type": "string"
           }
         },
+        "minhash": {
+          "description": "`MinHash` of the text's word 5-shingles, for finding newer versions; none without text. The\nshare of equal slots of two signatures estimates how alike the texts are.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxItems": 128,
+          "minItems": 128
+        },
         "pages": {
           "description": "The pages; empty when the content has none of its own (office, e-mail, text).",
           "type": "array",
@@ -83,7 +96,8 @@
       "required": [
         "pages",
         "derived",
-        "phash"
+        "phash",
+        "minhash"
       ]
     },
     "Attachment": {

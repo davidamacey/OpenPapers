@@ -154,6 +154,7 @@ mod tests {
         assert_eq!(answer["pages"].as_array().map(Vec::len), Some(8));
         assert_eq!(answer["pages"][2]["has_text"], true);
         assert!(answer["phash"].is_i64());
+        assert_eq!(answer["minhash"].as_array().map(Vec::len), Some(128));
         let recipe = store.path().join("derived").join(&sha).join("r1");
         assert!(recipe.join("pages/8.jpg").is_file());
         assert!(recipe.join("thumbs/8.jpg").is_file());
@@ -177,6 +178,8 @@ mod tests {
         assert_eq!(answer["pages"].as_array().map(Vec::len), Some(1));
         assert_eq!(answer["pages"][0]["has_text"], false);
         assert!(answer["phash"].is_i64());
+        // A picture has no text to compare.
+        assert_eq!(answer.get("minhash"), Some(&Value::Null));
         Ok(())
     }
 

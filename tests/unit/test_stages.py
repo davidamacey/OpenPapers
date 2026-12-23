@@ -239,7 +239,8 @@ class FakeEngine:
     def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeOutput:
         self.calls.append("analyze view" if source_view else "analyze")
         pages = [{"chars": 0, "rotation": 0} | page for page in self.pages]
-        return AnalyzeOutput.model_validate({"pages": pages, "derived": [], "phash": -1})
+        answer = {"pages": pages, "derived": [], "phash": -1, "minhash": None}
+        return AnalyzeOutput.model_validate(answer)
 
     def mail(self, sha256: str) -> MailOutput:
         self.calls.append("mail")

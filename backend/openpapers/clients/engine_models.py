@@ -280,6 +280,11 @@ class AnalyzeOutput(BaseModel):
     """
     The files written, relative to the store.
     """
+    minhash: Annotated[list[int] | None, Field(max_length=128, min_length=128)]
+    """
+    `MinHash` of the text's word 5-shingles, for finding newer versions; none without text. The
+    share of equal slots of two signatures estimates how alike the texts are.
+    """
     pages: list[PageSummary]
     """
     The pages; empty when the content has none of its own (office, e-mail, text).

@@ -36,6 +36,7 @@ image_hasher = "=4.0.2"
 infer = "=0.22.0"
 libheif-rs = { version = "=3.1.0", default-features = false }
 mail-parser = "=1.0.6"
+minhash-rs = { version = "=0.6.0", default-features = false }
 msg_parser = "=0.3.6"
 papers_core = { path = "papers_core" }
 papers_image = { path = "papers_image" }
