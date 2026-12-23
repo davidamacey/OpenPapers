@@ -2,12 +2,13 @@
   import type { DocumentCard, DocumentList } from '#lib/api/types.ts';
   import Page from '#lib/components/Page.svelte';
   import LoadMore from '#lib/library/LoadMore.svelte';
+  import { trashNotice } from '#lib/words.ts';
 
   let { data, form } = $props();
 </script>
 
 <Page title="Trash" problem={data.problem ?? form?.problem}>
-  <p class="notice panel">What is here is removed for good after 30 days.</p>
+  <p class="notice panel">{trashNotice(data.originals)}</p>
   <LoadMore
     first={data.data?.items ?? []}
     cursor={data.data?.next_cursor ?? null}

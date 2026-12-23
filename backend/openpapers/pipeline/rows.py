@@ -81,3 +81,12 @@ class AttachmentBlob:
     mime: str
     kind: str
     filename: str
+
+
+@dataclass(frozen=True)
+class Purged:
+    """What one batch of the trash's purge removed: how many documents, and the contents that
+    nothing uses any more."""
+
+    documents: int
+    contents: Sequence[bytes]

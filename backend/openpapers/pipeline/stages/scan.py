@@ -27,7 +27,14 @@ from ...repos import processing, sources
 from ...repos.documents import NewDocument
 from ...services import sources as declared
 from ...services.files import blob_path
-from ..ingest import IngestContext, NewFile, add_document, reraise_setup_fault, start
+from ..ingest import (
+    IngestContext,
+    NewFile,
+    add_document,
+    place_again,
+    reraise_setup_fault,
+    start,
+)
 
 SCAN_HOLD_S = 7 * 3600
 MANIFEST_PAGE = 5000
@@ -258,6 +265,8 @@ def _take(ingest: IngestContext, row: Any) -> bool:
             _release(session, store, row, target)
         return False
     blob_id = _record(ingest, row, stored)
+    # A purge may have deleted the copy the link deferred to (ingest.place_again).
+    _link(store, row.sha256, target)
     if blob_id is not None:
         start(ingest.pipeline, blob_id)
     return True
@@ -357,6 +366,7 @@ def _consume(ingest: IngestContext, source: Any) -> None:
         new = NewFile(source.owner_id, source.id, path.stem, path.name, source.default_visibility)
         with ingest.sessions.begin() as session:
             made = add_document(session, stored, new)
+        place_again(ingest.pipeline, stored.sha256, path)
         if made is not None:
             start(ingest.pipeline, made[0])
         _set_aside(root, path, "done")

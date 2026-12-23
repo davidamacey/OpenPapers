@@ -45,11 +45,16 @@ def prune_audit(context: Context) -> None:
 
 
 def purge_trash(context: Context) -> None:
-    """Delete what has been in the trash for ``TRASH_DAYS``, a batch per transaction."""
+    """Delete what has been in the trash for ``TRASH_DAYS``, a batch per transaction, and the
+    originals too where an admin said so."""
     before = datetime.now(UTC) - timedelta(days=TRASH_DAYS)
+    # Read once: a change applies from the next run.
+    originals = context.records.purge_originals()
     for _ in range(MAX_BATCHES):
         purged = context.records.purge_trash(before, PURGE_BATCH, context.paths.remove_content)
-        if purged < PURGE_BATCH:
+        if originals and purged.contents:
+            context.records.remove_originals(purged.contents, context.paths.remove_original)
+        if purged.documents < PURGE_BATCH:
             return
 
 

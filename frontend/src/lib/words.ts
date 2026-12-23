@@ -129,5 +129,26 @@ export function activityOf(entry: Activity): string {
   return `${who}: ${what}`;
 }
 
+/** The admin's switch for what the purge of the trash does with stored originals. */
+export const ORIGINALS = {
+  label: 'Also delete the original file when a document leaves the trash for good',
+  note:
+    'A document leaves for good after 30 days in the trash. With this on, the copy of its file ' +
+    'that OpenPapers stored is deleted too, unless another document still uses it. Files in ' +
+    'mounted library folders are never deleted; only the copies OpenPapers stored are removed. ' +
+    'It starts with the next nightly clean-up, and a deleted file cannot be brought back.'
+};
+
+/** What the trash page says is removed; null when the household's setting could not be read. */
+export function trashNotice(deletesOriginals: boolean | null): string {
+  const removed = 'What is here is removed for good after 30 days';
+  if (deletesOriginals === null) return `${removed}.`;
+  if (!deletesOriginals) return `${removed}. The original files OpenPapers stored are kept.`;
+  return (
+    `${removed}, with the original files OpenPapers stored. A file another document still uses ` +
+    'is kept, and files in mounted library folders are never deleted.'
+  );
+}
+
 export const options = <Value extends string>(words: Record<Value, string>) =>
   (Object.entries(words) as [Value, string][]).map(([value, label]) => ({ value, label }));

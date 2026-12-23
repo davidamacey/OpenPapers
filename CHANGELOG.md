@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Added
 
+- A household setting, off by default, that an administrator turns on in the settings to delete the
+  stored original files when the trash is purged. A file anything else still uses is kept, and files
+  in mounted library folders are never deleted. The trash page says which applies.
 - The skeleton: API with `/healthz` and stubbed routes, settings, an empty web page, the compose
   stack, the engine workspace, synthetic test documents, the GovDocs1 file list, the phase-0 spike
   scripts, the guards, hooks and CI, and the documentation site.

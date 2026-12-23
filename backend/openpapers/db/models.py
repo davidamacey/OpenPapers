@@ -152,6 +152,21 @@ class Person(Base):
     password_argon2: Mapped[str | None]
 
 
+class HouseholdSetting(Base):
+    """What an admin sets for the whole household: one row, and none means every default."""
+
+    __tablename__ = "household_setting"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    # Whether the purge of the trash deletes the stored originals too (repos/trash.py).
+    purge_originals: Mapped[bool] = mapped_column(server_default=text("false"))
+    updated_at: Mapped[datetime] = _now()
+    updated_by: Mapped[int | None] = mapped_column(
+        SmallInteger, ForeignKey("person.id", ondelete="SET NULL")
+    )
+
+
 class Team(Base):
     """Family or Kids."""
 

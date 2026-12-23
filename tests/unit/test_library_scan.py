@@ -235,3 +235,52 @@ def test_the_scanner_folder_is_consumed_into_done(world: Sources) -> None:
 
 def _sha(data: bytes) -> bytes:
     return hashlib.sha256(data).digest()
+
+
+def test_a_file_stays_readable_when_its_leftover_copy_is_deleted_while_it_is_taken(
+    world: Sources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = library(world)
+    file = write(root, "a.pdf", b"seen before")
+    # A copy the store kept from a document that the purge is about to remove.
+    leftover = blob_path(world.store, hashlib.sha256(b"seen before").digest())
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"seen before")
+    rescan(world)
+    store = world.engine.store
+
+    def store_then_purge(path: Path) -> StoreOutput:
+        stored = store(path)
+        leftover.unlink()
+        return stored
+
+    monkeypatch.setattr(world.engine, "store", store_then_purge)
+
+    scan.backfill(world.ingest)
+
+    assert leftover.is_symlink()
+    assert leftover.read_bytes() == file.read_bytes()
+
+
+def test_a_scanned_file_is_stored_again_when_a_purge_deleted_the_copy_before_its_row(
+    world: Sources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = library(world, kind="scanner")
+    write(root, "a.pdf", b"seen before")
+    copy = blob_path(world.store, hashlib.sha256(b"seen before").digest())
+    store = world.engine.store
+    calls: list[Path] = []
+
+    def store_then_purge_once(path: Path) -> StoreOutput:
+        stored = store(path)
+        calls.append(path)
+        if len(calls) == 1:
+            copy.unlink()
+        return stored
+
+    monkeypatch.setattr(world.engine, "store", store_then_purge_once)
+
+    scan.consume_scanners(world.ingest)
+
+    assert copy.read_bytes() == b"seen before"
+    assert (root / "done" / "a.pdf").is_file()

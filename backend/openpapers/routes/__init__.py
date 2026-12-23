@@ -9,6 +9,7 @@ from . import (
     documents,
     duplicates,
     files,
+    household,
     links,
     page_text,
     pages,
@@ -40,6 +41,7 @@ ROUTERS: tuple[APIRouter, ...] = (
     tags.router,
     duplicates.router,
     sources.router,
+    household.router,
     suite.router,
     service.router,
 )

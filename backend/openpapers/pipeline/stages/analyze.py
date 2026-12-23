@@ -88,6 +88,10 @@ def link_attachments(context: Context, blob: BlobFacts) -> None:
                 bytes.fromhex(found.sha256), found.size, found.mime, found.kind, found.filename
             ),
         )
+        # A purge that deletes originals may have taken these bytes while no row named them; the
+        # e-mail still holds them, and unpacking it places what is missing.
+        if not context.paths.blob(found.sha256).exists():
+            context.engine.mail(blob.hex)
         if not records.runs(child_id):
             records.finish(child_id, "store", DONE)
             advance(context, child_id)

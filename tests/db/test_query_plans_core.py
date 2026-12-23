@@ -222,6 +222,15 @@ def test_the_purge_finds_old_trash_and_unused_content_by_their_indexes(engine: E
         assert_served_by(explain(engine, statement), index)
 
 
+def test_the_purge_of_originals_claims_contents_by_their_hash(engine: Engine) -> None:
+    held = bytes(one(engine, "SELECT sha256 FROM blob LIMIT 1"))
+
+    nodes = explain(engine, trash.claim_statement([held, b"n" * 32]))
+
+    arbiters = {name for node in nodes for name in node.get("Conflict Arbiter Indexes", [])}
+    assert arbiters == {"uq_blob_sha256"}
+
+
 def test_a_documents_activity_is_read_by_its_index(engine: Engine) -> None:
     now = datetime.datetime.now(datetime.UTC)
     for before in (None, now):
