@@ -58,7 +58,7 @@ thiserror = "=2.0.21"
 # with cmake and nasm: it encodes a page image several times faster than the pure Rust encoders.
 turbojpeg = { version = "=1.6.0", default-features = false, features = ["cmake", "require-simd"] }
 zip = { version = "=9.9.0", default-features = false }
-zstd = "=0.13.3"
+zstd = "=0.13.4"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
