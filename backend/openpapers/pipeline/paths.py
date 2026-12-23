@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..clients.errors import Permanent
+from ..services.files import blob_path, derived_dir
 
 
 @dataclass(frozen=True)
@@ -22,10 +23,10 @@ class StorePaths:
         return self.root / "staging" / name
 
     def blob(self, sha256: str) -> Path:
-        return self.root / "blobs" / "sha256" / sha256[:2] / sha256[2:4] / sha256
+        return blob_path(self.root, bytes.fromhex(sha256))
 
     def derived(self, sha256: str, recipe: int) -> Path:
-        return self.root / "derived" / sha256 / f"r{recipe}"
+        return derived_dir(self.root, bytes.fromhex(sha256), recipe)
 
     def view(self, sha256: str, recipe: int) -> Path:
         return self.derived(sha256, recipe) / "view.pdf"

@@ -124,7 +124,6 @@ def assert_index_only(nodes: list[dict[str, Any]], *indexes: str) -> None:
         (blobs.pending_statement(MAX_ATTEMPTS, 500), "ix_blob_pending"),
         (blobs.pages_statement(100), "uq_page_blob_id_page_no"),
         (blobs.depth_statement(100, 3), "ix_document_current_blob_id"),
-        (processing.runs_statement(100), RUN_INDEX),
         (processing.stale_statement(TIME_LIMITS, 500), STATUS_INDEX),
         (processing.open_counts_statement(), STATUS_INDEX),
         (processing.failure_counts_statement(), STATUS_INDEX),

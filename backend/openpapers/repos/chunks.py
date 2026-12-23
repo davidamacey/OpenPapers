@@ -8,8 +8,8 @@ from sqlalchemy import Select, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from ..db.models import Chunk, ChunkEmbedding, EmbedModel
 from ..pipeline.rows import ChunkRow, PendingChunk
-from ._pipeline_tables import chunk, chunk_embedding, embed_model
 
 
 def replace(session: Session, blob_id: int, recipe: int, rows: Sequence[ChunkRow]) -> None:
@@ -17,11 +17,11 @@ def replace(session: Session, blob_id: int, recipe: int, rows: Sequence[ChunkRow
 
     Chunks of an older recipe go too: a search must not find a blob's text twice.
     """
-    session.execute(delete(chunk).where(chunk.c.blob_id == blob_id))
+    session.execute(delete(Chunk).where(Chunk.blob_id == blob_id))
     if not rows:
         return
     session.execute(
-        insert(chunk),
+        insert(Chunk),
         [
             {
                 "blob_id": blob_id,
@@ -45,9 +45,9 @@ def pending_statement(blob_id: int, limit: int) -> Select[int, str, str]:
     """Q-embed: partial ``chunk (id) WHERE needs_embedding``, or the blob's part of
     ``chunk (blob_id, recipe, ordinal)``."""
     return (
-        select(chunk.c.id, chunk.c.heading, chunk.c.text)
-        .where(chunk.c.needs_embedding, chunk.c.blob_id == blob_id)
-        .order_by(chunk.c.id)
+        select(Chunk.id, Chunk.heading, Chunk.text)
+        .where(Chunk.needs_embedding, Chunk.blob_id == blob_id)
+        .order_by(Chunk.id)
         .limit(limit)
     )
 
@@ -72,21 +72,21 @@ def save_vectors(
 
     Unique ``embed_model (name)``, the keys of ``chunk_embedding`` and ``chunk``.
     """
-    made = insert(embed_model).values(name=model, revision=revision, dim=dim)
+    made = insert(EmbedModel).values(name=model, revision=revision, dim=dim)
     model_id = session.execute(
         made.on_conflict_do_update(
-            index_elements=[embed_model.c.name], set_={"revision": revision, "dim": dim}
-        ).returning(embed_model.c.id)
+            index_elements=[EmbedModel.name], set_={"revision": revision, "dim": dim}
+        ).returning(EmbedModel.id)
     ).scalar_one()
-    stored = insert(chunk_embedding).values(
+    stored = insert(ChunkEmbedding).values(
         [{"chunk_id": i, "model_id": model_id, "embedding": list(v)} for i, v in vectors]
     )
     session.execute(
         stored.on_conflict_do_update(
-            index_elements=[chunk_embedding.c.chunk_id],
+            index_elements=[ChunkEmbedding.chunk_id],
             set_={"model_id": stored.excluded.model_id, "embedding": stored.excluded.embedding},
         )
     )
     session.execute(
-        update(chunk).where(chunk.c.id.in_([i for i, _ in vectors])).values(needs_embedding=False)
+        update(Chunk).where(Chunk.id.in_([i for i, _ in vectors])).values(needs_embedding=False)
     )

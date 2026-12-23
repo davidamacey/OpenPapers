@@ -20,24 +20,25 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from ..db.models import ProcessingRun
 from ..pipeline.rows import Outcome
-from ._pipeline_tables import processing_run as run
+from .documents import stages_statement
 
 # A run that another worker may take over: it waits for a retry, a GPU, or it failed.
 _CLAIMABLE = ("queued", "failed", "waiting_gpu")
 # Written into the SQL, not bound: a generic plan cannot match a bound value to a partial index
 # (https://www.postgresql.org/docs/18/indexes-partial.html).
-_NOT_DONE = run.c.state != literal_column("'done'")
-_FAILED = run.c.state == literal_column("'failed'")
+_NOT_DONE = ProcessingRun.state != literal_column("'done'")
+_FAILED = ProcessingRun.state == literal_column("'failed'")
 
 
 def _stale(limits: Mapping[str, timedelta]) -> ColumnElement[bool]:
     """Runs that have been ``running`` or ``queued`` longer than their stage can take."""
     return and_(
-        run.c.state.in_(("running", "queued")),
+        ProcessingRun.state.in_(("running", "queued")),
         or_(
             *(
-                and_(run.c.stage == stage, run.c.started_at < func.now() - limit)
+                and_(ProcessingRun.stage == stage, ProcessingRun.started_at < func.now() - limit)
                 for stage, limit in limits.items()
             )
         ),
@@ -46,23 +47,26 @@ def _stale(limits: Mapping[str, timedelta]) -> ColumnElement[bool]:
 
 def claim_statement(blob_id: int, stage: str, stale_after: timedelta) -> Executable:
     """Q-stage-upsert: unique ``processing_run (blob_id, stage)``."""
-    taken = insert(run).values(
+    taken = insert(ProcessingRun).values(
         blob_id=blob_id, stage=stage, state="running", attempts=1, started_at=func.now()
     )
     return taken.on_conflict_do_update(
-        index_elements=[run.c.blob_id, run.c.stage],
+        index_elements=[ProcessingRun.blob_id, ProcessingRun.stage],
         set_={
             "state": "running",
-            "attempts": run.c.attempts + 1,
+            "attempts": ProcessingRun.attempts + 1,
             "started_at": func.now(),
             "finished_at": None,
             "error_code": None,
         },
         where=or_(
-            run.c.state.in_(_CLAIMABLE),
-            and_(run.c.state == "running", run.c.started_at < func.now() - stale_after),
+            ProcessingRun.state.in_(_CLAIMABLE),
+            and_(
+                ProcessingRun.state == "running",
+                ProcessingRun.started_at < func.now() - stale_after,
+            ),
         ),
-    ).returning(run.c.id)
+    ).returning(ProcessingRun.id)
 
 
 def claim(session: Session, blob_id: int, stage: str, stale_after: timedelta) -> bool:
@@ -75,10 +79,12 @@ def finish(session: Session, blob_id: int, stage: str, outcome: Outcome) -> None
     values: dict[str, object] = {"state": outcome.state, "error_code": outcome.error_code}
     if outcome.attempts is not None:
         values["attempts"] = outcome.attempts
-    made = insert(run).values(blob_id=blob_id, stage=stage, finished_at=func.now(), **values)
+    made = insert(ProcessingRun).values(
+        blob_id=blob_id, stage=stage, finished_at=func.now(), **values
+    )
     session.execute(
         made.on_conflict_do_update(
-            index_elements=[run.c.blob_id, run.c.stage],
+            index_elements=[ProcessingRun.blob_id, ProcessingRun.stage],
             set_={**values, "finished_at": func.now()},
         )
     )
@@ -86,25 +92,26 @@ def finish(session: Session, blob_id: int, stage: str, outcome: Outcome) -> None
 
 def skip(session: Session, blob_id: int, stages: Sequence[str]) -> None:
     """Q-stage-upsert, one statement for every stage that does not apply."""
-    made = insert(run).values(
+    made = insert(ProcessingRun).values(
         [{"blob_id": blob_id, "stage": stage, "state": "skipped"} for stage in stages]
     )
-    session.execute(made.on_conflict_do_nothing(index_elements=[run.c.blob_id, run.c.stage]))
-
-
-def runs_statement(blob_id: int) -> Select[str, str, str | None]:
-    """Q-stage-upsert: the leading column of ``processing_run (blob_id, stage)``."""
-    return select(run.c.stage, run.c.state, run.c.error_code).where(run.c.blob_id == blob_id)
+    session.execute(
+        made.on_conflict_do_nothing(index_elements=[ProcessingRun.blob_id, ProcessingRun.stage])
+    )
 
 
 def runs(session: Session, blob_id: int) -> list[tuple[str, str, str | None]]:
-    """``(stage, state, error_code)`` of a blob."""
-    return [(r.stage, r.state, r.error_code) for r in session.execute(runs_statement(blob_id))]
+    """``(stage, state, error_code)`` of a blob, by the statement the API reads them with."""
+    return [(r.stage, r.state, r.error_code) for r in session.execute(stages_statement(blob_id))]
 
 
 def reset(session: Session, blob_id: int, stages: Sequence[str]) -> None:
     """Forget stages so that they run again. Q-stage-upsert."""
-    session.execute(delete(run).where(run.c.blob_id == blob_id, run.c.stage.in_(stages)))
+    session.execute(
+        delete(ProcessingRun).where(
+            ProcessingRun.blob_id == blob_id, ProcessingRun.stage.in_(stages)
+        )
+    )
 
 
 def revive(
@@ -112,10 +119,13 @@ def revive(
 ) -> None:
     """Failed stages with attempts left, and abandoned ones, wait to run again. Q-stage-upsert."""
     session.execute(
-        update(run)
+        update(ProcessingRun)
         .where(
-            run.c.blob_id == blob_id,
-            or_(and_(run.c.state == "failed", run.c.attempts < max_attempts), _stale(limits)),
+            ProcessingRun.blob_id == blob_id,
+            or_(
+                and_(ProcessingRun.state == "failed", ProcessingRun.attempts < max_attempts),
+                _stale(limits),
+            ),
         )
         .values(state="queued", started_at=func.now())
     )
@@ -123,7 +133,7 @@ def revive(
 
 def stale_statement(limits: Mapping[str, timedelta], limit: int) -> Select[int]:
     """Q-status: partial ``processing_run (state, stage) WHERE state <> 'done'``."""
-    return select(run.c.blob_id).where(_NOT_DONE, _stale(limits)).distinct().limit(limit)
+    return select(ProcessingRun.blob_id).where(_NOT_DONE, _stale(limits)).distinct().limit(limit)
 
 
 def stale_blobs(session: Session, limits: Mapping[str, timedelta], limit: int) -> list[int]:
@@ -134,9 +144,9 @@ def stale_blobs(session: Session, limits: Mapping[str, timedelta], limit: int) -
 def open_counts_statement() -> Select[str, str, int]:
     """Q-status: partial ``processing_run (state, stage) WHERE state <> 'done'``."""
     return (
-        select(run.c.stage, run.c.state, func.count())
+        select(ProcessingRun.stage, ProcessingRun.state, func.count())
         .where(_NOT_DONE)
-        .group_by(run.c.state, run.c.stage)
+        .group_by(ProcessingRun.state, ProcessingRun.stage)
     )
 
 
@@ -148,9 +158,9 @@ def open_counts(session: Session) -> list[tuple[str, str, int]]:
 def failure_counts_statement() -> Select[str, str | None, int]:
     """Q-status: the ``state = 'failed'`` part of the same partial index."""
     return (
-        select(run.c.stage, run.c.error_code, func.count())
+        select(ProcessingRun.stage, ProcessingRun.error_code, func.count())
         .where(_NOT_DONE, _FAILED)
-        .group_by(run.c.stage, run.c.error_code)
+        .group_by(ProcessingRun.stage, ProcessingRun.error_code)
     )
 
 
