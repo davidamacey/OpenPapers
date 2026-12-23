@@ -13,11 +13,12 @@ import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import IO
+from typing import IO, Any
 from uuid import UUID
 
 from python_multipart.exceptions import FormParserError
 from python_multipart.multipart import MultipartParser, parse_options_header
+from sqlalchemy import Row
 
 from ..errors import PapersError, bad_request, forbidden, not_ready
 from ..queue import INGEST_QUEUE, STORE_TASK, QueueUnavailable
@@ -184,9 +185,10 @@ async def _drop(staged: Staged) -> None:
     await asyncio.to_thread(staged.path.unlink, missing_ok=True)
 
 
-async def _queue(resources: Resources, staged: Staged, blob_state: str) -> None:
-    """A blob already being handled needs no second run; its staged copy goes."""
-    if blob_state not in ("new", "failed"):
+async def _queue(resources: Resources, staged: Staged, blob: Row[Any]) -> None:
+    """A blob already being handled needs no second run; its staged copy goes. An e-mail goes to
+    the worker all the same: this document needs its attachments made."""
+    if blob.state not in ("new", "failed") and blob.kind != "email":
         await _drop(staged)
         return
     await resources.queue.send(
@@ -237,7 +239,7 @@ async def upload_document(
         await _drop(staged)
         raise
     try:
-        await _queue(resources, staged, blob.state)
+        await _queue(resources, staged, blob)
     except QueueUnavailable as error:
         log.error("the queue is unavailable: %s", error)
         await documents.discard(db, document_id, blob.id)
@@ -273,7 +275,7 @@ async def upload_version(ctx: Context, public_id: UUID, upload: Upload) -> Uploa
         await _drop(staged)
         raise
     try:
-        await _queue(resources, staged, blob.state)
+        await _queue(resources, staged, blob)
     except QueueUnavailable as error:
         # The version stays: the worker's sweep of new blobs cannot find a removed file.
         log.error("the queue is unavailable: %s", error)
