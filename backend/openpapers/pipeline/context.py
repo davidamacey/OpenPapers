@@ -17,6 +17,7 @@ from sqlalchemy.orm import sessionmaker
 from ..clients.docling import DoclingClient
 from ..clients.engine import AnalyzeResult, EngineClient, MailResult, StoreResult
 from ..clients.gotenberg import GotenbergClient
+from ..clients.tika import TikaClient
 from ..db.session import database_url
 from ..ocr_plugin import run_ocr
 from ..settings import Settings
@@ -55,6 +56,12 @@ class Layout(Protocol):
     def convert(self, pdf: Path) -> dict[str, Any]: ...
 
 
+class TextExtractor(Protocol):
+    """``clients.tika.TikaClient``."""
+
+    def text(self, source: Path) -> str: ...
+
+
 class Enqueue(Protocol):
     """Queue a stage of a blob, now or after ``delay_s``."""
 
@@ -81,6 +88,7 @@ class Context:
     embedder: Callable[[], Embedder]
     enqueue: Enqueue
     ocr: Ocr = run_ocr
+    tika: TextExtractor | None = None
     layout_slot: Callable[[], AbstractContextManager[None]] = nullcontext
 
 
@@ -134,6 +142,7 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
             password=password.get_secret_value() if password else None,
         ),
         docling=docling,
+        tika=TikaClient(settings.tika_url) if settings.tika_url else None,
         max_pages=settings.max_pages,
         tokenizer=tokenizer,
         embedder=embedder,

@@ -87,3 +87,10 @@ def test_the_tasks_are_registered_by_name_with_the_retry_policy(
     assert app.conf.broker_transport_options["visibility_timeout"] > max(
         limit.total_seconds() for limit in TIME_LIMITS.values()
     )
+
+
+def test_an_unknown_format_is_read_as_text_when_tika_is_set_up() -> None:
+    ran, skipped, outcome = _walk(Facts("other", 0, 0, True, text_fallback=True))
+
+    assert (ran, outcome) == (["chunk", "embed"], "ready")
+    assert sorted(ran + skipped) == sorted(STAGES)

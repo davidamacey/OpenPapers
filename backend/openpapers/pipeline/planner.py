@@ -44,6 +44,8 @@ class Facts:
     page_count: int
     pages_to_ocr: int
     layout_enabled: bool
+    # Tika is set up: it reads the kind nothing else reads.
+    text_fallback: bool = False
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,9 @@ class Plan:
 
 def applies(stage: str, facts: Facts) -> bool:
     """Whether a blob with these facts goes through a stage."""
+    if facts.kind == "other" and facts.text_fallback:
+        # The chunk stage asks Tika (``stages.fallback``); there are no pages to draw or read.
+        return stage in ("chunk", "embed")
     if stage == "convert":
         return facts.kind in CONVERTED_KINDS
     if stage == "ocr":

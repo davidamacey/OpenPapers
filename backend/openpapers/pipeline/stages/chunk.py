@@ -1,4 +1,7 @@
-"""``chunk``: Docling's document, or the engine's lines, into chunks with anchors (plan 12.1)."""
+"""``chunk``: Docling's document, or the engine's lines, into chunks with anchors (plan 12.1).
+
+A format nothing else reads is chunked from Tika's text instead (``fallback``).
+"""
 
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ from ..anchors import WHOLE_PAGE, chunk_document
 from ..context import Context
 from ..geometry import Geometry, document_from_geometry
 from ..rows import BlobFacts, ChunkRow
+from . import fallback
 from .analyze import read_mail
 
 _HEADERS = ("from", "to", "date", "subject")
@@ -45,6 +49,9 @@ def _header_chunk(context: Context, headers: dict[str, Any]) -> ChunkRow | None:
 
 
 def run(context: Context, blob: BlobFacts) -> None:
+    if blob.kind == "other" and context.tika is not None:
+        fallback.run(context, blob)
+        return
     rows = chunk_document(_document(context, blob), context.tokenizer())
     saved = read_mail(context, blob) if blob.kind == "email" else None
     if saved is not None and (header := _header_chunk(context, saved.headers)) is not None:
