@@ -3,5 +3,8 @@
 !backend/requirements.txt
 !backend/alembic.ini
 !backend/openpapers/
+!engine/
+!scripts/fetch_pdfium.sh
+engine/target/
 **/__pycache__
 **/*.pyc
