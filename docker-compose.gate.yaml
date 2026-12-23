@@ -1,7 +1,8 @@
 # Behind the household's sign-in gate (docs/design/00_plan.md section 15.2; OpenSuite's
 # home-network-sign-in.md): `docker compose -f docker-compose.yaml -f docker-compose.gate.yaml up -d`,
 # with ORIGIN set to the address the gate serves and OPENPAPERS_SIGNOUT_URL to its sign-out.
-# The gate must send the value of secrets/gate_secret as X-Gate-Secret. OPENPAPERS_BIND stays on
+# The gate must send the value of secrets/gate_secret as X-Gate-Secret (the gate's per-app secret,
+# copied from run_openwebui's gate/secrets/gate_secret/openpapers). OPENPAPERS_BIND stays on
 # loopback: the API refuses to start otherwise.
 # The way back in when the gate is down: leave this file out, and sign in with a local password.
 
@@ -26,5 +27,7 @@ services:
 
 networks:
   gate:
-    name: homelab_gate
+    # The gate makes one internal network per app (scripts/gate.sh add-app openpapers in
+    # run_openwebui) and Traefik joins it; only web is on it.
+    name: gate_openpapers
     external: true

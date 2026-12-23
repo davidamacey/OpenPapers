@@ -113,7 +113,7 @@ Free on 2026-12-23 (`ss -ltn` and every compose file under `/mnt/nvm/repos` chec
 
 Gotenberg, Postgres, Redis and the worker publish nothing. Networks: `default` (project), external
 `${OPENPAPERS_HEARTH_NETWORK:-run_openwebui_oi_net}` for `api` (alias `openpapers-api`, reached by the Hearth tool and
-OpenSuite) and `worker` (reaches `docling`, `tika`, `openprocessor-api`); `homelab_gate` for `web` once the gate is live
+OpenSuite) and `worker` (reaches `docling`, `tika`, `openprocessor-api`); `gate_openpapers` (the gate's per-app internal network) for `web` once the gate is live
 (overlay `docker-compose.gate.yaml`). Gate name: `papers.home.example` (Family only, D9).
 
 ## 4. Prior art: what to take (sources §25 [p*])
@@ -590,7 +590,7 @@ recomputes `doc_reader` and **revokes the document's open links when visibility 
   refused.
 - "Sign out" goes to the gate's sign-out (`OPENPAPERS_SIGNOUT_URL`). Way back in: `OPENPAPERS_AUTH=local`, then the
   admin's local password on the loopback port.
-- `web` joins `homelab_gate`, binds loopback, and the app refuses to start in `gate` mode when `OPENPAPERS_BIND` is not
+- `web` joins `gate_openpapers`, binds loopback, and the app refuses to start in `gate` mode when `OPENPAPERS_BIND` is not
   loopback. Gate entry: `papers.home.example`, headers + gate secret, Family only (sign-in plan D5; the Kids rules of
   §15.1 apply if the owner later admits them), bypass for `^/s/` (D10). Secrets are files; never read by agents.
 

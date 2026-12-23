@@ -2,8 +2,6 @@
 
 `integrations/openwebui/openpapers_tools.py` is an Open WebUI workspace tool (id `openpapers`) that lets Hearth's chat look things up in your household documents. It only reads.
 
-It needs the parts of OpenPapers that are still being built: service tokens (the tool cannot sign in without them) and the page text route (until then reading pages answers that it is not available yet).
-
 ## What it can do
 
 | Method | Answer |
@@ -31,7 +29,16 @@ The file next to the tool, `openpapers_tools.valves.json`, holds the same settin
 
 ## Install
 
-1. Make a service token for the `hearth` principal, and grant it each person it may read for.
+1. Make a service token for the `hearth` principal, and grant it each person it may read for:
+
+   ```bash
+   docker compose exec api python scripts/make_service_token.py create hearth --out /run/hearth/token
+   docker compose exec api python scripts/make_service_token.py people
+   docker compose exec api python scripts/make_service_token.py grant hearth <person-id>
+   ```
+
+   The token is written once into the file named by `--out` (a folder mounted into the `api`
+   container), readable by its owner alone; it is never printed.
 2. Copy the tool and its valves file into Hearth's tools folder, and fill the three placeholders in Hearth's environment.
 3. Give the tool to the adults' group only.
 4. Add to the system prompt: "For questions about our documents call `search_documents`, answer only from the passages, and cite them as [title p. N]."
