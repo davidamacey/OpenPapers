@@ -10,7 +10,11 @@
 
 <article class="surface flex h-full gap-3 p-3 hover:border-line-strong">
   <a href={resolve('/d/[id]', { id: document.id })} tabindex="-1" aria-hidden="true">
-    <Thumb src="/v1/documents/{document.id}/pages/1/image?size=thumb" />
+    <Thumb
+      src={document.state === 'ready'
+        ? `/v1/documents/${document.id}/pages/1/image?size=thumb`
+        : null}
+    />
   </a>
   <div class="flex min-w-0 flex-1 flex-col gap-1.5">
     <h2 class="text-title font-semibold">

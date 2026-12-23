@@ -2,7 +2,8 @@
 <script lang="ts">
   import Icon from '#lib/components/ui/Icon.svelte';
 
-  let { src }: { src: string } = $props();
+  // No address until the page image exists: asking earlier answers 404 in the console.
+  let { src }: { src: string | null } = $props();
 
   let broken = $state(false);
 
@@ -19,7 +20,7 @@
 <span
   class="grid h-21 w-16 shrink-0 place-items-center overflow-hidden rounded-control border border-line-strong bg-surface-2 text-fg-3"
 >
-  {#if broken}
+  {#if broken || !src}
     <Icon name="file-text" size={24} />
   {:else}
     <img class="size-full object-cover object-top" {src} alt="" loading="lazy" {@attach watch} />
