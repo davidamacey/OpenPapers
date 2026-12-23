@@ -220,6 +220,8 @@ class Document(Base):
             "owner_id",
             text("added_at DESC"),
             text("id DESC"),
+            # The library never lists the trash: partial like Q-list-all, so the planner takes it.
+            postgresql_where=text("deleted_at IS NULL"),
         ),
         Index("ix_document_updated_at_id", "updated_at", "id"),
         Index(

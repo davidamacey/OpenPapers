@@ -282,7 +282,13 @@ def _create_documents() -> None:
         _one_of("document", "visibility", VISIBILITIES),
     )
     newest = [sa.text("added_at DESC"), sa.text("id DESC")]
-    _index("ix_document_owner_id_added_at_id", "document", ["owner_id", *newest])  # Q-list-mine.
+    # Q-list-mine (the trash is never listed here, so partial like Q-list-all).
+    _index(
+        "ix_document_owner_id_added_at_id",
+        "document",
+        ["owner_id", *newest],
+        where="deleted_at IS NULL",
+    )
     _index("ix_document_updated_at_id", "document", ["updated_at", "id"])  # Q-feed.
     # Q-list-all.
     _index("ix_document_added_at_id", "document", newest, where="deleted_at IS NULL")
