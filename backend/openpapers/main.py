@@ -8,39 +8,67 @@ from contextlib import asynccontextmanager
 from typing import cast
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from . import __version__
-from .errors import PapersError
+from .errors import PapersError, bad_request, busy
+from .resources import Resources, build_resources
 from .routes import ROUTERS
 from .schemas.common import ErrorBody
 from .settings import Settings
 
 
-async def _refused(_request: Request, raised: Exception) -> JSONResponse:
-    # The handler is registered for this class alone.
-    error = cast("PapersError", raised)
+def _answer(error: PapersError) -> JSONResponse:
     headers = {} if error.retry_after is None else {"Retry-After": str(error.retry_after)}
     body = ErrorBody(code=error.code, message=error.message)
-    return JSONResponse(body.model_dump(), status_code=error.status, headers=headers)
+    return JSONResponse(
+        {**body.model_dump(), **error.extra}, status_code=error.status, headers=headers
+    )
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the application. The settings are read at start and a bad one stops the start."""
+async def _refused(_request: Request, raised: Exception) -> JSONResponse:
+    # The handler is registered for this class alone.
+    return _answer(cast("PapersError", raised))
+
+
+async def _invalid(_request: Request, _raised: Exception) -> JSONResponse:
+    # The details quote the input, which may be a password or a search: none of it is returned.
+    return _answer(bad_request())
+
+
+async def _no_connection(_request: Request, _raised: Exception) -> JSONResponse:
+    return _answer(busy())
+
+
+def create_app(settings: Settings | None = None, resources: Resources | None = None) -> FastAPI:
+    """Build the application. The settings are read at start and a bad one stops the start.
+
+    ``resources`` replaces the real clients (the tests).
+    """
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.settings = settings or Settings()
+        app.state.settings = resources.settings if resources else settings or Settings()
         logging.basicConfig(
             level=app.state.settings.log_level,
             format="%(asctime)s %(levelname)s %(name)s %(message)s",
         )
         # httpx logs every request at INFO, addresses included.
         logging.getLogger("httpx").setLevel(logging.WARNING)
-        yield
+        if resources is not None:
+            app.state.resources = resources
+            yield
+            return
+        async with build_resources(app.state.settings) as built:
+            app.state.resources = built
+            yield
 
     app = FastAPI(title="OpenPapers", version=__version__, lifespan=lifespan)
     app.add_exception_handler(PapersError, _refused)
+    app.add_exception_handler(RequestValidationError, _invalid)
+    app.add_exception_handler(PoolTimeout, _no_connection)
     for router in ROUTERS:
         app.include_router(router)
     return app
