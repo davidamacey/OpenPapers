@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from . import __version__
+from .clients.anthropic_llm import AnthropicLlm
 from .errors import PapersError, bad_request, busy
 from .resources import Resources, build_resources
 from .routes import ROUTERS
@@ -57,13 +58,17 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         )
         # httpx logs every request at INFO, addresses included.
         logging.getLogger("httpx").setLevel(logging.WARNING)
-        if resources is not None:
-            app.state.resources = resources
-            yield
-            return
-        async with build_resources(app.state.settings) as built:
-            app.state.resources = built
-            yield
+        app.state.llm = AnthropicLlm(app.state.settings)
+        try:
+            if resources is not None:
+                app.state.resources = resources
+                yield
+                return
+            async with build_resources(app.state.settings) as built:
+                app.state.resources = built
+                yield
+        finally:
+            await app.state.llm.aclose()
 
     app = FastAPI(title="OpenPapers", version=__version__, lifespan=lifespan)
     app.add_exception_handler(PapersError, _refused)

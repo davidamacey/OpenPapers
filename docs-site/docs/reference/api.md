@@ -15,7 +15,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | --- | --- | --- | --- |
 | GET | `/healthz` | The process is up. | none |
 | GET | `/readyz` | 503 until the database, Redis and the store answer. | none |
-| POST | `/v1/ask` | Ask | none |
+| POST | `/v1/ask` | The answer as server-sent events: citations, delta, cite, done or error. | none |
 | GET | `/v1/documents` | What the person may read, newest first. | `cursor` (optional), `limit` (optional), `scope` (optional), `sort` (optional), `tag` (optional), `kind` (optional), `from` (optional), `to` (optional) |
 | GET | `/v1/documents/{document_id}` | One document. | none |
 | PATCH | `/v1/documents/{document_id}` | Change the title, date, visibility or sensitive mark. | none |
@@ -40,7 +40,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/public/links/{token}/file` | Get linked file | none |
 | POST | `/v1/public/links/{token}/open` | Open link | none |
 | GET | `/v1/public/links/{token}/pages/{page_no}/image` | Get linked page image | none |
-| GET | `/v1/search` | Search | none |
+| GET | `/v1/search` | Pages that match, best first. | `scope` (optional), `tag` (optional), `kind` (optional), `owner` (optional), `from` (optional), `to` (optional), `document` (optional), `q`, `cursor` (optional), `limit` (optional) |
 | GET | `/v1/service/whoami` | Whoami | none |
 | POST | `/v1/session` | Exchange a name and password for a session token. | none |
 | DELETE | `/v1/session` | End the session. | none |

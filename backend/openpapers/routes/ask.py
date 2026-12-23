@@ -2,9 +2,36 @@
 
 from __future__ import annotations
 
-from ._stub import stub_router
+from collections.abc import AsyncIterable
+from typing import Annotated
 
-router = stub_router(
-    "ask",
-    (("POST", "/ask", "ask"),),
+from fastapi import APIRouter, Depends, Request
+from fastapi.sse import EventSourceResponse, ServerSentEvent
+
+from ..clients.anthropic_llm import AnthropicLlm
+from ..schemas.ask import AskEvent, AskIn
+from ..services.ask import AskService, AuditLog
+from .deps import REFUSALS, Me, Store
+from .search import Search
+
+router = APIRouter(prefix="/v1", tags=["ask"], responses=REFUSALS)
+
+
+def ask_service(request: Request, search: Search, resources: Store) -> AskService:
+    """The service of one request, on the process's one model client."""
+    llm: AnthropicLlm = request.app.state.llm
+    return AskService(search, llm, AuditLog(resources.sessions_db), resources.settings)
+
+
+@router.post(
+    "/ask",
+    operation_id="ask",
+    response_class=EventSourceResponse,
+    responses={200: {"model": AskEvent}},
 )
+async def ask(
+    body: AskIn, actor: Me, service: Annotated[AskService, Depends(ask_service)]
+) -> AsyncIterable[ServerSentEvent]:
+    """The answer as server-sent events: citations, delta, cite, done or error."""
+    async for event in service.ask(actor, body):
+        yield ServerSentEvent(event=event.event, data=event)

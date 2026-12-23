@@ -1,1 +1,2 @@
 # Parity ledger: one row per deleted or renamed test. <test id><TAB><replacement id or reason>
+tests/db/test_query_plans_search.py::test_q_facet_tags_and_q_ask_enabled_scan_no_large_table	tests/db/test_query_plans_search.py::test_q_facet_tags_scans_no_large_table (the ask-enabled query is gone: the signed-in actor carries the flag)

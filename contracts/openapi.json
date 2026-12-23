@@ -1,6 +1,105 @@
 {
   "components": {
     "schemas": {
+      "AskIn": {
+        "description": "A question, and what to look in.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/SearchFilters"
+          },
+          "q": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "CitationsEvent": {
+        "description": "The passages offered, before the answer starts.",
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Offered"
+            },
+            "title": "Citations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "citations"
+        ],
+        "title": "CitationsEvent",
+        "type": "object"
+      },
+      "CiteEvent": {
+        "description": "The answer cites passage ``n``: the regions on one page of its document.",
+        "properties": {
+          "boxes": {
+            "items": {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Boxes",
+            "type": "array"
+          },
+          "document": {
+            "format": "uuid",
+            "title": "Document",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "document",
+          "page",
+          "boxes"
+        ],
+        "title": "CiteEvent",
+        "type": "object"
+      },
+      "DeltaEvent": {
+        "description": "More of the answer's text.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DeltaEvent",
+        "type": "object"
+      },
       "Document": {
         "description": "One document with everything its page shows.",
         "properties": {
@@ -346,6 +445,45 @@
         "title": "DocumentList",
         "type": "object"
       },
+      "DocumentRef": {
+        "description": "The document a hit or a citation is in.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "office",
+              "email",
+              "text",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind"
+        ],
+        "title": "DocumentRef",
+        "type": "object"
+      },
+      "DoneEvent": {
+        "description": "The answer is complete.",
+        "properties": {},
+        "title": "DoneEvent",
+        "type": "object"
+      },
       "DuplicateBody": {
         "description": "This person already holds these bytes; ``keep_both`` uploads them again.",
         "properties": {
@@ -418,6 +556,91 @@
         "title": "ErrorBody",
         "type": "object"
       },
+      "ErrorEvent": {
+        "description": "The stream ends without a complete answer.",
+        "properties": {
+          "code": {
+            "enum": [
+              "llm_unavailable",
+              "ask_disabled",
+              "no_results",
+              "not_ready"
+            ],
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "ErrorEvent",
+        "type": "object"
+      },
+      "FacetValue": {
+        "description": "One value and how many matching documents have it.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "count"
+        ],
+        "title": "FacetValue",
+        "type": "object"
+      },
+      "Facets": {
+        "description": "Counts over the documents among the candidates.",
+        "properties": {
+          "kind": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Kind",
+            "type": "array"
+          },
+          "owner": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Owner",
+            "type": "array"
+          },
+          "tag": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Tag",
+            "type": "array"
+          },
+          "year": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Year",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "tag",
+          "year",
+          "owner"
+        ],
+        "title": "Facets",
+        "type": "object"
+      },
       "Health": {
         "description": "The process is up.",
         "properties": {
@@ -476,6 +699,35 @@
           "ask_enabled"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "Offered": {
+        "description": "A passage that was given to the model, under its number.",
+        "properties": {
+          "chunk": {
+            "format": "uuid",
+            "title": "Chunk",
+            "type": "string"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentRef"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "document",
+          "page",
+          "chunk"
+        ],
+        "title": "Offered",
         "type": "object"
       },
       "PageInfo": {
@@ -575,6 +827,211 @@
           "name"
         ],
         "title": "PersonRef",
+        "type": "object"
+      },
+      "SearchFilters": {
+        "description": "What narrows a search or a question.",
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pdf",
+                  "image",
+                  "office",
+                  "email",
+                  "text",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "scope": {
+            "default": "all",
+            "enum": [
+              "mine",
+              "shared",
+              "family",
+              "all"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "title": "SearchFilters",
+        "type": "object"
+      },
+      "SearchHit": {
+        "description": "One page of one document that matches.",
+        "properties": {
+          "boxes": {
+            "items": {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Boxes",
+            "type": "array"
+          },
+          "chunk": {
+            "format": "uuid",
+            "title": "Chunk",
+            "type": "string"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentRef"
+          },
+          "marks": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "page",
+          "chunk",
+          "boxes",
+          "snippet",
+          "marks",
+          "score"
+        ],
+        "title": "SearchHit",
+        "type": "object"
+      },
+      "SearchOut": {
+        "description": "One page of results.",
+        "properties": {
+          "facets": {
+            "$ref": "#/components/schemas/Facets"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "hits",
+          "facets"
+        ],
+        "title": "SearchOut",
         "type": "object"
       },
       "SessionIn": {
@@ -961,19 +1418,89 @@
     },
     "/v1/ask": {
       "post": {
+        "description": "The answer as server-sent events: citations, delta, cite, done or error.",
         "operationId": "ask",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CitationsEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeltaEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CiteEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DoneEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorEvent"
+                    }
+                  ],
+                  "title": "Response 200 Ask"
+                }
               }
             },
             "description": "Successful Response"
           },
+          "4XX": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
           "503": {
             "content": {
-              "application/json": {
+              "text/event-stream": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
@@ -2544,15 +3071,211 @@
     },
     "/v1/search": {
       "get": {
+        "description": "Pages that match, best first.",
         "operationId": "search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "mine",
+                "shared",
+                "family",
+                "all"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pdf",
+                    "image",
+                    "office",
+                    "email",
+                    "text",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {

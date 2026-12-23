@@ -2,9 +2,41 @@
 
 from __future__ import annotations
 
-from ._stub import stub_router
+from typing import Annotated
 
-router = stub_router(
-    "search",
-    (("GET", "/search", "search"),),
-)
+from fastapi import APIRouter, Depends, Query
+
+from ..repos.search import SqlSearchRepo
+from ..schemas.search import SearchOut, SearchParams
+from ..services.search import SearchRepo, SearchService, Vectors
+from .deps import REFUSALS, Db, Me, Store
+
+router = APIRouter(prefix="/v1", tags=["search"], responses=REFUSALS)
+
+
+def query_vectors() -> Vectors | None:
+    """The process's query embedder. None: search is by words only."""
+    return None
+
+
+def search_repo(db: Db) -> SearchRepo:
+    """The queries on this request's session."""
+    return SqlSearchRepo(db)
+
+
+def search_service(
+    repo: Annotated[SearchRepo, Depends(search_repo)],
+    vectors: Annotated[Vectors | None, Depends(query_vectors)],
+    resources: Store,
+) -> SearchService:
+    """The service of one request."""
+    return SearchService(repo, vectors, resources.settings)
+
+
+Search = Annotated[SearchService, Depends(search_service)]
+
+
+@router.get("/search", operation_id="search")
+async def search(actor: Me, params: Annotated[SearchParams, Query()], service: Search) -> SearchOut:
+    """Pages that match, best first."""
+    return await service.search(actor.id, params)

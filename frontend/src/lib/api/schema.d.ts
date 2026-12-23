@@ -53,7 +53,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask */
+        /**
+         * Ask
+         * @description The answer as server-sent events: citations, delta, cite, done or error.
+         */
         post: operations["ask"];
         delete?: never;
         options?: never;
@@ -444,7 +447,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search */
+        /**
+         * Search
+         * @description Pages that match, best first.
+         */
         get: operations["search"];
         put?: never;
         post?: never;
@@ -746,6 +752,53 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AskIn
+         * @description A question, and what to look in.
+         */
+        AskIn: {
+            filters?: components["schemas"]["SearchFilters"];
+            /** Q */
+            q: string;
+        };
+        /**
+         * CitationsEvent
+         * @description The passages offered, before the answer starts.
+         */
+        CitationsEvent: {
+            /** Citations */
+            citations: components["schemas"]["Offered"][];
+        };
+        /**
+         * CiteEvent
+         * @description The answer cites passage ``n``: the regions on one page of its document.
+         */
+        CiteEvent: {
+            /** Boxes */
+            boxes: [
+                number,
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Document
+             * Format: uuid
+             */
+            document: string;
+            /** N */
+            n: number;
+            /** Page */
+            page: number;
+        };
+        /**
+         * DeltaEvent
+         * @description More of the answer's text.
+         */
+        DeltaEvent: {
+            /** Text */
+            text: string;
+        };
+        /**
          * Document
          * @description One document with everything its page shows.
          */
@@ -882,6 +935,29 @@ export interface components {
             next_cursor: string | null;
         };
         /**
+         * DocumentRef
+         * @description The document a hit or a citation is in.
+         */
+        DocumentRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image" | "office" | "email" | "text" | "other";
+            /** Title */
+            title: string;
+        };
+        /**
+         * DoneEvent
+         * @description The answer is complete.
+         */
+        DoneEvent: Record<string, never>;
+        /**
          * DuplicateBody
          * @description This person already holds these bytes; ``keep_both`` uploads them again.
          */
@@ -907,6 +983,43 @@ export interface components {
             code: "not_ready" | "bad_request" | "signin_required" | "signin_failed" | "rate_limited" | "not_found" | "forbidden" | "too_large" | "duplicate" | "busy";
             /** Message */
             message: string;
+        };
+        /**
+         * ErrorEvent
+         * @description The stream ends without a complete answer.
+         */
+        ErrorEvent: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "llm_unavailable" | "ask_disabled" | "no_results" | "not_ready";
+        };
+        /**
+         * FacetValue
+         * @description One value and how many matching documents have it.
+         */
+        FacetValue: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * Facets
+         * @description Counts over the documents among the candidates.
+         */
+        Facets: {
+            /** Kind */
+            kind: components["schemas"]["FacetValue"][];
+            /** Owner */
+            owner: components["schemas"]["FacetValue"][];
+            /** Tag */
+            tag: components["schemas"]["FacetValue"][];
+            /** Year */
+            year: components["schemas"]["FacetValue"][];
         };
         /**
          * Health
@@ -941,6 +1054,22 @@ export interface components {
              * @enum {string}
              */
             role: "admin" | "member" | "child";
+        };
+        /**
+         * Offered
+         * @description A passage that was given to the model, under its number.
+         */
+        Offered: {
+            /**
+             * Chunk
+             * Format: uuid
+             */
+            chunk: string;
+            document: components["schemas"]["DocumentRef"];
+            /** N */
+            n: number;
+            /** Page */
+            page: number;
         };
         /**
          * PageInfo
@@ -988,6 +1117,71 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * SearchFilters
+         * @description What narrows a search or a question.
+         */
+        SearchFilters: {
+            /** Document */
+            document?: string | null;
+            /** From */
+            from?: string | null;
+            /** Kind */
+            kind?: ("pdf" | "image" | "office" | "email" | "text" | "other") | null;
+            /** Owner */
+            owner?: string | null;
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope: "mine" | "shared" | "family" | "all";
+            /** Tag */
+            tag?: string | null;
+            /** To */
+            to?: string | null;
+        };
+        /**
+         * SearchHit
+         * @description One page of one document that matches.
+         */
+        SearchHit: {
+            /** Boxes */
+            boxes: [
+                number,
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Chunk
+             * Format: uuid
+             */
+            chunk: string;
+            document: components["schemas"]["DocumentRef"];
+            /** Marks */
+            marks: [
+                number,
+                number
+            ][];
+            /** Page */
+            page: number;
+            /** Score */
+            score: number;
+            /** Snippet */
+            snippet: string;
+        };
+        /**
+         * SearchOut
+         * @description One page of results.
+         */
+        SearchOut: {
+            facets: components["schemas"]["Facets"];
+            /** Hits */
+            hits: components["schemas"]["SearchHit"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * SessionIn
@@ -1190,11 +1384,17 @@ export interface operations {
     ask: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1202,7 +1402,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": components["schemas"]["CitationsEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["CiteEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
                 };
             };
             /** @description Service Unavailable */
@@ -1211,7 +1411,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "text/event-stream": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2153,8 +2362,21 @@ export interface operations {
     };
     search: {
         parameters: {
-            query?: never;
-            header?: never;
+            query: {
+                scope?: "mine" | "shared" | "family" | "all";
+                tag?: string | null;
+                kind?: ("pdf" | "image" | "office" | "email" | "text" | "other") | null;
+                owner?: string | null;
+                from?: string | null;
+                to?: string | null;
+                document?: string | null;
+                q: string;
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2166,11 +2388,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
