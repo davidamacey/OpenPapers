@@ -1,7 +1,7 @@
 """
 title: OpenPapers
 description: Search our household documents and read a few pages of one (read only).
-version: 1.0.0
+version: 1.0.1
 """
 
 # An Open WebUI workspace tool:
@@ -276,8 +276,8 @@ class Tools:
         try:
             people = json.loads(self.valves.people or "{}")
             if not isinstance(people, dict):
-                raise ValueError
-        except ValueError:
+                raise TypeError
+        except (ValueError, TypeError):
             raise _ToolError(
                 "The people setting of the OpenPapers tool is not valid, so please ask the admin "
                 "to check it."
