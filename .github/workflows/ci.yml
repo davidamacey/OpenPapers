@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SKIP: cargo-fmt,cargo-clippy,cargo-test,cargo-deny,cargo-deny-advisories
+      SKIP: cargo-fmt,cargo-clippy,cargo-test,cargo-doc,cargo-deny,cargo-deny-advisories,engine-schema-current
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,6 +88,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           tar -xzf "$RUNNER_TEMP/cargo-deny.tar.gz" -C "$RUNNER_TEMP/bin" --strip-components=1
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install the libheif headers and the pinned PDFium
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libheif-dev
+          scripts/fetch_pdfium.sh "$RUNNER_TEMP/pdfium"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/pdfium/lib" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
@@ -96,6 +103,14 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - name: Licences, bans, sources and advisories
         run: cargo deny check
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: The engine's JSON Schemas are current
+        working-directory: .
+        run: |
+          pip install pre-commit==4.7.0
+          pre-commit run engine-schema-current --all-files --show-diff-on-failure
 
   # Each image is built and put through the Trivy gate (scripts/release/trivy_gate.sh and its
   # reasoned allowlist), one per runner.
@@ -105,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [postgres, api, web]
+        service: [postgres, api, web, gotenberg]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Trivy (the archive checked against its release checksum)
@@ -118,9 +133,18 @@ jobs:
           tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP/bin" trivy
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Build
+        if: matrix.service != 'gotenberg'
         run: docker compose --env-file /dev/null build "${{ matrix.service }}"
+      # Gotenberg is not built here: it is scanned at the digest the compose file pins.
       - name: Scan
-        run: scripts/release/trivy_gate.sh image "openpapers-${{ matrix.service }}:dev"
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          image="openpapers-$SERVICE:dev"
+          if [[ "$SERVICE" == gotenberg ]]; then
+            image="$(sed -n 's/^ *image: \(gotenberg\/.*\)$/\1/p' docker-compose.yaml)"
+          fi
+          scripts/release/trivy_gate.sh image "$image"
 
   # The database tier on the stack's own PostgreSQL image, which a service container cannot build.
   # Benchmarks at full size stay on the development machine.
@@ -158,7 +182,8 @@ jobs:
       - name: Every compose file and overlay parses
         run: |
           for files in docker-compose.yaml \
-            docker-compose.yaml:docker-compose.e2e.yaml \
+            docker-compose.yaml:docker-compose.e2e.yaml:tests/e2e/compose.yaml \
+            docker-compose.yaml:compose/extractors.yaml \
             docker-compose.test.yaml; do
             echo "$files"
             COMPOSE_FILE="$files" docker compose --env-file /dev/null config -q

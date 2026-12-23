@@ -312,15 +312,36 @@ repos:
         pass_filenames: false
         files: ^engine/(.*Cargo\.(toml|lock)|deny\.toml)$
       - id: cargo-test
-        name: cargo test and cargo doc (engine)
+        name: cargo test (engine)
         entry: >-
           bash -c 'export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/.claude/tmp/target}";
-          cd engine && cargo test --workspace --locked &&
-          RUSTDOCFLAGS="-D warnings" exec cargo doc --workspace --no-deps --locked'
+          cd engine && exec cargo test --workspace --locked'
         language: system
         pass_filenames: false
         files: ^engine/
         stages: [pre-push]
+      - id: cargo-doc
+        name: cargo doc -D warnings (engine)
+        entry: >-
+          bash -c 'export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/.claude/tmp/target}";
+          cd engine && RUSTDOCFLAGS="-D warnings" exec cargo doc --workspace --no-deps --locked'
+        language: system
+        pass_filenames: false
+        files: ^engine/
+        stages: [pre-push]
+      # `papers-engine schema` writes contracts/engine/ under the folder it runs in: it runs in a
+      # temporary one, so nothing in the tree changes, and a command that writes nothing fails.
+      - id: engine-schema-current
+        name: contracts/engine/ matches what the engine writes
+        entry: >-
+          bash -c 'set -e; root="$PWD"; export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/.claude/tmp/target}";
+          (cd engine && cargo build --locked --quiet -p papers_cli);
+          out="$(mktemp -d)"; trap "rm -rf \"$out\"" EXIT;
+          (cd "$out" && "$CARGO_TARGET_DIR/debug/papers-engine" schema > /dev/null);
+          diff -r "$out/contracts/engine" "$root/contracts/engine"'
+        language: system
+        pass_filenames: false
+        files: ^(engine/|contracts/engine/)
       - id: cargo-deny-advisories
         name: cargo deny advisories (needs the network)
         entry: bash -c 'cd engine && exec cargo deny check advisories'

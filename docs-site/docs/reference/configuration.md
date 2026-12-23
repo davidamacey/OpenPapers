@@ -57,6 +57,7 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 
 | Variable | Default | Type | Meaning |
 | --- | --- | --- | --- |
+| `OPENPAPERS_WORKER_CPUS` | `6` | whole number | CPUs of the worker, and the number of documents it processes at once. |
 | `OPENPAPERS_MAX_UPLOAD_MB` | `512` | whole number | Largest file that can be uploaded, in megabytes. |
 | `OPENPAPERS_MAX_PAGES` | `3000` | whole number | Most pages of one document. |
 | `OPENPAPERS_ENGINE_TIMEOUT_S` | `300` | whole number | Seconds one call of the engine may take. |
