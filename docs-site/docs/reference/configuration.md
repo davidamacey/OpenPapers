@@ -70,7 +70,10 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 | `OPENPAPERS_OPENPROCESSOR_URL` | `http://openprocessor-api:4603` | text | Address of OpenProcessor, used with OPENPAPERS_OCR_ENGINE=openprocessor. Its key (scope inference only) is the secret file op_inference_key. |
 | `OPENPAPERS_OPENPROCESSOR_GPU` | `0` | whole number | Number of the graphics card OpenProcessor runs on, as `gpu_lease.py status` numbers it. |
 | `OPENPAPERS_OCR_MAX_WAIT_H` | `12` | number | Hours a scan waits for a reserved graphics card before Tesseract reads it. |
-| `OPENPAPERS_GPU_LEASE_STATUS_CMD` | empty | text | Command that prints the GPU reservations as JSON (`python3 &#60;path&#62;/gpu_lease.py status --json`; its state folder must be writable). Empty: no check. |
+| `OPENPAPERS_GPU_LEASE_STATUS_CMD` | empty | text | Command that prints the GPU reservations as JSON. Empty: no check. With OpenSuite's gpu-lease tool, leave it empty and add compose/gpu-lease.yaml, which sets it and mounts the two folders below. |
+| `OPENPAPERS_GPU_LEASE_TOOL_DIR` | empty | text | Host folder of gpu_lease.py, mounted read-only (compose/gpu-lease.yaml). |
+| `OPENPAPERS_GPU_LEASE_STATE_DIR` | empty | text | Host folder of the tool's leases (its GPU_LEASE_DIR), mounted writable: asking takes its lock. |
+| `OPENPAPERS_GPU_LEASE_GID` | empty | text | Group of that folder (`stat -c %g`) when it is not OPENPAPERS_GID. Empty: OPENPAPERS_GID. |
 | `OPENPAPERS_SCAN_INTERVAL_S` | `900` | whole number | Seconds between two scans of the indexed folders. |
 | `OPENPAPERS_BACKFILL_DOCS_PER_HOUR` | `600` | whole number | Most documents per hour when a folder is read for the first time. |
 

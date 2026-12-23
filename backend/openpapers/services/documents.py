@@ -29,6 +29,7 @@ from ..schemas.documents import (
     VersionList,
 )
 from .context import Context, Paging
+from .formats import SPREADSHEET_MIMES
 from .people import Actor
 
 log = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ async def view(db: AsyncSession, actor: Actor, row: Row[Any]) -> Document:
         sensitive=row.sensitive,
         can_edit=can_edit(row, actor),
         can_manage=can_manage(row, actor),
+        has_sheet=row.mime in SPREADSHEET_MIMES,
     )
 
 

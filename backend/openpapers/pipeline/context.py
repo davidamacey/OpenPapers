@@ -19,7 +19,8 @@ from ..clients import gpu_lease
 from ..clients.backends import OcrBackend, ocr_backend
 from ..clients.backends import embedder as embedding_backend
 from ..clients.docling import DoclingClient
-from ..clients.engine import AnalyzeResult, EngineClient, MailResult, StoreResult
+from ..clients.engine import EngineClient, Limits
+from ..clients.engine_models import AnalyzeOutput, MailOutput, SheetOutput, StoreOutput
 from ..clients.gotenberg import GotenbergClient
 from ..clients.tika import TikaClient
 from ..db.session import database_url
@@ -44,9 +45,10 @@ SINGLE_UPLOAD_WINDOW = timedelta(minutes=10)
 class Engine(Protocol):
     """``clients.engine.EngineClient``."""
 
-    def store(self, path: Path) -> StoreResult: ...
-    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeResult: ...
-    def mail(self, sha256: str) -> MailResult: ...
+    def store(self, path: Path) -> StoreOutput: ...
+    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeOutput: ...
+    def sheet(self, sha256: str, recipe: int) -> SheetOutput: ...
+    def mail(self, sha256: str) -> MailOutput: ...
 
 
 class Converter(Protocol):
@@ -166,8 +168,12 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
         paths=StorePaths(Path(settings.store_dir)),
         engine=EngineClient(
             settings.store_dir,
-            timeout_s=settings.engine_timeout_s,
-            memory_mb=settings.engine_memory_mb,
+            Limits(
+                timeout_s=settings.engine_timeout_s,
+                memory_mb=settings.engine_memory_mb,
+                max_pages=settings.max_pages,
+                max_upload_mb=settings.max_upload_mb,
+            ),
         ),
         gotenberg=GotenbergClient(
             settings.gotenberg_url,

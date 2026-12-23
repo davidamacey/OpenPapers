@@ -1,0 +1,24 @@
+# Lets the worker ask whether a graphics card is reserved before a batch of OCR
+# (docs/design/00_plan.md section 18). Add it when the host runs OpenSuite's gpu-lease tool:
+#   docker compose -f docker-compose.yaml -f compose/gpu-lease.yaml up -d
+# Set OPENPAPERS_GPU_LEASE_TOOL_DIR (the folder of gpu_lease.py) and OPENPAPERS_GPU_LEASE_STATE_DIR
+# (its GPU_LEASE_DIR) in .env. The state folder is mounted writable: `status` takes the tool's file
+# lock and writes leases.json back.
+
+services:
+  worker:
+    environment:
+      GPU_LEASE_DIR: /var/lib/gpu-lease
+      OPENPAPERS_GPU_LEASE_STATUS_CMD: python3 /opt/gpu-lease/gpu_lease.py status --json
+    # The group of the state folder (`stat -c %g`), when it is not the group the worker runs as.
+    group_add: ["${OPENPAPERS_GPU_LEASE_GID:-${OPENPAPERS_GID:-1000}}"]
+    volumes:
+      - type: bind
+        source: ${OPENPAPERS_GPU_LEASE_TOOL_DIR:?set OPENPAPERS_GPU_LEASE_TOOL_DIR in .env}
+        target: /opt/gpu-lease
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${OPENPAPERS_GPU_LEASE_STATE_DIR:?set OPENPAPERS_GPU_LEASE_STATE_DIR in .env}
+        target: /var/lib/gpu-lease
+        bind: { create_host_path: false }

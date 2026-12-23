@@ -26,6 +26,12 @@ describe('adapterFor', () => {
     expect(adapterFor('other', 'view', true)).toBe('none');
   });
 
+  it('shows the original of a spreadsheet as its grid, once it is processed', () => {
+    expect(adapterFor('office', 'original', true, true)).toBe('sheet');
+    expect(adapterFor('office', 'view', true, true)).toBe('pdf');
+    expect(adapterFor('office', 'original', false, true)).toBe('none');
+  });
+
   it('keeps the original of an image while the view PDF is being made', () => {
     expect(adapterFor('image', 'original', false)).toBe('image');
   });

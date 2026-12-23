@@ -7,7 +7,7 @@ mod tests {
     use std::path::Path;
 
     use papers_core::contract::{Change, ScanEntry};
-    use papers_scan::{Manifest, read_manifest, scan};
+    use papers_scan::{Include, Manifest, read_manifest, scan};
 
     fn as_manifest(entries: &[ScanEntry]) -> Result<Manifest, Box<dyn Error>> {
         let mut lines = String::new();
@@ -43,7 +43,7 @@ mod tests {
         }
         std::os::unix::fs::symlink(outside.path(), dir.path().join("link"))?;
 
-        let first = scan(dir.path(), &Manifest::new())?;
+        let first = scan(dir.path(), &Manifest::new(), &Include::default())?;
 
         assert_eq!(
             summary(&first),
@@ -55,7 +55,7 @@ mod tests {
         );
         write(dir.path(), "a.txt", "longer")?;
         fs::remove_file(dir.path().join("sub/b.txt"))?;
-        let second = scan(dir.path(), &as_manifest(&first)?)?;
+        let second = scan(dir.path(), &as_manifest(&first)?, &Include::default())?;
 
         assert_eq!(
             summary(&second),
@@ -73,10 +73,10 @@ mod tests {
     {
         let dir = tempfile::tempdir()?;
         write(dir.path(), "a.txt", "one")?;
-        let first = scan(dir.path(), &Manifest::new())?;
+        let first = scan(dir.path(), &Manifest::new(), &Include::default())?;
         fs::remove_file(dir.path().join("a.txt"))?;
 
-        let answer = scan(dir.path(), &as_manifest(&first)?);
+        let answer = scan(dir.path(), &as_manifest(&first)?, &Include::default());
 
         assert_eq!(answer.err().map(|e| e.exit_code()), Some(5));
         Ok(())

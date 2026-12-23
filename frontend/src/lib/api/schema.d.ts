@@ -297,6 +297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{document_id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sheet
+         * @description A spreadsheet's cells, sheet by sheet, within the viewer's bounds.
+         */
+        get: operations["get_sheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{document_id}/versions": {
         parameters: {
             query?: never;
@@ -839,6 +859,8 @@ export interface components {
             doc_date: string | null;
             /** Filename */
             filename: string;
+            /** Has Sheet */
+            has_sheet: boolean;
             /**
              * Id
              * Format: uuid
@@ -1315,6 +1337,28 @@ export interface components {
             items: components["schemas"]["Share"][];
             /** People */
             people: components["schemas"]["PersonRef"][];
+        };
+        /**
+         * Sheet
+         * @description One sheet of a workbook, cut to what the viewer draws.
+         */
+        Sheet: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: string[][];
+            /** Total Columns */
+            total_columns: number;
+            /** Total Rows */
+            total_rows: number;
+        };
+        /**
+         * SheetGrid
+         * @description The content of `sheet.json`: a workbook's sheets in order.
+         */
+        SheetGrid: {
+            /** Sheets */
+            sheets: components["schemas"]["Sheet"][];
         };
         /**
          * StageCount
@@ -2136,6 +2180,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_sheet: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetGrid"];
+                };
             };
             /** @description Service Unavailable */
             503: {

@@ -1,6 +1,7 @@
 //! The files below a folder, and the places that could not be read.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::mpsc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -14,18 +15,49 @@ pub(crate) struct Stat {
     pub(crate) mtime: i64,
 }
 
+/// The extensions a scan looks at, matched without regard to ASCII case; none given is every file.
+#[derive(Debug, Clone, Default)]
+pub struct Include(Vec<String>);
+
+impl<S: AsRef<str>> FromIterator<S> for Include {
+    fn from_iter<I: IntoIterator<Item = S>>(extensions: I) -> Self {
+        Self(
+            extensions
+                .into_iter()
+                .map(|e| e.as_ref().to_owned())
+                .collect(),
+        )
+    }
+}
+
+impl Include {
+    pub(crate) fn takes(&self, path: &Path) -> bool {
+        self.0.is_empty()
+            || path
+                .extension()
+                .and_then(OsStr::to_str)
+                .is_some_and(|extension| {
+                    self.0
+                        .iter()
+                        .any(|wanted| wanted.eq_ignore_ascii_case(extension))
+                })
+    }
+}
+
 /// What a walk saw.
 #[derive(Debug, Default)]
 pub(crate) struct Tree {
-    /// By path below the root.
+    /// The files the scan looks at, by path below the root.
     pub(crate) files: BTreeMap<String, Stat>,
+    /// There are files it does not look at.
+    pub(crate) passed_over: bool,
     /// Paths below the root that could not be read; `""` is the root itself.
     pub(crate) unreadable: Vec<String>,
     /// Something could not be read and it is not known where.
     pub(crate) blind: bool,
 }
 
-pub(crate) fn walk(root: &Path, threads: usize) -> Tree {
+pub(crate) fn walk(root: &Path, threads: usize, include: &Include) -> Tree {
     let (sender, receiver) = mpsc::channel();
     WalkBuilder::new(root)
         .standard_filters(false)
@@ -52,6 +84,7 @@ pub(crate) fn walk(root: &Path, threads: usize) -> Tree {
     for found in receiver {
         match found {
             Ok((_, None)) => {}
+            Ok((path, Some(_))) if !include.takes(&path) => tree.passed_over = true,
             Ok((path, Some(stat))) => match (below(root, &path), stat) {
                 (Some(rel), Some(stat)) => {
                     tree.files.insert(rel, stat);

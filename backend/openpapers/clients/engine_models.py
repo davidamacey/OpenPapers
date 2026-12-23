@@ -164,7 +164,8 @@ class RefusalCode(StrEnum):
 
 class ScanEntry(BaseModel):
     """
-    `scan`: one line of NDJSON.
+    `scan`: one line of NDJSON. With `--include <ext,ext,...>` only files with those extensions are
+    read and listed, and only such files of the manifest can be reported as removed.
     """
 
     change: Change
@@ -187,6 +188,51 @@ class ScanEntry(BaseModel):
     size: Annotated[int, Field(ge=0)]
     """
     Size in bytes (for a removed file, the manifest's).
+    """
+
+
+class Sheet(BaseModel):
+    """
+    One sheet of a workbook, cut to what the viewer draws.
+    """
+
+    name: str
+    """
+    Its name.
+    """
+    rows: list[list[str]]
+    """
+    The cells' texts, row by row from the first; a row ends at its last cell with text.
+    """
+    total_columns: Annotated[int, Field(ge=0)]
+    """
+    Columns the file's sheet has, likewise.
+    """
+    total_rows: Annotated[int, Field(ge=0)]
+    """
+    Rows the file's sheet has, up to its last cell with text.
+    """
+
+
+class SheetGrid(BaseModel):
+    """
+    The content of `sheet.json`: a workbook's sheets in order.
+    """
+
+    sheets: list[Sheet]
+    """
+    The sheets that hold cells.
+    """
+
+
+class SheetOutput(BaseModel):
+    """
+    `sheet`: the grid is written.
+    """
+
+    derived: list[str]
+    """
+    The files written, relative to the store.
     """
 
 
@@ -278,6 +324,11 @@ class AnalyzeOutput(BaseModel):
     derived: list[str]
     """
     The files written, relative to the store.
+    """
+    minhash: Annotated[list[int] | None, Field(max_length=128, min_length=128)]
+    """
+    `MinHash` of the text's word 5-shingles, for finding newer versions; none without text. The
+    share of equal slots of two signatures estimates how alike the texts are.
     """
     pages: list[PageSummary]
     """
@@ -396,6 +447,14 @@ class EngineContract(BaseModel):
     scan: ScanEntry
     """
     One line of `scan`.
+    """
+    sheet: SheetOutput
+    """
+    `sheet`.
+    """
+    sheet_grid: SheetGrid
+    """
+    `sheet.json`.
     """
     store: StoreOutput
     """

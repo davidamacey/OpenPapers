@@ -28,6 +28,14 @@
       "description": "One line of `scan`.",
       "$ref": "#/$defs/ScanEntry"
     },
+    "sheet": {
+      "description": "`sheet`.",
+      "$ref": "#/$defs/SheetOutput"
+    },
+    "sheet_grid": {
+      "description": "`sheet.json`.",
+      "$ref": "#/$defs/SheetGrid"
+    },
     "store": {
       "description": "`store`.",
       "$ref": "#/$defs/StoreOutput"
@@ -45,6 +53,8 @@
     "store",
     "analyze",
     "mail",
+    "sheet",
+    "sheet_grid",
     "scan",
     "verify",
     "version",
@@ -63,6 +73,19 @@
           "items": {
             "type": "string"
           }
+        },
+        "minhash": {
+          "description": "`MinHash` of the text's word 5-shingles, for finding newer versions; none without text. The\nshare of equal slots of two signatures estimates how alike the texts are.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxItems": 128,
+          "minItems": 128
         },
         "pages": {
           "description": "The pages; empty when the content has none of its own (office, e-mail, text).",
@@ -83,7 +106,8 @@
       "required": [
         "pages",
         "derived",
-        "phash"
+        "phash",
+        "minhash"
       ]
     },
     "Attachment": {
@@ -403,7 +427,7 @@
       ]
     },
     "ScanEntry": {
-      "description": "`scan`: one line of NDJSON.",
+      "description": "`scan`: one line of NDJSON. With `--include <ext,ext,...>` only files with those extensions are\nread and listed, and only such files of the manifest can be reported as removed.",
       "type": "object",
       "properties": {
         "change": {
@@ -439,6 +463,76 @@
         "mtime",
         "sha256",
         "change"
+      ]
+    },
+    "Sheet": {
+      "description": "One sheet of a workbook, cut to what the viewer draws.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "rows": {
+          "description": "The cells' texts, row by row from the first; a row ends at its last cell with text.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "total_columns": {
+          "description": "Columns the file's sheet has, likewise.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "total_rows": {
+          "description": "Rows the file's sheet has, up to its last cell with text.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "rows",
+        "total_rows",
+        "total_columns"
+      ]
+    },
+    "SheetGrid": {
+      "description": "The content of `sheet.json`: a workbook's sheets in order.",
+      "type": "object",
+      "properties": {
+        "sheets": {
+          "description": "The sheets that hold cells.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sheet"
+          }
+        }
+      },
+      "required": [
+        "sheets"
+      ]
+    },
+    "SheetOutput": {
+      "description": "`sheet`: the grid is written.",
+      "type": "object",
+      "properties": {
+        "derived": {
+          "description": "The files written, relative to the store.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "derived"
       ]
     },
     "StoreOutput": {

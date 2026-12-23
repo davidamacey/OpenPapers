@@ -1,17 +1,21 @@
 """The ``papers-engine`` CLI (plan section 11.2): one JSON document on stdout, typed exit codes.
 
-The output models here are a minimal typed reading of the contract. They are replaced by the
-models generated from the engine's JSON Schemas (``clients/engine_models.py``, lane E).
+The answers are read with the models generated from the engine's JSON Schemas
+(``engine_models``). The engine takes its limits from the environment; it also reads
+``PAPERS_PDFIUM_DIR``, which it inherits from this process.
 """
 
 from __future__ import annotations
 
 import json
+import math
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import TypeVar
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ValidationError
 
+from .engine_models import AnalyzeOutput, MailOutput, SheetOutput, StoreOutput
 from .errors import Permanent, Transient
 from .process import run_bounded
 
@@ -22,52 +26,6 @@ EXIT_USAGE = 2
 EXIT_REFUSED = 3
 EXIT_LIMIT = 4
 EXIT_NOT_FOUND = 127
-
-
-class StoreResult(BaseModel):
-    """``store``."""
-
-    sha256: str
-    size: int
-    mime: str
-    kind: str
-    existed: bool
-
-
-class EnginePage(BaseModel):
-    """One page of ``analyze``."""
-
-    n: int
-    w_pt: float
-    h_pt: float
-    rotation: int = 0
-    has_text: bool
-    chars: int = 0
-
-
-class AnalyzeResult(BaseModel):
-    """``analyze``."""
-
-    pages: list[EnginePage] = Field(default_factory=list)
-    derived: list[str] = Field(default_factory=list)
-    phash: int | None = None
-
-
-class Attachment(BaseModel):
-    """One attachment that ``mail`` placed in the store."""
-
-    sha256: str
-    filename: str
-    mime: str
-
-
-class MailResult(BaseModel):
-    """``mail``."""
-
-    headers: dict[str, Any] = Field(default_factory=dict)
-    body_html_path: str | None = None
-    attachments: list[Attachment] = Field(default_factory=list)
-
 
 Result = TypeVar("Result", bound=BaseModel)
 
@@ -80,27 +38,39 @@ def _refusal(stdout: bytes) -> str:
     return code if isinstance(code, str) and code.isidentifier() else "refused"
 
 
+@dataclass(frozen=True)
+class Limits:
+    """What one call may take (plan section 10.2)."""
+
+    timeout_s: float
+    memory_mb: int
+    max_pages: int
+    max_upload_mb: int
+
+    def environment(self) -> dict[str, str]:
+        """As the engine reads them: positive whole numbers."""
+        return {
+            "OPENPAPERS_MAX_PAGES": str(self.max_pages),
+            "OPENPAPERS_MAX_UPLOAD_MB": str(self.max_upload_mb),
+            "OPENPAPERS_ENGINE_TIMEOUT_S": str(max(1, math.ceil(self.timeout_s))),
+            "OPENPAPERS_ENGINE_MEMORY_MB": str(self.memory_mb),
+        }
+
+
 class EngineClient:
     """One subprocess per call, under the time and memory limits of plan section 10.2."""
 
-    def __init__(
-        self,
-        store_dir: Path,
-        *,
-        timeout_s: float,
-        memory_mb: int,
-        binary: str = "papers-engine",
-    ) -> None:
+    def __init__(self, store_dir: Path, limits: Limits, *, binary: str = "papers-engine") -> None:
         self._store = store_dir
-        self._timeout_s = timeout_s
-        self._memory_mb = memory_mb
+        self._limits = limits
         self._binary = binary
 
     def _call(self, model: type[Result], command: str, *args: str) -> Result:
         finished = run_bounded(
             [self._binary, command, "--store", str(self._store), *args],
-            timeout_s=self._timeout_s,
-            memory_mb=self._memory_mb,
+            timeout_s=self._limits.timeout_s,
+            memory_mb=self._limits.memory_mb,
+            env=self._limits.environment(),
         )
         if finished.timed_out:
             raise Permanent("engine_timeout")
@@ -117,21 +87,26 @@ class EngineClient:
         if code == EXIT_NOT_FOUND:
             raise Permanent("engine_missing")
         if code == EXIT_LIMIT or code < 0:
-            # A signal is the memory limit or the kernel's out-of-memory killer.
+            # A signal is the memory limit (an allocation that fails under it aborts) or the
+            # kernel's out-of-memory killer.
             raise Permanent("engine_limit")
         raise Transient("engine_internal")
 
-    def store(self, path: Path) -> StoreResult:
-        """Place a file in the content store (a no-op when its bytes are there)."""
-        return self._call(StoreResult, "store", "--input", str(path))
+    def store(self, path: Path) -> StoreOutput:
+        """Place a copy of a file in the content store (a no-op when its bytes are there)."""
+        return self._call(StoreOutput, "store", "--input", str(path))
 
-    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeResult:
+    def analyze(self, sha256: str, recipe: int, *, source_view: bool = False) -> AnalyzeOutput:
         """Pages, text geometry, page images and thumbnails of a blob or of its view PDF."""
         view = ("--source", "view") if source_view else ()
         return self._call(
-            AnalyzeResult, "analyze", "--sha256", sha256, "--recipe", str(recipe), *view
+            AnalyzeOutput, "analyze", "--sha256", sha256, "--recipe", str(recipe), *view
         )
 
-    def mail(self, sha256: str) -> MailResult:
+    def sheet(self, sha256: str, recipe: int) -> SheetOutput:
+        """The grid of a spreadsheet blob, written as ``sheet.json``."""
+        return self._call(SheetOutput, "sheet", "--sha256", sha256, "--recipe", str(recipe))
+
+    def mail(self, sha256: str) -> MailOutput:
         """Headers, body and attachments of a stored e-mail."""
-        return self._call(MailResult, "mail", "--sha256", sha256)
+        return self._call(MailOutput, "mail", "--sha256", sha256)

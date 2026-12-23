@@ -66,6 +66,12 @@ pub struct AnalyzeOutput {
     pub derived: Vec<String>,
     /// Perceptual hash of the first page, for near-duplicate scans.
     pub phash: Option<i64>,
+    /// `MinHash` of the text's word 5-shingles, for finding newer versions; none without text. The
+    /// share of equal slots of two signatures estimates how alike the texts are.
+    // Described without the lower bound of u32: datamodel-codegen wraps each bounded item of a
+    // list that may be null in a model of its own.
+    #[schemars(with = "Option<Vec<i64>>", length(equal = 128))]
+    pub minhash: Option<Vec<u32>>,
 }
 
 /// The header lines of an e-mail.
@@ -122,7 +128,8 @@ pub enum Change {
     Removed,
 }
 
-/// `scan`: one line of NDJSON.
+/// `scan`: one line of NDJSON. With `--include <ext,ext,...>` only files with those extensions are
+/// read and listed, and only such files of the manifest can be reported as removed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ScanEntry {
     /// Path below the scanned folder, `/` separated.
@@ -219,6 +226,33 @@ pub struct Geometry {
     pub pages: Vec<GeometryPage>,
 }
 
+/// One sheet of a workbook, cut to what the viewer draws.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Sheet {
+    /// Its name.
+    pub name: String,
+    /// The cells' texts, row by row from the first; a row ends at its last cell with text.
+    pub rows: Vec<Vec<String>>,
+    /// Rows the file's sheet has, up to its last cell with text.
+    pub total_rows: u32,
+    /// Columns the file's sheet has, likewise.
+    pub total_columns: u32,
+}
+
+/// The content of `sheet.json`: a workbook's sheets in order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SheetGrid {
+    /// The sheets that hold cells.
+    pub sheets: Vec<Sheet>,
+}
+
+/// `sheet`: the grid is written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SheetOutput {
+    /// The files written, relative to the store.
+    pub derived: Vec<String>,
+}
+
 /// One property per document, so that one schema file holds every type.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct EngineContract {
@@ -228,6 +262,10 @@ pub struct EngineContract {
     pub analyze: AnalyzeOutput,
     /// `mail`.
     pub mail: MailOutput,
+    /// `sheet`.
+    pub sheet: SheetOutput,
+    /// `sheet.json`.
+    pub sheet_grid: SheetGrid,
     /// One line of `scan`.
     pub scan: ScanEntry,
     /// `verify`.

@@ -96,6 +96,7 @@ def document(number: int = 1, **changes: Any) -> dict[str, Any]:
         "sensitive": False,
         "can_edit": False,
         "can_manage": False,
+        "has_sheet": False,
     }
     return Document(**(values | changes)).model_dump(mode="json")
 

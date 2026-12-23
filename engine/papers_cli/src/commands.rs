@@ -4,9 +4,10 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use papers_core::contract::{EngineContract, StoreOutput, VersionOutput};
-use papers_core::{EngineError, Limits, Result};
+use papers_core::contract::{EngineContract, SheetOutput, StoreOutput, VersionOutput};
+use papers_core::{EngineError, Limits, Result, Sha256Hex};
 use papers_pdf::PDFIUM_BUILD;
+use papers_scan::Include;
 use papers_store::{AtomicFile, Store};
 use schemars::generate::SchemaSettings;
 use serde::Serialize;
@@ -46,7 +47,15 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
                 limits.max_input_bytes,
             )?)
         }
-        Command::Scan { root, manifest } => scan(&root, &manifest),
+        Command::Sheet { sha256, recipe } => {
+            bounds::apply(&limits)?;
+            output::answer(&sheet(&store_in(store)?, &sha256, recipe)?)
+        }
+        Command::Scan {
+            root,
+            manifest,
+            include,
+        } => scan(&root, &manifest, &include.iter().collect()),
         Command::Verify { sha256 } => output::answer(&store_in(store)?.verify(&sha256)?),
         Command::Schema { out } => schema(&out),
         Command::Version => output::answer(&VersionOutput {
@@ -87,12 +96,35 @@ fn keep(store: &Store, input: &Path, limits: &Limits) -> Result<StoreOutput> {
     })
 }
 
+/// `sheet`: `sheet.json` beside the blob's other derived files.
+fn sheet(store: &Store, sha256: &Sha256Hex, recipe: u16) -> Result<SheetOutput> {
+    let input = store.blob_path(sha256);
+    if !input.is_file() {
+        return Err(EngineError::BadArguments(
+            "the store has no such file".to_owned(),
+        ));
+    }
+    let sniffed = papers_sniff::sniff(&input)?;
+    papers_sniff::check(&input, &sniffed)?;
+    let grid = papers_sheet::read(&input, &sniffed.mime)?;
+    let text = serde_json::to_vec(&grid)
+        .map_err(|error| EngineError::internal("write the grid", error))?;
+    let target = store.derived_dir(sha256, recipe).join("sheet.json");
+    let mut file = AtomicFile::create(&target)?;
+    file.write_all(&text)
+        .map_err(EngineError::io("write the grid"))?;
+    file.commit()?;
+    Ok(SheetOutput {
+        derived: vec![store.relative(&target)],
+    })
+}
+
 /// `scan`: one line per file.
-fn scan(root: &Path, manifest: &Path) -> Result<()> {
+fn scan(root: &Path, manifest: &Path, include: &Include) -> Result<()> {
     let manifest = File::open(manifest)
         .map_err(|_| EngineError::BadArguments("the manifest cannot be opened".to_owned()))?;
     let manifest = papers_scan::read_manifest(BufReader::new(manifest))?;
-    let entries = papers_scan::scan(root, &manifest)?;
+    let entries = papers_scan::scan(root, &manifest, include)?;
     let mut out = BufWriter::new(io::stdout().lock());
     for entry in &entries {
         output::line(&mut out, entry)?;

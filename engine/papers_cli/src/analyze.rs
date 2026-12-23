@@ -1,4 +1,5 @@
-//! `analyze`: page sizes, text geometry, page images and thumbnails, and the perceptual hash.
+//! `analyze`: page sizes, text geometry, page images and thumbnails, the perceptual hash and the
+//! text signature.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,7 @@ use papers_sniff::Format;
 use papers_store::{AtomicFile, Store, sync_written};
 
 use crate::args::Source;
+use crate::signature::Signature;
 
 /// Widths of the page image and the thumbnail in pixels (plan section 11.2).
 const PAGE_WIDTH: u32 = 1200;
@@ -104,6 +106,7 @@ pub(crate) fn run(store: &Store, request: &Request<'_>, limits: &Limits) -> Resu
             pages: Vec::new(),
             derived: Vec::new(),
             phash: None,
+            minhash: None,
         }),
     }
 }
@@ -136,12 +139,16 @@ fn pdf(mut derived: Derived<'_>, path: &Path, limits: &Limits) -> Result<Analyze
     let mut writer = GeometryWriter::new(derived.create(geometry)?)?;
     let mut pages = Vec::new();
     let mut phash = None;
+    let mut signature = Signature::default();
     for index in 0..file.page_count() {
         let page = file.page_geometry(index)?;
         let picture = file.render(index, PAGE_WIDTH)?;
         derived.page_images(page.n, &picture)?;
         phash.get_or_insert_with(|| papers_image::phash(&picture));
         writer.page(&page)?;
+        for line in &page.lines {
+            signature.add(&line.t);
+        }
         pages.push(summary(&page));
     }
     let finished = writer.finish()?;
@@ -150,6 +157,7 @@ fn pdf(mut derived: Derived<'_>, path: &Path, limits: &Limits) -> Result<Analyze
         pages,
         derived: derived.finish()?,
         phash,
+        minhash: signature.finish(),
     })
 }
 
@@ -170,5 +178,6 @@ fn picture_page(mut derived: Derived<'_>, picture: &RgbImage) -> Result<AnalyzeO
         }],
         derived: derived.finish()?,
         phash,
+        minhash: None,
     })
 }

@@ -154,6 +154,7 @@ mod tests {
         assert_eq!(answer["pages"].as_array().map(Vec::len), Some(8));
         assert_eq!(answer["pages"][2]["has_text"], true);
         assert!(answer["phash"].is_i64());
+        assert_eq!(answer["minhash"].as_array().map(Vec::len), Some(128));
         let recipe = store.path().join("derived").join(&sha).join("r1");
         assert!(recipe.join("pages/8.jpg").is_file());
         assert!(recipe.join("thumbs/8.jpg").is_file());
@@ -177,6 +178,39 @@ mod tests {
         assert_eq!(answer["pages"].as_array().map(Vec::len), Some(1));
         assert_eq!(answer["pages"][0]["has_text"], false);
         assert!(answer["phash"].is_i64());
+        // A picture has no text to compare.
+        assert_eq!(answer.get("minhash"), Some(&Value::Null));
+        Ok(())
+    }
+
+    #[test]
+    fn sheet_writes_the_grid_beside_the_other_derived_files() -> Result<(), Box<dyn Error>> {
+        let store = tempfile::tempdir()?;
+        let sha = put(&store, &fixture("budget.xlsx"))?;
+
+        let output = run(&store, &["sheet", "--sha256", &sha, "--recipe", "1"])?;
+
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let name = format!("derived/{sha}/r1/sheet.json");
+        assert_eq!(json(&output)?["derived"], serde_json::json!([name]));
+        let grid: Value = serde_json::from_slice(&fs::read(store.path().join(name))?)?;
+        assert_eq!(grid["sheets"][0]["name"], "Budget");
+        assert_eq!(
+            grid["sheets"][0]["rows"][1],
+            serde_json::json!(["Groceries", "620"])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn sheet_refuses_what_is_no_spreadsheet() -> Result<(), Box<dyn Error>> {
+        let store = tempfile::tempdir()?;
+        let sha = put(&store, &fixture("report.pdf"))?;
+
+        let output = run(&store, &["sheet", "--sha256", &sha, "--recipe", "1"])?;
+
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        assert_eq!(json(&output)?["refused"], "unreadable");
         Ok(())
     }
 
@@ -202,6 +236,84 @@ mod tests {
             .map(|line| Ok(serde_json::from_str::<Value>(line)?["rel_path"].clone()))
             .collect::<Result<_, serde_json::Error>>()?;
         assert_eq!(names, ["a.txt", "b.txt"]);
+        Ok(())
+    }
+
+    /// The exit code and the (path, change) of each line of a scan.
+    type Scanned = (Option<i32>, Vec<(String, String)>);
+
+    /// Scans with `--include` against a manifest of these paths.
+    fn scan_listed(root: &Path, include: &str, known: &[&str]) -> Result<Scanned, Box<dyn Error>> {
+        let mut manifest = tempfile::NamedTempFile::new()?;
+        for path in known {
+            let line = serde_json::json!({"rel_path": path, "size": 1, "mtime": 1, "sha256": "x"});
+            writeln!(manifest, "{line}")?;
+        }
+        let output = engine()
+            .arg("scan")
+            .arg("--root")
+            .arg(root)
+            .arg("--manifest")
+            .arg(manifest.path())
+            .arg("--include")
+            .arg(include)
+            .output()?;
+        let found = String::from_utf8(output.stdout)?
+            .lines()
+            .map(|line| {
+                let entry: Value = serde_json::from_str(line)?;
+                let field = |name: &str| entry[name].as_str().unwrap_or_default().to_owned();
+                Ok((field("rel_path"), field("change")))
+            })
+            .collect::<Result<_, serde_json::Error>>()?;
+        Ok((output.status.code(), found))
+    }
+
+    fn pairs(found: &[(String, String)]) -> Vec<(&str, &str)> {
+        found
+            .iter()
+            .map(|(a, b)| (a.as_str(), b.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn scan_looks_only_at_the_listed_extensions() -> Result<(), Box<dyn Error>> {
+        let library = tempfile::tempdir()?;
+        for name in ["a.txt", "b.PDF", "c.bin", "noextension"] {
+            fs::write(library.path().join(name), "x")?;
+        }
+
+        let known = ["gone.bin", "gone.txt"];
+        let (code, found) = scan_listed(library.path(), "txt,Pdf", &known)?;
+
+        assert_eq!(code, Some(0));
+        // What the list leaves out is neither hashed nor reported, gone or not.
+        assert_eq!(
+            pairs(&found),
+            [("a.txt", "new"), ("b.PDF", "new"), ("gone.txt", "removed")]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_of_unlisted_files_is_not_an_emptied_folder() -> Result<(), Box<dyn Error>> {
+        let library = tempfile::tempdir()?;
+        fs::write(library.path().join("c.bin"), "x")?;
+
+        let (code, found) = scan_listed(library.path(), "txt", &["gone.txt"])?;
+
+        assert_eq!(code, Some(0));
+        assert_eq!(pairs(&found), [("gone.txt", "removed")]);
+        Ok(())
+    }
+
+    #[test]
+    fn an_include_list_with_an_empty_entry_is_a_bad_argument() -> Result<(), Box<dyn Error>> {
+        let library = tempfile::tempdir()?;
+
+        let (code, found) = scan_listed(library.path(), "txt,", &[])?;
+
+        assert_eq!((code, found), (Some(2), Vec::new()));
         Ok(())
     }
 

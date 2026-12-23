@@ -1,22 +1,27 @@
-"""``analyze``: pages, text geometry and images of a blob or its view PDF; e-mails are unpacked."""
+"""``analyze``: pages, text geometry and images of a blob or its view PDF; e-mails are unpacked and
+spreadsheets get their grid."""
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 
-from ...clients.engine import Attachment, EnginePage
+from ...clients.engine_models import Attachment, PageSummary
 from ...clients.errors import Permanent
+from ...services.formats import SPREADSHEET_MIMES
 from ...services.mail import StoredAttachment, StoredMail, load_mail, save_mail
 from ..context import Context
 from ..flow import advance
 from ..rows import DONE, AttachmentBlob, BlobFacts, PageRow
+
+log = logging.getLogger(__name__)
 
 # E-mail attachments (plan 10.2).
 MAX_ATTACHMENTS = 200
 MAX_DEPTH = 3
 
 
-def _page_row(page: EnginePage, before: PageRow | None, *, after_ocr: bool) -> PageRow:
+def _page_row(page: PageSummary, before: PageRow | None, *, after_ocr: bool) -> PageRow:
     source = "pdf" if page.has_text else "none"
     state = "not_needed" if page.has_text else "pending"
     if after_ocr:
@@ -53,7 +58,7 @@ def _placed(context: Context, attachment: Attachment) -> StoredAttachment:
     path = context.paths.blob(attachment.sha256)
     try:
         stored = context.engine.store(path)
-        mime, kind, size = stored.mime, stored.kind, stored.size
+        mime, kind, size = stored.mime, stored.kind.value, stored.size
     except Permanent as error:
         if error.code.startswith("engine_"):
             raise
@@ -92,7 +97,8 @@ def unpack_email(context: Context, blob: BlobFacts) -> None:
     """Headers, body and attachments, saved next to the other derived files."""
     mail = context.engine.mail(blob.hex)
     saved = StoredMail(
-        headers=mail.headers,
+        # The wire names: "from" is not a Python name.
+        headers=mail.headers.model_dump(by_alias=True),
         body_html_path=mail.body_html_path,
         attachments=[_placed(context, a) for a in mail.attachments[:MAX_ATTACHMENTS]],
     )
@@ -100,7 +106,18 @@ def unpack_email(context: Context, blob: BlobFacts) -> None:
     link_attachments(context, blob)
 
 
+def make_grid(context: Context, blob: BlobFacts) -> None:
+    """The viewer's grid of a spreadsheet. A workbook the engine cannot read still has its view PDF,
+    so that does not fail the document."""
+    try:
+        context.engine.sheet(blob.hex, blob.recipe)
+    except Permanent as error:
+        log.warning("no grid for blob %s: %s", blob.id, error.code)
+
+
 def run(context: Context, blob: BlobFacts) -> None:
     refresh_pages(context, blob)
+    if blob.mime in SPREADSHEET_MIMES:
+        make_grid(context, blob)
     if blob.kind == "email":
         unpack_email(context, blob)

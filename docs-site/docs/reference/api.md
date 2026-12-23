@@ -31,6 +31,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/documents/{document_id}/shares` | Who the document is shared with. | none |
 | POST | `/v1/documents/{document_id}/shares` | Share with a person or a team. | none |
 | DELETE | `/v1/documents/{document_id}/shares` | Take back the share of one person or team. | `person_id` (optional), `team` (optional) |
+| GET | `/v1/documents/{document_id}/sheet` | A spreadsheet's cells, sheet by sheet, within the viewer's bounds. | none |
 | GET | `/v1/documents/{document_id}/versions` | The contents the document has held. | `cursor` (optional), `limit` (optional) |
 | POST | `/v1/documents/{document_id}/versions` | A new content for the document. | none |
 | GET | `/v1/links` | List links | none |

@@ -10,6 +10,7 @@ mod args;
 mod bounds;
 mod commands;
 mod output;
+mod signature;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::ExitCode;
