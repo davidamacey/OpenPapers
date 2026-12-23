@@ -6,9 +6,12 @@ import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import quote
 from uuid import UUID
+
+from sqlalchemy import Row
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..errors import not_found, not_ready
 from ..repos import audit, documents, pages
@@ -57,18 +60,9 @@ async def _first_file(*candidates: Path) -> Path:
     raise not_ready()
 
 
-async def document_file(
-    ctx: Context, public_id: UUID, variant: Variant, *, from_start: bool
-) -> StoredFile:
-    """The original, or the view PDF (the original itself when that is a PDF with text).
-
-    An original that is read from its start is on the audit log: ``view`` when the browser shows
-    it, ``download`` when it is sent as an attachment. The later ranges of one read are not.
-    """
-    row = await readable(ctx.db, ctx.actor, public_id)
-    name = await documents.filename(ctx.db, row.id, row.current_blob_id) or row.title
-    await ctx.db.commit()
-    store = ctx.resources.settings.store_dir
+async def stored_file(store: Path, row: Row[Any], name: str, variant: Variant) -> StoredFile:
+    """The original, or the view PDF (the original itself when that is a PDF with text), of a
+    document row the caller has checked access to."""
     original = blob_path(store, row.sha256)
     if variant == "original":
         path, media_type = await _first_file(original), row.mime
@@ -78,27 +72,24 @@ async def document_file(
             candidates.append(original)
         path, media_type = await _first_file(*candidates), "application/pdf"
         name = f"{Path(name).stem}.pdf"
-    sent_as = disposition(media_type, name)
-    if variant == "original" and from_start:
-        action = "view" if sent_as.startswith("inline") else "download"
-        await audit.record(ctx.db, action, actor_person_id=ctx.actor.id, document_id=row.id)
-        await ctx.db.commit()
     headers = {
         **_PROTECT,
-        "Content-Disposition": sent_as,
+        "Content-Disposition": disposition(media_type, name),
         "Cache-Control": "private, no-cache",
     }
     return StoredFile(path, media_type, headers)
 
 
-async def page_image(ctx: Context, public_id: UUID, page_no: int, size: ImageSize) -> StoredFile:
-    """One page's JPEG; its ETag changes with the content and the recipe."""
-    row = await readable(ctx.db, ctx.actor, public_id)
-    if not await pages.exists(ctx.db, row.current_blob_id, page_no):
+async def stored_image(
+    db: AsyncSession, store: Path, row: Row[Any], page_no: int, size: ImageSize
+) -> StoredFile:
+    """One page's JPEG of a document row the caller has checked access to; its ETag changes with
+    the content and the recipe. Ends the database transaction."""
+    if not await pages.exists(db, row.current_blob_id, page_no):
         raise not_found()
-    await ctx.db.commit()
+    await db.commit()
     folder = "thumbs" if size == "thumb" else "pages"
-    base = derived_dir(ctx.resources.settings.store_dir, row.sha256, row.recipe)
+    base = derived_dir(store, row.sha256, row.recipe)
     path = await _first_file(base / folder / f"{page_no}.jpg")
     headers = {
         **_PROTECT,
@@ -106,3 +97,28 @@ async def page_image(ctx: Context, public_id: UUID, page_no: int, size: ImageSiz
         "ETag": f'"{row.sha256.hex()}-r{row.recipe}-{size}-{page_no}"',
     }
     return StoredFile(path, "image/jpeg", headers)
+
+
+async def document_file(
+    ctx: Context, public_id: UUID, variant: Variant, *, from_start: bool
+) -> StoredFile:
+    """The original or the view PDF.
+
+    An original that is read from its start is on the audit log: ``view`` when the browser shows
+    it, ``download`` when it is sent as an attachment. The later ranges of one read are not.
+    """
+    row = await readable(ctx.db, ctx.actor, public_id)
+    name = await documents.filename(ctx.db, row.id, row.current_blob_id) or row.title
+    await ctx.db.commit()
+    found = await stored_file(ctx.resources.settings.store_dir, row, name, variant)
+    if variant == "original" and from_start:
+        action = "view" if found.headers["Content-Disposition"].startswith("inline") else "download"
+        await audit.record(ctx.db, action, actor_person_id=ctx.actor.id, document_id=row.id)
+        await ctx.db.commit()
+    return found
+
+
+async def page_image(ctx: Context, public_id: UUID, page_no: int, size: ImageSize) -> StoredFile:
+    """One page's JPEG."""
+    row = await readable(ctx.db, ctx.actor, public_id)
+    return await stored_image(ctx.db, ctx.resources.settings.store_dir, row, page_no, size)

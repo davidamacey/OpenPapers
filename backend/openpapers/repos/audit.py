@@ -16,11 +16,12 @@ async def record(
     session: AsyncSession,
     action: str,
     *,
-    actor_person_id: int,
+    actor_person_id: int | None,
     document_id: int,
     detail: dict[str, str] | None = None,
 ) -> None:
-    """One event. ``detail`` never holds text, a question or a file name."""
+    """One event; no actor is a guest. ``detail`` never holds text, a question, a file name or a
+    link's token."""
     await session.execute(
         insert(AuditEvent).values(
             action=action,

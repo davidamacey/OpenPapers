@@ -23,7 +23,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/documents/{document_id}/email` | An e-mail's headers, sanitised body and attachments. | none |
 | GET | `/v1/documents/{document_id}/events` | The processing stages as they change, as server-sent ``state`` events. | none |
 | GET | `/v1/documents/{document_id}/file` | The original or the view PDF, with Range. | `variant` (optional) |
-| POST | `/v1/documents/{document_id}/links` | Create link | none |
+| POST | `/v1/documents/{document_id}/links` | A new share link; its token is shown once. | none |
 | GET | `/v1/documents/{document_id}/pages` | Page sizes, text source and OCR state. | `cursor` (optional), `limit` (optional) |
 | GET | `/v1/documents/{document_id}/pages/{page_no}/image` | One page as a JPEG. | `size` (optional) |
 | POST | `/v1/documents/{document_id}/reprocess` | Run the processing again. | none |
@@ -33,13 +33,13 @@ Who may call a route is described on the [security page](../architecture/securit
 | DELETE | `/v1/documents/{document_id}/shares` | Take back the share of one person or team. | `person_id` (optional), `team` (optional) |
 | GET | `/v1/documents/{document_id}/versions` | The contents the document has held. | `cursor` (optional), `limit` (optional) |
 | POST | `/v1/documents/{document_id}/versions` | A new content for the document. | none |
-| GET | `/v1/links` | List links | none |
-| DELETE | `/v1/links/{link_id}` | Revoke link | none |
+| GET | `/v1/links` | The links the person made, newest first. | `cursor` (optional), `limit` (optional) |
+| DELETE | `/v1/links/{link_id}` | End a link. | none |
 | GET | `/v1/me` | The signed-in person. | none |
-| GET | `/v1/public/links/{token}/document` | Get linked document | none |
-| GET | `/v1/public/links/{token}/file` | Get linked file | none |
-| POST | `/v1/public/links/{token}/open` | Open link | none |
-| GET | `/v1/public/links/{token}/pages/{page_no}/image` | Get linked page image | none |
+| GET | `/v1/public/links/{token}/document` | The document behind an opened link. | `cursor` (optional), `limit` (optional) |
+| GET | `/v1/public/links/{token}/file` | The file, when the link allows a download; with Range. | `variant` (optional) |
+| POST | `/v1/public/links/{token}/open` | Open a link, with its passphrase when it has one. Limited per client. | none |
+| GET | `/v1/public/links/{token}/pages/{page_no}/image` | One page as a JPEG. | `size` (optional) |
 | GET | `/v1/search` | Pages that match, best first. | `scope` (optional), `tag` (optional), `kind` (optional), `owner` (optional), `from` (optional), `to` (optional), `document` (optional), `q`, `cursor` (optional), `limit` (optional) |
 | GET | `/v1/service/whoami` | Whoami | none |
 | POST | `/v1/session` | Exchange a name and password for a session token. | none |

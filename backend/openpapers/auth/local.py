@@ -1,4 +1,4 @@
-"""Local accounts: argon2 passwords and limits on sign-in attempts.
+"""Local accounts: argon2 passwords and limits on attempts.
 
 Provenance: the limits are adapted from OpenSuite's portal/auth/limits.py (commit b724b6f).
 """
@@ -12,12 +12,13 @@ from functools import lru_cache
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from limits import RateLimitItemPerHour, RateLimitItemPerMinute
+from limits import RateLimitItem, RateLimitItemPerHour, RateLimitItemPerMinute
 from limits.aio.storage import Storage
 from limits.aio.strategies import MovingWindowRateLimiter
 
 PER_CLIENT = RateLimitItemPerMinute(5)
 OVERALL = RateLimitItemPerHour(30)
+PER_LINK_CLIENT = RateLimitItemPerMinute(10)
 _MAX_CLIENT_CHARS = 64
 _HASHER = PasswordHasher()
 
@@ -52,16 +53,27 @@ async def check_password(stored: str | None, password: str) -> bool:
 
 
 class LoginLimits:
-    """5 attempts a minute for a client, 30 an hour for everyone."""
+    """The attempts a client gets: 5 sign-ins a minute (30 an hour for everyone together) and 10
+    openings of share links a minute."""
 
     def __init__(self, storage: Storage) -> None:
         self._limiter = MovingWindowRateLimiter(storage)
 
+    async def _hit(self, limit: RateLimitItem, namespace: str, who: str) -> int | None:
+        if await self._limiter.hit(limit, namespace, who):
+            return None
+        stats = await self._limiter.get_window_stats(limit, namespace, who)
+        return max(1, math.ceil(stats.reset_time - time.time()))
+
     async def hit(self, client: str) -> int | None:
-        """Count one attempt; seconds to wait when it is refused."""
+        """Count one sign-in attempt; seconds to wait when it is refused."""
         # In this order, so that a refused client does not use up the household's attempts.
         for limit, who in ((PER_CLIENT, client[:_MAX_CLIENT_CHARS]), (OVERALL, "everyone")):
-            if not await self._limiter.hit(limit, "sign-in", who):
-                stats = await self._limiter.get_window_stats(limit, "sign-in", who)
-                return max(1, math.ceil(stats.reset_time - time.time()))
+            wait = await self._hit(limit, "sign-in", who)
+            if wait is not None:
+                return wait
         return None
+
+    async def open_link(self, client: str) -> int | None:
+        """Count one try to open a link; seconds to wait when it is refused."""
+        return await self._hit(PER_LINK_CLIENT, "link-open", client[:_MAX_CLIENT_CHARS])

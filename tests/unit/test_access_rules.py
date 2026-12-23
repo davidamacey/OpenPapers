@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import insert, text
 
 from openpapers.db.models import Share, ShareLink
+from openpapers.schemas.session import Role
 from openpapers.services.people import NewAccount, create_account
 
 
@@ -173,7 +174,7 @@ def test_an_edit_share_changes_the_title_but_not_the_audience(
 
 @pytest.mark.parametrize(("role", "team_id"), [("member", 1), ("child", 2)])
 def test_a_new_team_member_reads_what_is_shared_with_the_team(
-    harness: Harness, household: dict[str, int], role: str, team_id: int
+    harness: Harness, household: dict[str, int], role: Role, team_id: int
 ) -> None:
     mail, _ = harness.document(household["ann"], content=b"Subject: visit")
     attachment, _ = harness.document(household["ann"], content=b"%PDF attachment")

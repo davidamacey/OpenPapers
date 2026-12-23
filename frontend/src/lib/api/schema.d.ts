@@ -181,7 +181,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create link */
+        /**
+         * Create Link
+         * @description A new share link; its token is shown once.
+         */
         post: operations["create_link"];
         delete?: never;
         options?: never;
@@ -328,7 +331,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List links */
+        /**
+         * List Links
+         * @description The links the person made, newest first.
+         */
         get: operations["list_links"];
         put?: never;
         post?: never;
@@ -348,7 +354,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Revoke link */
+        /**
+         * Revoke Link
+         * @description End a link.
+         */
         delete: operations["revoke_link"];
         options?: never;
         head?: never;
@@ -382,7 +391,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get linked document */
+        /**
+         * Get Linked Document
+         * @description The document behind an opened link.
+         */
         get: operations["get_linked_document"];
         put?: never;
         post?: never;
@@ -399,7 +411,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get linked file */
+        /**
+         * Get Linked File
+         * @description The file, when the link allows a download; with Range.
+         */
         get: operations["get_linked_file"];
         put?: never;
         post?: never;
@@ -418,7 +433,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open link */
+        /**
+         * Open Link
+         * @description Open a link, with its passphrase when it has one. Limited per client.
+         */
         post: operations["open_link"];
         delete?: never;
         options?: never;
@@ -433,7 +451,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get linked page image */
+        /**
+         * Get Linked Page Image
+         * @description One page as a JPEG.
+         */
         get: operations["get_linked_page_image"];
         put?: never;
         post?: never;
@@ -1074,6 +1095,17 @@ export interface components {
             stage: "store" | "analyze" | "convert" | "ocr" | "layout" | "chunk" | "embed" | "classify";
         };
         /**
+         * GuestDocument
+         * @description The document behind a link.
+         */
+        GuestDocument: {
+            /** Allow Download */
+            allow_download: boolean;
+            pages: components["schemas"]["PageList"];
+            /** Title */
+            title: string;
+        };
+        /**
          * Header
          * @description One header line, ready to show.
          */
@@ -1094,6 +1126,113 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * Link
+         * @description One link as its maker sees it.
+         */
+        Link: {
+            /** Allow Download */
+            allow_download: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Uses */
+            max_uses: number | null;
+            /** Passphrase */
+            passphrase: boolean;
+            /** Title */
+            title: string;
+            /** Uses */
+            uses: number;
+        };
+        /**
+         * LinkCreated
+         * @description A new link. The token is in this answer only: the server keeps its hash.
+         */
+        LinkCreated: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * LinkIn
+         * @description A new link. It always ends.
+         */
+        LinkIn: {
+            /**
+             * Allow Download
+             * @default false
+             */
+            allow_download: boolean;
+            /**
+             * Expires In Days
+             * @default 7
+             */
+            expires_in_days: number;
+            /** Max Uses */
+            max_uses?: number | null;
+            /** Passphrase */
+            passphrase?: string | null;
+        };
+        /**
+         * LinkList
+         * @description The links a person made, newest first.
+         */
+        LinkList: {
+            /** Items */
+            items: components["schemas"]["Link"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * LinkOpenIn
+         * @description What a guest types to open a link.
+         */
+        LinkOpenIn: {
+            /** Passphrase */
+            passphrase?: string | null;
+        };
+        /**
+         * LinkSession
+         * @description What the web keeps in the guest's cookie.
+         */
+        LinkSession: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
         };
         /**
          * Me
@@ -1825,23 +1964,40 @@ export interface operations {
     create_link: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LinkCreated"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2253,8 +2409,13 @@ export interface operations {
     };
     list_links: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2266,11 +2427,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LinkList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2283,23 +2453,34 @@ export interface operations {
     revoke_link: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                link_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2351,10 +2532,17 @@ export interface operations {
     };
     get_linked_document: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
             header?: never;
-            path?: never;
-            cookie?: never;
+            path: {
+                token: string;
+            };
+            cookie?: {
+                openpapers_link?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -2364,7 +2552,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["GuestDocument"];
                 };
             };
             /** @description Service Unavailable */
@@ -2376,14 +2564,29 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     get_linked_file: {
         parameters: {
-            query?: never;
+            query?: {
+                variant?: "original" | "view";
+            };
             header?: never;
-            path?: never;
-            cookie?: never;
+            path: {
+                token: string;
+            };
+            cookie?: {
+                openpapers_link?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -2393,11 +2596,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2410,11 +2622,19 @@ export interface operations {
     open_link: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                "x-forwarded-for"?: string | null;
+            };
+            path: {
+                token: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkOpenIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2422,7 +2642,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LinkSession"];
                 };
             };
             /** @description Service Unavailable */
@@ -2434,14 +2654,32 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     get_linked_page_image: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+            query?: {
+                size?: "thumb" | "page";
+            };
+            header?: {
+                "if-none-match"?: string;
+            };
+            path: {
+                page_no: number;
+                token: string;
+            };
+            cookie?: {
+                openpapers_link?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -2451,11 +2689,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };

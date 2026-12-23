@@ -34,7 +34,6 @@ def test_healthz_answers_ok(client: TestClient) -> None:
     ("method", "path"),
     [
         ("POST", "/v1/session/gate"),
-        ("GET", "/v1/links"),
     ],
 )
 def test_a_part_not_built_yet_answers_not_ready(client: TestClient, method: str, path: str) -> None:

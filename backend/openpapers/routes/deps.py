@@ -69,3 +69,16 @@ def paging(
 
 
 Paged = Annotated[Paging, Depends(paging)]
+
+
+def client_address(
+    request: Request, x_forwarded_for: Annotated[str | None, Header()] = None
+) -> str:
+    """Who to count attempts against. The web overwrites this header with the visitor's address;
+    it is not appended to."""
+    return (x_forwarded_for or "").split(",")[0].strip() or (
+        request.client.host if request.client else "unknown"
+    )
+
+
+Client = Annotated[str, Depends(client_address)]

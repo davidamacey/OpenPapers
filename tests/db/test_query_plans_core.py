@@ -179,3 +179,19 @@ def test_what_is_shared_with_a_person_is_found_through_the_shares(engine: Engine
         ),
     ):
         assert_served_by(explain(engine, statement), index, "ix_share_team_id")
+
+
+def test_a_link_is_found_and_listed_by_its_indexes(engine: Engine) -> None:
+    now = datetime.datetime.now(datetime.UTC)
+    public_id = uuid.UUID(str(one(engine, "SELECT public_id FROM share_link LIMIT 1")))
+    token = bytes(one(engine, "SELECT token_sha256 FROM share_link LIMIT 1"))
+    after = links.After(now, public_id)
+
+    for statement, index in (
+        (links.live_statement(token, now), "uq_share_link_token_sha256"),
+        (links.use_statement(1, now), "pk_share_link"),
+        (links.mine_statement(2, now, None, 21), "ix_share_link_created_by_created_at"),
+        (links.mine_statement(2, now, after, 21), "ix_share_link_created_by_created_at"),
+        (links.one_statement(2, public_id), "uq_share_link_public_id"),
+    ):
+        assert_served_by(explain(engine, statement), index)
