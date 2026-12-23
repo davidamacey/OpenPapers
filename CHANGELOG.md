@@ -16,3 +16,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - Fake services for the browser tests, a benchmark step in the test wave, a check that the engine's
   schemas are current, and a scan of the pinned Gotenberg image.
 - Documentation pages for installing, using, the architecture and development.
+- Tags and tag rules (any, all, exact, regex, fuzzy), tags at upload and on a document, tag and year
+  filters in the library, document dates read from the text, and a page of documents that look alike
+  with "newer version of".

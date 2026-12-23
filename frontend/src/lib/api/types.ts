@@ -2,6 +2,13 @@
 // group mirrors the Pydantic models of the API and search lanes name for name, so each becomes
 // components['schemas'][...] at merge. The second group has no model anywhere yet.
 import type { Box } from '#lib/viewer/boxes.ts';
+import type { components } from './schema';
+
+export type TagList = components['schemas']['TagList'];
+export type Tag = components['schemas']['Tag'];
+export type YearList = components['schemas']['YearList'];
+export type Duplicate = components['schemas']['Duplicate'];
+export type DuplicateList = components['schemas']['DuplicateList'];
 
 export type Visibility = 'private' | 'family' | 'household';
 export type BlobKind = 'pdf' | 'image' | 'office' | 'email' | 'text' | 'other';

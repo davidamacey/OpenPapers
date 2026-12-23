@@ -20,6 +20,7 @@
     { path: '/search', name: 'Search' },
     { path: '/ask', name: 'Ask' },
     { path: '/shared', name: 'Shared' },
+    { path: '/duplicates', name: 'Duplicates' },
     { path: '/trash', name: 'Trash' },
     { path: '/status', name: 'Status' },
     { path: '/settings', name: 'Settings' }

@@ -16,7 +16,7 @@ export type UploadRequest = {
 };
 
 /** An empty visibility leaves the choice to the server's default. */
-export type UploadFields = { visibility: Visibility | ''; keepBoth: boolean };
+export type UploadFields = { visibility: Visibility | ''; keepBoth: boolean; tags?: string[] };
 
 type Existing = { id: string; title?: string };
 
@@ -51,6 +51,7 @@ export function uploadFile(
   const query = new URLSearchParams();
   if (fields.visibility) query.set('visibility', fields.visibility);
   if (fields.keepBoth) query.set('keep_both', 'true');
+  for (const tag of fields.tags ?? []) query.append('tag', tag);
   const url = query.size ? `/v1/uploads?${query}` : '/v1/uploads';
   const body = new FormData();
   body.set('file', file);

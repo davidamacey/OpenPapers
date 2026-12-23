@@ -1,9 +1,16 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { DocumentDetail, Version } from '#lib/api/types.ts';
+  import type { DocumentDetail, Tag, Version } from '#lib/api/types.ts';
   import { dayOf, options, sizeOf, VISIBILITY } from '#lib/words.ts';
 
-  let { document, versions }: { document: DocumentDetail; versions: Version[] } = $props();
+  let {
+    document,
+    versions,
+    tags,
+    allTags
+  }: { document: DocumentDetail; versions: Version[]; tags: Tag[]; allTags: Tag[] } = $props();
+
+  const held = $derived(new Set(tags.map((tag) => tag.id)));
 </script>
 
 <dl class="soft">
@@ -49,6 +56,30 @@
   </form>
 {/if}
 
+{#if document.can_edit}
+  <form method="POST" action="?/tags" class="stack">
+    <fieldset>
+      <legend>Tags</legend>
+      {#each allTags as tag (tag.id)}
+        <label>
+          <input type="checkbox" name="tag" value={tag.id} checked={held.has(tag.id)} />
+          {tag.name}
+        </label>
+      {/each}
+    </fieldset>
+    <label for="new-tag">New tag</label>
+    <input id="new-tag" name="new_tag" maxlength="100" />
+    <button class="chip">Save tags</button>
+  </form>
+{:else if tags.length}
+  <h2>Tags</h2>
+  <ul>
+    {#each tags as tag (tag.id)}
+      <li>{tag.name}</li>
+    {/each}
+  </ul>
+{/if}
+
 {#if versions.length > 1}
   <h2>Versions</h2>
   <ul>
@@ -79,7 +110,21 @@
     padding: 0 0 1rem;
   }
 
-  h2 {
+  h2,
+  legend {
     font-size: 1rem;
+  }
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  fieldset label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
   }
 </style>
