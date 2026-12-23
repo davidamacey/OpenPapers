@@ -12,7 +12,12 @@ export default defineConfig(
   svelte.configs.recommended,
   prettier,
   svelte.configs.prettier,
-  { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
+  {
+    // vite.config.ts defines the version for the about dialog.
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node, __APP_VERSION__: 'readonly' }
+    }
+  },
   {
     files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: { parserOptions: { parser: ts.parser } }
