@@ -1,0 +1,57 @@
+"""The skeleton's answers: alive, not ready yet, and no cross-origin headers."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from openpapers.main import create_app
+from openpapers.settings import Settings
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    with TestClient(create_app(Settings(store_dir=tmp_path))) as started:
+        yield started
+
+
+def test_healthz_answers_ok(client: TestClient) -> None:
+    answer = client.get("/healthz")
+
+    assert answer.status_code == 200
+    assert answer.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/readyz"),
+        ("GET", "/v1/me"),
+        ("GET", "/v1/documents"),
+        ("POST", "/v1/uploads"),
+        ("GET", "/v1/documents/01890000-0000-7000-8000-000000000000/file"),
+        ("GET", "/v1/search"),
+        ("POST", "/v1/ask"),
+    ],
+)
+def test_a_part_not_built_yet_answers_not_ready(client: TestClient, method: str, path: str) -> None:
+    answer = client.request(method, path)
+
+    assert answer.status_code == 503
+    assert answer.json()["code"] == "not_ready"
+    assert answer.headers["retry-after"] == "60"
+
+
+def test_no_cross_origin_header_is_sent(client: TestClient) -> None:
+    answer = client.get("/healthz", headers={"origin": "http://elsewhere.example"})
+
+    assert not [name for name in answer.headers if name.startswith("access-control-")]
+
+
+def test_the_app_does_not_start_without_a_store() -> None:
+    with pytest.raises(ValidationError), TestClient(create_app()):
+        pass
