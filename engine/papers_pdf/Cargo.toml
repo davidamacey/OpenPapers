@@ -8,5 +8,15 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+image = { workspace = true }
+papers_core = { workspace = true }
+pdfium-render = { workspace = true, features = ["image_025", "pdfium_8179", "thread_safe"] }
+serde_json = { workspace = true }
+zstd = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
 [lints]
 workspace = true
