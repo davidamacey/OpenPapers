@@ -176,21 +176,30 @@ def _lease(tmp_path: Path, body: str) -> str:
 _STATUS = 'print(\'{"gpus":[{"gpu":0,"reserved_by":null},{"gpu":2,"reserved_by":"other"}]}\')'
 
 
-@pytest.mark.parametrize(("gpu", "reserved"), [(0, False), (2, True), (5, True)])
-def test_the_card_is_reserved_when_the_lease_status_says_so_or_does_not_know_it(
-    tmp_path: Path, gpu: int, reserved: bool
+@pytest.mark.parametrize(
+    ("gpus", "reserved"),
+    [((0,), False), ((2,), True), ((5,), True), ((2, 0), False), ((2, 5), True)],
+)
+def test_the_cards_are_reserved_when_the_lease_status_says_every_one_is_or_does_not_know_it(
+    tmp_path: Path, gpus: tuple[int, ...], reserved: bool
 ) -> None:
-    assert gpu_lease.reserved(_lease(tmp_path, _STATUS), gpu) is reserved
+    # OpenProcessor can serve from any card it lists: OCR waits only when none of them is free.
+    assert gpu_lease.reserved(_lease(tmp_path, _STATUS), gpus) is reserved
+
+
+def test_the_cards_are_read_as_a_comma_list(tmp_path: Path) -> None:
+    assert _settings(tmp_path, openprocessor_gpus="1, 2").openprocessor_gpus == [1, 2]
+    assert _settings(tmp_path).openprocessor_gpus == [1, 2]
 
 
 @pytest.mark.parametrize("body", ["raise SystemExit(1)", "print('not json')", "print('{}')"])
 def test_a_status_that_cannot_be_read_counts_as_reserved(tmp_path: Path, body: str) -> None:
-    assert gpu_lease.reserved(_lease(tmp_path, body), 0) is True
+    assert gpu_lease.reserved(_lease(tmp_path, body), (0,)) is True
 
 
 def test_no_status_command_means_no_check_and_a_missing_one_counts_as_reserved() -> None:
-    assert gpu_lease.reserved("", 0) is False
-    assert gpu_lease.reserved("/nonexistent/gpu_lease status --json", 0) is True
+    assert gpu_lease.reserved("", (0,)) is False
+    assert gpu_lease.reserved("/nonexistent/gpu_lease status --json", (0,)) is True
 
 
 def _settings(tmp_path: Path, **values: object) -> Settings:

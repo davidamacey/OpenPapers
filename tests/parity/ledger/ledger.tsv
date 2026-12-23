@@ -3,3 +3,4 @@ tests/db/test_query_plans_search.py::test_q_facet_tags_and_q_ask_enabled_scan_no
 tests/unit/test_stages.py::test_the_search_embedder_embeds_a_query	tests/unit/test_stages.py::test_search_embeds_a_query_with_the_pipelines_embedder (embed_query is gone: search adds the model's prefix and calls embed)
 engine/papers_spike/src/words.rs::white_space_and_a_new_line_end_a_word	engine/papers_pdf/src/words.rs::known_boxes_give_known_words_and_lines (the spike prototype is deleted)
 tests/unit/test_health.py::test_a_part_not_built_yet_answers_not_ready	(removed: phases 2 and 3 built every /v1 route, so the stub router that answered 503 not_ready is deleted)
+tests/unit/test_ocr_gate.py::test_the_card_is_reserved_when_the_lease_status_says_so_or_does_not_know_it	tests/unit/test_ocr_gate.py::test_the_cards_are_reserved_when_the_lease_status_says_every_one_is_or_does_not_know_it (one card became a list: OCR waits only while every listed card is reserved)

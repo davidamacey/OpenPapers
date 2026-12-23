@@ -8,12 +8,13 @@ an optional service is switched off.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
     NestedSecretsSettingsSource,
+    NoDecode,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
 )
@@ -76,8 +77,9 @@ class Settings(BaseSettings):
     ocr_engine: Literal["tesseract", "openprocessor"] = "tesseract"
     openprocessor_url: str = "http://openprocessor-api:4603"
     op_inference_key: SecretStr | None = None
-    # The card OpenProcessor runs on, as ``gpu_lease.py status`` numbers it.
-    openprocessor_gpu: int = Field(default=0, ge=0)
+    # The cards OpenProcessor runs OCR on, as ``gpu_lease.py status`` numbers them (a comma list).
+    # Not card 0 by default: Docling and Glimmer hold it.
+    openprocessor_gpus: Annotated[list[int], NoDecode] = Field(default=[1, 2], min_length=1)
     ocr_max_wait_h: float = Field(default=12.0, ge=0)
     gpu_lease_status_cmd: str = ""
     # How a date like 03/04/2025 in a document is read.
@@ -104,6 +106,14 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     ask_max_chunks: int = Field(default=10, ge=1, le=50)
     ask_concurrency: int = Field(default=2, ge=1, le=16)
+
+    @field_validator("openprocessor_gpus", mode="before")
+    @classmethod
+    def _comma_list(cls, value: object) -> object:
+        """``1,2`` in the environment (NoDecode keeps it from being read as JSON)."""
+        if isinstance(value, str):
+            return [int(part) for part in value.split(",") if part.strip()]
+        return value
 
     @classmethod
     def settings_customise_sources(

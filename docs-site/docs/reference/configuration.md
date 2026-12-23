@@ -70,7 +70,7 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 | `OPENPAPERS_TIKA_URL` | `http://tika:9998` | text | Address of Tika, for formats nothing else reads. Empty: off. |
 | `OPENPAPERS_OCR_ENGINE` | `tesseract` | `tesseract` or `openprocessor` | Who reads scans: tesseract (in the worker, CPU) or openprocessor. |
 | `OPENPAPERS_OPENPROCESSOR_URL` | `http://openprocessor-api:4603` | text | Address of OpenProcessor, used with OPENPAPERS_OCR_ENGINE=openprocessor. Its key (scope inference only) is the secret file op_inference_key. |
-| `OPENPAPERS_OPENPROCESSOR_GPU` | `0` | whole number | Number of the graphics card OpenProcessor runs on, as `gpu_lease.py status` numbers it. |
+| `OPENPAPERS_OPENPROCESSOR_GPUS` | `1,2` | comma-separated list | The cards OpenProcessor runs OCR on, as `gpu_lease.py status` numbers them (a comma list). OCR waits only while every one is reserved. Not card 0 by default: Docling and Glimmer hold it. |
 | `OPENPAPERS_OCR_MAX_WAIT_H` | `12` | number | Hours a scan waits for a reserved graphics card before Tesseract reads it. |
 | `OPENPAPERS_GPU_LEASE_STATUS_CMD` | empty | text | Command that prints the GPU reservations as JSON. Empty: no check. With OpenSuite's gpu-lease tool, leave it empty and add compose/gpu-lease.yaml, which sets it and mounts the two folders below. |
 | `OPENPAPERS_GPU_LEASE_TOOL_DIR` | empty | text | Host folder of gpu_lease.py, mounted read-only (compose/gpu-lease.yaml). |

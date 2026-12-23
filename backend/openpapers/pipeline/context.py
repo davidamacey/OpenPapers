@@ -165,7 +165,7 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
     if settings.ocr_engine == "openprocessor":
         gate = OcrGate(
             reserved=lambda: gpu_lease.reserved(
-                settings.gpu_lease_status_cmd, settings.openprocessor_gpu
+                settings.gpu_lease_status_cmd, settings.openprocessor_gpus
             ),
             interactive=interactive,
             max_wait=timedelta(hours=settings.ocr_max_wait_h),

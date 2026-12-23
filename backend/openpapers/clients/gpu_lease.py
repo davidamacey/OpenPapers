@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import shlex
+from collections.abc import Collection
 
 from pydantic import BaseModel, ValidationError
 
@@ -27,8 +28,9 @@ class _Status(BaseModel):
     gpus: list[_Card]
 
 
-def reserved(command: str, gpu: int) -> bool:
-    """True when card ``gpu`` is reserved. An empty ``command`` means no check.
+def reserved(command: str, gpus: Collection[int]) -> bool:
+    """True when every one of these cards is reserved: OpenProcessor can serve from any card it
+    runs on. An empty ``command`` means no check.
 
     A status that cannot be read counts as reserved: the work waits, and never takes a card that
     somebody may have reserved.
@@ -44,8 +46,8 @@ def reserved(command: str, gpu: int) -> bool:
     except (OSError, ValueError, ValidationError) as error:
         log.warning("the GPU lease status could not be read (%s)", type(error).__name__)
         return True
-    for card in cards:
-        if card.gpu == gpu:
-            return card.reserved_by is not None
-    log.warning("the GPU lease status does not list card %d", gpu)
-    return True
+    free = {card.gpu for card in cards if card.reserved_by is None}
+    unknown = set(gpus) - {card.gpu for card in cards}
+    if unknown:
+        log.warning("the GPU lease status does not list cards %s", sorted(unknown))
+    return not free.intersection(gpus)
