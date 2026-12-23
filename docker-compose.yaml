@@ -1,0 +1,199 @@
+name: openpapers
+
+# Non-secret settings come from .env (every variable is in .env.example), secrets from files in
+# ./secrets (scripts/make_secrets.sh). Only `web` may listen beyond this server.
+# The store folder and its staging/ folder must exist before the first start.
+# Provenance: the anchors and the postgres, redis, migrate, api and web services are copied from
+# OpenSuite's docker-compose.yaml (commit 4752f1a).
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
+# The API and the migration step: one image, different commands.
+x-backend: &backend
+  <<: *service
+  image: openpapers-api:dev
+  # The secret files are mode 600 and owned by whoever ran scripts/make_secrets.sh: the containers
+  # read them as that user. Never 0.
+  user: "${OPENPAPERS_UID:-1000}:${OPENPAPERS_GID:-1000}"
+  env_file:
+    - { path: .env, required: false }
+  environment:
+    # Paths and names inside the containers; these win over .env.
+    OPENPAPERS_STORE_DIR: /store
+    OPENPAPERS_MODELS_DIR: /models
+    # Not the bare service names: the Hearth network may have a `postgres` or `redis` of its own.
+    OPENPAPERS_DB_HOST: openpapers-postgres
+    OPENPAPERS_REDIS_URL: redis://openpapers-redis:6379/0
+    OPENPAPERS_BIND: ${OPENPAPERS_BIND:-127.0.0.1}
+    # The embedding weights are read from the mounted folder; nothing is downloaded at run time.
+    HF_HUB_OFFLINE: "1"
+
+services:
+  postgres:
+    <<: *service
+    build: ./docker/postgres
+    image: openpapers-postgres:dev
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=vchord
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - maintenance_work_mem=512MB
+    environment:
+      POSTGRES_USER: ${OPENPAPERS_DB_USER:-openpapers}
+      POSTGRES_DB: ${OPENPAPERS_DB_NAME:-openpapers}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    # The entrypoint starts as root to own the data folder, then runs the server as `postgres`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: [/tmp, /var/run/postgresql]
+    volumes: ["${OPENPAPERS_DATA_DIR:-openpapers_pgdata}:/var/lib/postgresql"]
+    networks:
+      default:
+        aliases: [openpapers-postgres]
+    healthcheck:
+      # Over TCP: the server that only initialises a new data folder listens on the socket alone.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      start_interval: 2s
+      retries: 5
+    stop_grace_period: 60s
+    shm_size: 512m
+    mem_limit: 4g
+    cpus: 4
+    pids_limit: 256
+
+  redis:
+    <<: *service
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    user: redis
+    # Nothing is kept on disk: a restart signs everybody out and the scheduler queues the work again.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    tmpfs: [/tmp, /data]
+    networks:
+      default:
+        aliases: [openpapers-redis]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      start_interval: 1s
+      start_period: 10s
+      retries: 5
+    mem_limit: 384m
+    cpus: 1
+    pids_limit: 128
+
+  migrate:
+    <<: *backend
+    # `api` builds the image; the other backend services only use it.
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    # It needs the database password and nothing else.
+    secrets: [db_password]
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+
+  api:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    ports: ["127.0.0.1:5874:8000"]
+    networks:
+      default:
+      hearth:
+        # The Open WebUI tool and OpenSuite call http://openpapers-api:8000.
+        aliases: [openpapers-api]
+    # A missing source is an error, never an empty folder created by Docker. The secrets come as one
+    # folder because some are optional: a compose `secrets:` entry for a missing file stops `up`.
+    volumes:
+      - type: bind
+        source: ${OPENPAPERS_SECRETS_DIR:-./secrets}
+        target: /run/secrets
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}
+        target: /store
+        read_only: true
+        bind: { create_host_path: false }
+      # Uploads in flight: the only part of the store the API writes.
+      - type: bind
+        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}/staging
+        target: /store/staging
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}
+        target: /models
+        read_only: true
+        bind: { create_host_path: false }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+
+  web:
+    <<: *service
+    build: ./frontend
+    image: openpapers-web:dev
+    ports: ["${OPENPAPERS_BIND:-127.0.0.1}:5873:3000"]
+    environment:
+      OPENPAPERS_API_URL: http://api:8000
+      # The address people type. SvelteKit refuses a form (sign-in) posted from any other origin.
+      ORIGIN: ${ORIGIN:-http://127.0.0.1:5873}
+      # The upload cap, as adapter-node wants it (https://svelte.dev/docs/kit/adapter-node).
+      BODY_SIZE_LIMIT: ${OPENPAPERS_MAX_UPLOAD_MB:-512}M
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+
+networks:
+  default: {}
+  # Docling, Tika and OpenProcessor are on Hearth's network; so are the callers of this API.
+  hearth:
+    name: ${OPENPAPERS_HEARTH_NETWORK:-run_openwebui_oi_net}
+    external: true
+
+volumes:
+  # Used unless OPENPAPERS_DATA_DIR names a host folder. `docker compose down -v` deletes it.
+  openpapers_pgdata:
+    name: openpapers_pgdata
+
+secrets:
+  db_password:
+    file: ${OPENPAPERS_SECRETS_DIR:-./secrets}/db_password

@@ -1,0 +1,7 @@
+# The api image's build context is the repository root: nothing goes in unless named here.
+*
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/openpapers/
+**/__pycache__
+**/*.pyc

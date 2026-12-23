@@ -1,0 +1,16 @@
+# The throw-away stack of the browser tests (scripts/e2e.sh), over docker-compose.yaml: its own
+# project and data, the web page on 127.0.0.1:5877, the API not published.
+name: openpapers-e2e
+
+services:
+  api:
+    ports: !reset []
+  web:
+    ports: !override ["127.0.0.1:5877:3000"]
+    environment:
+      ORIGIN: http://127.0.0.1:5877
+
+# Its own volume: the main file names the household's one.
+volumes:
+  openpapers_pgdata:
+    name: openpapers_e2e_pgdata
