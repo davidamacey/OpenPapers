@@ -13,6 +13,7 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, DateTime, Row, and_, exists, literal, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ..db.models import (
     AuditEvent,
@@ -57,15 +58,21 @@ def _in_feed() -> list[ColumnElement[bool]]:
     ]
 
 
-def _page(statement: Query, since: datetime | None, after: After | None, limit: int) -> Query:
+def _page(
+    statement: Query,
+    since: datetime | None,
+    after: After | None,
+    limit: int,
+    document: Any = Document,
+) -> Query:
     """Keyset on (``updated_at``, ``id``): ``ix_document_updated_at_id``."""
     if since is not None:
-        statement = statement.where(Document.updated_at >= since)
+        statement = statement.where(document.updated_at >= since)
     if after is not None:
         last = select(Document.id).where(Document.public_id == after.public_id).scalar_subquery()
         value = literal(after.updated_at, DateTime(timezone=True))
-        statement = statement.where(tuple_(Document.updated_at, Document.id) > tuple_(value, last))
-    return statement.order_by(Document.updated_at, Document.id).limit(limit)
+        statement = statement.where(tuple_(document.updated_at, document.id) > tuple_(value, last))
+    return statement.order_by(document.updated_at, document.id).limit(limit)
 
 
 def changes_statement(since: datetime | None, after: After | None, limit: int) -> Query:
@@ -80,23 +87,29 @@ def removed_statement(since: datetime | None, after: After | None, limit: int) -
     One was the household's when it still says so, or when the audit log holds the change that
     narrowed it, or the e-mail it is attached to, to ``private``
     (``ix_audit_event_document_id_at``). A document that was never shared is not named.
+
+    "Not in the feed" is a look at the same row (``pk_document``) rather than the feed's tests
+    negated in place: negated, their looks sit under an OR, where the planner reads them whole
+    (every row the family reads) to hash them.
     """
+    gone = aliased(Document, name="gone")
     narrowed = exists(
         select(AuditEvent.id)
         .where(
             or_(
-                AuditEvent.document_id == Document.id,
-                AuditEvent.document_id == Document.parent_id,
+                AuditEvent.document_id == gone.id,
+                AuditEvent.document_id == gone.parent_id,
             ),
             AuditEvent.action == "unshare",
             AuditEvent.detail["visibility"].as_string() == "private",
         )
-        .correlate(Document)
+        .correlate(gone)
     )
-    statement = select(Document.public_id, Document.updated_at).where(
-        or_(Document.visibility.in_(_SHARED), narrowed), ~and_(*_in_feed())
+    in_feed = select(Document.id).where(Document.id == gone.id, *_in_feed()).correlate(gone)
+    statement = select(gone.public_id, gone.updated_at).where(
+        or_(gone.visibility.in_(_SHARED), narrowed), ~exists(in_feed)
     )
-    return _page(statement, since, after, limit)
+    return _page(statement, since, after, limit, gone)
 
 
 def asset_statement(public_id: UUID) -> Query:
