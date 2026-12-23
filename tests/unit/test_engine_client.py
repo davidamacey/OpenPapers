@@ -154,3 +154,22 @@ def test_sheet_asks_for_the_grid_of_a_blob(tmp_path: Path) -> None:
     assert result.derived == ["derived/x/r2/sheet.json"]
     assert json.loads(seen.read_text())[-4:] == ["--sha256", "ab" * 32, "--recipe", "2"]
     assert json.loads(seen.read_text())[0] == "sheet"
+
+
+def test_a_scan_names_the_file_types_and_an_empty_list_runs_nothing(tmp_path: Path) -> None:
+    seen = tmp_path / "argv.json"
+    entry = {"rel_path": "a.pdf", "size": 1, "mtime": 0, "sha256": "ab" * 32, "change": "new"}
+    program = _program(
+        tmp_path,
+        f"open({str(seen)!r}, 'w').write(json.dumps(sys.argv[1:]))\nprint({json.dumps(entry)!r})",
+    )
+    client = _client(program)
+
+    assert client.scan(tmp_path, tmp_path / "manifest", []) == []
+    assert not seen.exists()
+
+    found = client.scan(tmp_path, tmp_path / "manifest", {"pdf", "eml"})
+
+    assert [e.rel_path for e in found] == ["a.pdf"]
+    argv = json.loads(seen.read_text())
+    assert argv[argv.index("--include") + 1] == "eml,pdf"

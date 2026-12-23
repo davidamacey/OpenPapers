@@ -58,7 +58,8 @@ class SqlRecords:
     """:class:`Records` over ``repos``."""
 
     def __init__(self, sessions: sessionmaker[Session]) -> None:
-        self._sessions = sessions
+        # The folder and mail scans work on the same pool.
+        self.sessions = sessions
 
     def _do(
         self,
@@ -66,7 +67,7 @@ class SqlRecords:
         *args: Arguments.args,
         **kwargs: Arguments.kwargs,
     ) -> Answer:
-        with self._sessions.begin() as session:
+        with self.sessions.begin() as session:
             return statement(session, *args, **kwargs)
 
     def blob(self, blob_id: int) -> BlobFacts | None:

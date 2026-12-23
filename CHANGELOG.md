@@ -16,3 +16,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - Fake services for the browser tests, a benchmark step in the test wave, a check that the engine's
   schemas are current, and a scan of the pinned Gotenberg image.
 - Documentation pages for installing, using, the architecture and development.
+- Library folders indexed in place, a scanner folder, e-mail in over IMAP with filing rules, and
+  their admin page.

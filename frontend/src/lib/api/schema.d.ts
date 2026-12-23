@@ -548,10 +548,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List sources */
+        /**
+         * List Sources
+         * @description Every folder and mailbox.
+         */
         get: operations["list_sources"];
         put?: never;
-        /** Add source */
+        /**
+         * Add Source
+         * @description Add a folder below the mounted places.
+         */
         post: operations["add_source"];
         delete?: never;
         options?: never;
@@ -572,7 +578,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change source */
+        /**
+         * Change Source
+         * @description Switch a source on or off, or change the visibility of what it brings.
+         */
         patch: operations["change_source"];
         trace?: never;
     };
@@ -585,7 +594,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Scan source */
+        /**
+         * Scan Source
+         * @description Ask the worker to scan or poll now.
+         */
         post: operations["scan_source"];
         delete?: never;
         options?: never;
@@ -1359,6 +1371,80 @@ export interface components {
         SheetGrid: {
             /** Sheets */
             sheets: components["schemas"]["Sheet"][];
+        };
+        /**
+         * Source
+         * @description One folder or mailbox.
+         */
+        Source: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "library" | "scanner" | "mail";
+            /** Last Scan At */
+            last_scan_at: string | null;
+            /** Name */
+            name: string;
+            /** Refused */
+            refused: number;
+            /** Root */
+            root: string | null;
+            /** Scan State */
+            scan_state: string | null;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "family" | "household";
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * SourceChange
+         * @description What can be changed; the name ties a source to its declaration.
+         */
+        SourceChange: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Visibility */
+            visibility?: ("private" | "family" | "household") | null;
+        };
+        /**
+         * SourceIn
+         * @description A folder to add. Mailboxes are declared in ``config/mail.yaml``.
+         */
+        SourceIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "library" | "scanner";
+            /** Name */
+            name: string;
+            /** Root */
+            root: string;
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility: "private" | "family" | "household";
+        };
+        /**
+         * SourceList
+         * @description Every source.
+         */
+        SourceList: {
+            /** Items */
+            items: components["schemas"]["Source"][];
         };
         /**
          * StageCount
@@ -2745,7 +2831,9 @@ export interface operations {
     list_sources: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2757,11 +2845,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SourceList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2774,23 +2871,38 @@ export interface operations {
     add_source: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Source"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2803,14 +2915,64 @@ export interface operations {
     change_source: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Source"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    scan_source: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                source_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2827,28 +2989,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-        };
-    };
-    scan_source: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };

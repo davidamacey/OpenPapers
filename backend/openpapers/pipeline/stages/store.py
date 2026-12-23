@@ -18,6 +18,10 @@ def consume(context: Context, blob: BlobFacts, staging_name: str) -> None:
     success."""
     upload = context.paths.staging(staging_name)
     if upload.exists():
+        # A link to a library file is not a copy: the upload's bytes take its place.
+        placed = context.paths.blob(blob.hex)
+        if placed.is_symlink():
+            placed.unlink()
         stored = context.engine.store(upload)
         if stored.sha256 != blob.hex:
             raise Permanent("hash_mismatch")

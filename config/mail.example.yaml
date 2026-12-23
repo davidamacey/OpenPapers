@@ -1,0 +1,20 @@
+# Mail folders read over IMAP (TLS). Copy to config/mail.yaml (git-ignored). The password is never
+# written here: put it into secrets/<secret> (mode 600). Nothing is changed or deleted on the server.
+accounts:
+  - name: Household mail
+    owner: alex
+    host: imap.example.com
+    port: 993
+    username: alex@example.com
+    # A file name in the secrets folder; it must start with imap_.
+    secret: imap_household
+    folder: INBOX
+    visibility: private
+    # With rules, only a message that a rule matches is imported; with none, every message is.
+    # Each condition is a part of the header, in any letter case. Tags add up.
+    rules:
+      - from: billing@example.com
+        tags: [invoices]
+        visibility: family
+      - subject: statement
+        tags: [bank]

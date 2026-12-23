@@ -26,3 +26,5 @@ ocrmypdf==17.15.1
 zstandard==0.26.0
 # Sanitises e-mail HTML before the API sends it (https://nh3.readthedocs.io/).
 nh3==0.3.8
+# E-mail in over IMAP (https://github.com/ikvk/imap_tools).
+imap-tools==1.17.2

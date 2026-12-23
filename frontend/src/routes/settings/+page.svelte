@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import Page from '#lib/components/Page.svelte';
-  import { dayOf } from '#lib/words.ts';
 
   let { data, form } = $props();
 </script>
@@ -14,18 +14,7 @@
     <button class="chip primary">Save</button>
   </form>
 
-  {#if data.sources}
-    <ul class="grid">
-      {#each data.sources.items as source (source.id)}
-        <li class="panel stack">
-          <strong>{source.name}</strong>
-          <span class="soft">{source.kind} {dayOf(source.last_scan_at)}</span>
-          <form method="POST" action="?/scan">
-            <input type="hidden" name="id" value={source.id} />
-            <button class="chip">Scan now</button>
-          </form>
-        </li>
-      {/each}
-    </ul>
+  {#if data.admin}
+    <p class="row"><a class="chip" href={resolve('/settings/sources')}>Folders and mail</a></p>
   {/if}
 </Page>

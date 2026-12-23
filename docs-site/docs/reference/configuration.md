@@ -23,6 +23,7 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 | --- | --- | --- | --- |
 | `OPENPAPERS_STORE_DIR` | `/mnt/nas/appdata/openpapers/store` | path | Host folder of the document store (originals and derived files). It, its staging/ folder and a backups/ folder beside it (the nightly database dumps) must exist. In the containers it is /store. |
 | `OPENPAPERS_LIBRARIES_CONFIG` | `config/libraries.yaml` | path | File that lists the folders indexed in place. |
+| `OPENPAPERS_MAIL_CONFIG` | `config/mail.yaml` | path | File that lists the mail folders read over IMAP. |
 | `OPENPAPERS_DATA_DIR` | empty | text | Host folder for the Postgres data. Empty: the Docker named volume openpapers_pgdata. |
 | `OPENPAPERS_MODELS_DIR` | `/mnt/nas/ai/models/opensuite` | path | Host folder with the embedding weights, mounted read-only. OpenSuite uses the same folder. |
 | `OPENPAPERS_SECRETS_DIR` | `./secrets` | text | Host folder with the secret files, mounted read-only. |

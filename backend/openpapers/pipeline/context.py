@@ -110,6 +110,19 @@ class Context:
     layout_slot: Callable[[], AbstractContextManager[None]] = nullcontext
 
 
+def engine_client(settings: Settings) -> EngineClient:
+    """``papers-engine`` under the limits of the settings (plan section 10.2)."""
+    return EngineClient(
+        settings.store_dir,
+        Limits(
+            timeout_s=settings.engine_timeout_s,
+            memory_mb=settings.engine_memory_mb,
+            max_pages=settings.max_pages,
+            max_upload_mb=settings.max_upload_mb,
+        ),
+    )
+
+
 def build_context(settings: Settings, enqueue: Enqueue) -> Context:
     """The real dependencies. The model and the tokenizer load on first use."""
     database = create_engine(
@@ -166,15 +179,7 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
     return Context(
         records=SqlRecords(sessions),
         paths=StorePaths(Path(settings.store_dir)),
-        engine=EngineClient(
-            settings.store_dir,
-            Limits(
-                timeout_s=settings.engine_timeout_s,
-                memory_mb=settings.engine_memory_mb,
-                max_pages=settings.max_pages,
-                max_upload_mb=settings.max_upload_mb,
-            ),
-        ),
+        engine=engine_client(settings),
         gotenberg=GotenbergClient(
             settings.gotenberg_url,
             password=password.get_secret_value() if password else None,

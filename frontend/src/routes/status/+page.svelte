@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import Page from '#lib/components/Page.svelte';
   import { STAGE, STAGE_STATE } from '#lib/words.ts';
 
@@ -23,18 +22,22 @@
       </section>
       <section class="panel stack">
         <h2>Failures</h2>
-        {#each data.data.failures as failure, index (index)}
-          <p>
-            {#if failure.document_id}
-              <a href={resolve('/d/[id]', { id: failure.document_id })}>{failure.title}</a>
+        <table>
+          <tbody>
+            {#each data.data.failures as failure (`${failure.stage}:${failure.error_code}`)}
+              <tr>
+                <th>{STAGE[failure.stage]}</th>
+                <td class="problem">{failure.error_code ?? 'unknown'}</td>
+                <td>{failure.count}</td>
+              </tr>
             {:else}
-              {failure.title}
-            {/if}
-            <span class="problem">{failure.error_code}</span>
-          </p>
-        {:else}
-          <p>No failures.</p>
-        {/each}
+              <tr><td>No failures.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+        {#if data.data.waiting_gpu}
+          <p>{data.data.waiting_gpu} waiting for the graphics card.</p>
+        {/if}
       </section>
     </div>
   {/if}
@@ -58,9 +61,6 @@
 
   td {
     padding-right: 1rem;
-  }
-
-  a {
-    color: var(--accent);
+    overflow-wrap: anywhere;
   }
 </style>

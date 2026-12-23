@@ -31,6 +31,16 @@ MAINTENANCE = {
     "drop_failed_uploads": crontab(hour=4, minute=0),
 }
 MAINTENANCE_EXPIRES_S = 3600
+# The sources (plan 10.4): their queues, and how often the two that are not settings run.
+SOURCE_QUEUES = {
+    "scan_libraries": "ingest",
+    "scan_source": "ingest",
+    "ingest_folders": "ingest",
+    "poll_mail": "mail",
+}
+# The scanner folder and this minute's share of the library backfill.
+INGEST_EVERY_S = 60
+POLL_MAIL_EVERY_S = 300
 # Longer than any task's hard limit and any retry countdown, or Redis hands it out twice.
 VISIBILITY_TIMEOUT_S = int(max(TIME_LIMITS.values()).total_seconds()) + 3600
 
@@ -53,6 +63,16 @@ def _configuration() -> dict[str, Any]:
         }
         for name, when in MAINTENANCE.items()
     }
+    every = {
+        "scan_libraries": settings.scan_interval_s,
+        "ingest_folders": INGEST_EVERY_S,
+        "poll_mail": POLL_MAIL_EVERY_S,
+    }
+    routes |= {f"{TASKS}.{name}": {"queue": queue} for name, queue in SOURCE_QUEUES.items()}
+    sources = {
+        name: {"task": f"{TASKS}.{name}", "schedule": s, "options": {"expires": s}}
+        for name, s in every.items()
+    }
     return {
         "broker_url": settings.redis_url,
         "worker_concurrency": settings.worker_cpus,
@@ -70,6 +90,7 @@ def _configuration() -> dict[str, Any]:
                 "options": {"expires": RESUME_EVERY_S},
             },
             **upkeep,
+            **sources,
         },
     }
 
