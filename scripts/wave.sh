@@ -54,6 +54,7 @@ step_bench() (
     eval "$(scripts/db_stack.sh env)"
     timeout 7200 systemd-run --user --scope --quiet -p MemoryMax=16G \
         nice -n 19 .venv/bin/python scripts/bench_search.py --chunks 2000000
+    timeout 700 scripts/fetch_pdfium.sh "$root/.claude/tmp/pdfium"
     timeout 3600 scripts/bench_engine.sh
 )
 

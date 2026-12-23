@@ -329,19 +329,14 @@ repos:
         pass_filenames: false
         files: ^engine/
         stages: [pre-push]
-      # `papers-engine schema` writes contracts/engine/ under the folder it runs in: it runs in a
-      # temporary one, so nothing in the tree changes, and a command that writes nothing fails.
+      # The schema and the models generated from it, written to a temporary folder and compared: nothing
+      # in the tree changes, and a command that writes nothing fails.
       - id: engine-schema-current
-        name: contracts/engine/ matches what the engine writes
-        entry: >-
-          bash -c 'set -e; root="$PWD"; export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/.claude/tmp/target}";
-          (cd engine && cargo build --locked --quiet -p papers_cli);
-          out="$(mktemp -d)"; trap "rm -rf \"$out\"" EXIT;
-          (cd "$out" && "$CARGO_TARGET_DIR/debug/papers-engine" schema > /dev/null);
-          diff -r "$out/contracts/engine" "$root/contracts/engine"'
+        name: the engine's schema and Python models match what the engine writes
+        entry: scripts/engine_schema.sh --check
         language: system
         pass_filenames: false
-        files: ^(engine/|contracts/engine/)
+        files: ^(engine/|contracts/engine/|backend/openpapers/clients/engine_models\.py$)
       - id: cargo-deny-advisories
         name: cargo deny advisories (needs the network)
         entry: bash -c 'cd engine && exec cargo deny check advisories'
