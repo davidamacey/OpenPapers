@@ -8,11 +8,10 @@ from typing import Any
 
 from sqlalchemy import CompoundSelect, Delete, Insert, Row, and_, delete, insert, or_, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from ..db.models import DocReader, Document, Person, Share, Team, TeamMember
 from . import Query
-from .documents import subtree_statement
+from .documents import lineage, subtree_statement
 
 # Which teams a visibility opens a document to.
 _FAMILY = and_(Document.visibility == "family", Team.key == "family")
@@ -53,26 +52,15 @@ def reader_statements(document_ids: Sequence[int] | Query) -> tuple[Delete, Inse
         .join(TeamMember, TeamMember.team_id == Team.id)
         .where(Document.id.in_(document_ids))
     )
-    # Each document with itself and every e-mail it was attached to, up the ``parent_id`` chain.
-    lineage = (
-        select(Document.id.label("document_id"), Document.id.label("holder_id"), Document.parent_id)
-        .where(Document.id.in_(document_ids))
-        .cte("lineage", recursive=True)
-    )
-    above = aliased(Document, name="above")
-    lineage = lineage.union_all(
-        select(lineage.c.document_id, above.id, above.parent_id).join(
-            above, above.id == lineage.c.parent_id
-        )
-    )
+    chain = lineage(Document.id.in_(document_ids))
     shared_people = (
-        select(lineage.c.document_id, Share.person_id)
-        .join(Share, Share.document_id == lineage.c.holder_id)
+        select(chain.c.document_id, Share.person_id)
+        .join(Share, Share.document_id == chain.c.holder_id)
         .where(Share.person_id.is_not(None))
     )
     shared_teams = (
-        select(lineage.c.document_id, TeamMember.person_id)
-        .join(Share, Share.document_id == lineage.c.holder_id)
+        select(chain.c.document_id, TeamMember.person_id)
+        .join(Share, Share.document_id == chain.c.holder_id)
         .join(TeamMember, TeamMember.team_id == Share.team_id)
     )
     wanted: CompoundSelect[*tuple[Any, ...]] = union(

@@ -166,3 +166,16 @@ def test_the_people_queries_read_only_the_household(engine: Engine) -> None:
         nodes = explain(engine, statement)
 
         assert {n.get("Relation Name") for n in nodes} - {None} == {"person"}
+
+
+def test_what_is_shared_with_a_person_is_found_through_the_shares(engine: Engine) -> None:
+    for statement, index in (
+        (documents.list_statement(2, ListFilter(scope="shared"), None, 21), "ix_share_person_id"),
+        (
+            documents.one_statement(
+                2, uuid.UUID(str(one(engine, "SELECT public_id FROM document WHERE id = 10")))
+            ),
+            "uq_share_document_id_person_id_team_id",
+        ),
+    ):
+        assert_served_by(explain(engine, statement), index, "ix_share_team_id")
