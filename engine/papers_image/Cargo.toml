@@ -14,6 +14,7 @@ image = { workspace = true, features = ["bmp", "gif", "jpeg", "png", "tiff", "we
 image_hasher = { workspace = true }
 libheif-rs = { workspace = true, features = ["v1_17"] }
 papers_core = { workspace = true }
+turbojpeg = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

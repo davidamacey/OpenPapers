@@ -11,7 +11,6 @@ use std::path::Path;
 
 use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{PixelType, ResizeOptions, Resizer};
-use image::codecs::jpeg::JpegEncoder;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageError, ImageReader, Limits, RgbImage};
 use image_hasher::{HashAlg, HasherConfig};
@@ -80,15 +79,24 @@ pub fn shrink_to_width(picture: &RgbImage, width: u32) -> Result<RgbImage> {
         .ok_or_else(|| EngineError::Internal("resize gave a short buffer".to_owned()))
 }
 
-/// Writes `picture` as a JPEG.
+/// Writes `picture` as a JPEG with 4:2:0 colour, encoded by libjpeg-turbo.
 ///
 /// # Errors
 ///
-/// An internal error when encoding or writing fails.
+/// An internal error when encoding fails, or an I/O error when writing.
 pub fn write_jpeg(picture: &RgbImage, out: &mut impl Write) -> Result<()> {
-    JpegEncoder::new_with_quality(out, JPEG_QUALITY)
-        .encode_image(picture)
-        .map_err(|error| EngineError::internal("write a JPEG", error))
+    let width = picture.width() as usize;
+    let source = turbojpeg::Image {
+        pixels: picture.as_raw().as_slice(),
+        width,
+        pitch: width * 3,
+        height: picture.height() as usize,
+        format: turbojpeg::PixelFormat::RGB,
+    };
+    let jpeg = turbojpeg::compress(source, i32::from(JPEG_QUALITY), turbojpeg::Subsamp::Sub2x2)
+        .map_err(|error| EngineError::internal("write a JPEG", error))?;
+    out.write_all(&jpeg)
+        .map_err(EngineError::io("write a JPEG"))
 }
 
 /// The 64-bit DCT perceptual hash (pHash) of `picture`, as the signed number the database column
