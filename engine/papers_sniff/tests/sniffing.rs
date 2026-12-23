@@ -44,6 +44,25 @@ mod tests {
     }
 
     #[test]
+    fn a_web_page_after_blank_lines_is_html_not_plain_text() -> Result<(), Box<dyn Error>> {
+        // Saved pages often start with empty lines (GovDocs1 000071.html, 000428.html).
+        let dir = tempfile::tempdir()?;
+        let page = dir.path().join("content");
+        fs::write(
+            &page,
+            b"\r\n\r\n\t\t<!DOCTYPE html>\r\n<html><body>Notice</body></html>",
+        )?;
+
+        let sniffed = sniff(&page)?;
+
+        assert_eq!(
+            (sniffed.format, sniffed.mime.as_str()),
+            (Format::Text, "text/html")
+        );
+        Ok(())
+    }
+
+    #[test]
     fn a_zip_bomb_and_a_cut_off_pdf_are_refused() {
         for (name, code) in [
             ("hostile/bomb.docx", RefusalCode::Bomb),

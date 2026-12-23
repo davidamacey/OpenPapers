@@ -7,6 +7,7 @@
 
 mod container;
 mod email;
+mod html;
 
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
@@ -104,6 +105,9 @@ pub fn sniff(path: &Path) -> Result<Sniffed> {
     }
     if email::looks_like_email(&head) {
         return Ok(Sniffed::new(Format::Eml, "message/rfc822", Container::None));
+    }
+    if html::looks_like_html(&head) {
+        return Ok(Sniffed::new(Format::Text, "text/html", Container::None));
     }
     by_file_format(path, Container::None)
 }
