@@ -48,3 +48,104 @@ body {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The shared pieces of glass (OpenSuite's PortalShell). */
+.panel {
+  background: var(--glass-strong);
+  border: 1px solid var(--edge);
+  border-radius: 1.25rem;
+  backdrop-filter: blur(16px);
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  background: var(--glass-strong);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  backdrop-filter: blur(16px);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.chip[aria-current],
+.chip[aria-pressed='true'],
+.chip.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.notice {
+  width: fit-content;
+  max-width: 100%;
+  margin: 1rem auto;
+  padding: 0.7rem 1.2rem;
+  text-align: center;
+}
+
+.problem {
+  color: var(--down);
+}
+
+.soft {
+  color: var(--soft);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.25rem;
+}
+
+.stack input:not([type='checkbox']),
+.stack select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid var(--edge);
+  border-radius: 0.85rem;
+  color: var(--text);
+  font: inherit;
+}
+
+.stack label {
+  font-weight: 600;
+}
+
+.stack option {
+  background: var(--base);
+}
+
+.narrow {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
