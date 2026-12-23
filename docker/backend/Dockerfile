@@ -8,16 +8,20 @@
 # file lists for development.
 FROM rust:1.100.0-slim-trixie@sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67 AS engine
 ENV RUSTUP_TOOLCHAIN=1.100.0
-# Debian removes old package versions; the base digest fixes the release.
+# cmake, make and nasm build the libjpeg-turbo that turbojpeg-sys carries; its licence texts are
+# taken from those sources. Debian removes old package versions; the base digest fixes the release.
 # hadolint ignore=DL3008
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libheif-dev pkg-config \
+    && apt-get install -y --no-install-recommends cmake libheif-dev make nasm pkg-config \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY engine/ ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked -p papers_cli \
-    && install -D target/release/papers-engine /out/papers-engine
+    && install -D target/release/papers-engine /out/papers-engine \
+    && version="$(sed -n '/^name = "turbojpeg-sys"$/{n;s/^version = "\(.*\)"$/\1/p;}' Cargo.lock)" \
+    && source="$(echo /usr/local/cargo/registry/src/*/turbojpeg-sys-"$version"/libjpeg-turbo)" \
+    && install -D -m 644 -t /out/licenses/libjpeg-turbo "$source/LICENSE.md" "$source/README.ijg"
 
 # PDFium, fetched and checksummed by the script that development and CI use.
 FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS pdfium
@@ -37,15 +41,24 @@ RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip uninstall -y pip
 
 FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS runtime
-# Ghostscript and Tesseract are what OCRmyPDF runs; libheif is linked by the engine. The upgrade
-# takes the Debian security fixes the pinned base predates. Then the package installer is removed.
+# The key that signs PostgreSQL's own apt repository (https://wiki.postgresql.org/wiki/Apt),
+# fingerprint B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8.
+ADD --chmod=644 --checksum=sha256:0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76 \
+    https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+# Ghostscript and Tesseract are what OCRmyPDF runs; libheif is linked by the engine; util-linux has
+# prlimit, which bounds the engine; pg_dump 18 makes the nightly backup of a PostgreSQL 18. The
+# upgrade takes the Debian security fixes the pinned base predates. Then the package installer is
+# removed.
 # Compose runs the app with the group of the secret files' owner (1000 by default). Celery takes a
 # group without an entry for a superuser's and warns at every start, so that one gets a name.
 # hadolint ignore=DL3008,DL3005
-RUN apt-get update \
+RUN echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
-        ghostscript libheif-plugin-libde265 libheif1 tesseract-ocr tesseract-ocr-eng \
+        ghostscript libheif-plugin-libde265 libheif1 postgresql-client-18 \
+        tesseract-ocr tesseract-ocr-eng util-linux \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip uninstall -y pip \
     && groupadd --gid 1000 owner \
@@ -55,6 +68,9 @@ COPY --from=build /opt/venv /opt/venv
 # The engine loads PDFium at run time from the system's library path; its licences stay beside it.
 COPY --from=pdfium /opt/pdfium /opt/pdfium
 COPY --from=engine /out/papers-engine /usr/local/bin/papers-engine
+# The notices of what the image ships (PDFium's are in /opt/pdfium).
+COPY --from=engine /out/licenses /usr/share/doc/openpapers/licenses
+COPY LICENSE NOTICE ATTRIBUTION.md /usr/share/doc/openpapers/
 # A library the engine or PDFium needs and the image lacks fails the build, not the first document.
 RUN ln -s /opt/pdfium/lib/libpdfium.so /usr/local/lib/libpdfium.so \
     && ldconfig \

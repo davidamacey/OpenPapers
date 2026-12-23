@@ -1,5 +1,8 @@
 # The api image's build context is the repository root: nothing goes in unless named here.
 *
+!ATTRIBUTION.md
+!LICENSE
+!NOTICE
 !backend/requirements.txt
 !backend/alembic.ini
 !backend/openpapers/
