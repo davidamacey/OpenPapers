@@ -18,3 +18,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - Documentation pages for installing, using, the architecture and development.
 - Library folders indexed in place, a scanner folder, e-mail in over IMAP with filing rules, and
   their admin page.
+- Tags and tag rules (any, all, exact, regex, fuzzy), tags at upload and on a document, tag and year
+  filters in the library, document dates read from the text, and a page of documents that look alike
+  with "newer version of".

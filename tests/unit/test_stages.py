@@ -17,6 +17,7 @@ from typing import Any, cast
 
 import pytest
 from api_harness import FakeRedis
+from catalogue_fakes import MemoryCatalogue
 from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
 from ocrmypdf.exceptions import ExitCode
 from redis import Redis
@@ -303,6 +304,7 @@ def _context(
 ) -> Context:
     return Context(
         records=records,
+        catalogue=MemoryCatalogue(),
         paths=StorePaths(tmp_path),
         engine=engine,
         gotenberg=FakeGotenberg(),
@@ -359,11 +361,11 @@ def test_a_blob_goes_from_pages_to_ready_and_its_documents_are_touched_once(
     queued = Queue()
     context = _context(tmp_path, records, FakeEngine(), queued)
     _geometry(context.paths)
-    for stage in ("analyze", "chunk", "embed"):
+    for stage in ("analyze", "chunk", "classify", "embed"):
         runner.run_stage(context, 1, stage)
     runner.run_stage(context, 1, "embed")
 
-    assert queued[:2] == [("chunk", 1), ("embed", 1)]
+    assert queued[:3] == [("chunk", 1), ("classify", 1), ("embed", 1)]
     assert records.page_rows[1][0] == PageRow(1, 600.0, 800.0, 0, "pdf", "not_needed", -1)
     assert [row.text for row in records.chunk_rows[1]] == ["The boiler was serviced."]
     assert list(records.vectors) == [1]

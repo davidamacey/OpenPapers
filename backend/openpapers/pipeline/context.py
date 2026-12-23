@@ -27,6 +27,7 @@ from ..db.session import database_url
 from ..ocr_plugin import run_ocr
 from ..repos import blobs
 from ..settings import Settings
+from .catalogue import Catalogue, SqlCatalogue
 from .embedder import Embedder, load_tokenizer
 from .paths import StorePaths
 from .records import Records, SqlRecords
@@ -94,6 +95,7 @@ class Context:
     """The pipeline's dependencies."""
 
     records: Records
+    catalogue: Catalogue
     paths: StorePaths
     engine: Engine
     gotenberg: Converter
@@ -102,6 +104,7 @@ class Context:
     tokenizer: Callable[[], BaseTokenizer]
     embedder: Callable[[], Embedder]
     enqueue: Enqueue
+    date_order: str = "MDY"
     ocr: OcrBackend = run_ocr
     ocr_fallback: OcrBackend = run_ocr
     # None: ``ocr`` needs no graphics card, so nothing is waited for.
@@ -176,8 +179,10 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
     def embedder() -> Embedder:
         return embedding_backend(settings)
 
+    sessions = sessionmaker(database, expire_on_commit=False)
     return Context(
         records=SqlRecords(sessions),
+        catalogue=SqlCatalogue(sessions),
         paths=StorePaths(Path(settings.store_dir)),
         engine=engine_client(settings),
         gotenberg=GotenbergClient(
@@ -190,6 +195,7 @@ def build_context(settings: Settings, enqueue: Enqueue) -> Context:
         tokenizer=tokenizer,
         embedder=embedder,
         enqueue=enqueue,
+        date_order=settings.date_order,
         layout_slot=layout_slot,
         ocr=ocr_backend(settings),
         ocr_gate=gate,

@@ -513,10 +513,72 @@
         "title": "DocumentRef",
         "type": "object"
       },
+      "DocumentTagsIn": {
+        "description": "The tags a document is to have, instead of those it has.",
+        "properties": {
+          "tag_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tag Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tag_ids"
+        ],
+        "title": "DocumentTagsIn",
+        "type": "object"
+      },
       "DoneEvent": {
         "description": "The answer is complete.",
         "properties": {},
         "title": "DoneEvent",
+        "type": "object"
+      },
+      "Duplicate": {
+        "description": "Two documents that look alike.",
+        "properties": {
+          "can_resolve": {
+            "title": "Can Resolve",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "duplicate",
+              "version",
+              "related"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "newer": {
+            "$ref": "#/components/schemas/PairSide"
+          },
+          "older": {
+            "$ref": "#/components/schemas/PairSide"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "score",
+          "older",
+          "newer",
+          "can_resolve"
+        ],
+        "title": "Duplicate",
         "type": "object"
       },
       "DuplicateBody": {
@@ -558,6 +620,35 @@
           "message"
         ],
         "title": "DuplicateBody",
+        "type": "object"
+      },
+      "DuplicateList": {
+        "description": "A page of pairs, newest found first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Duplicate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DuplicateList",
         "type": "object"
       },
       "Email": {
@@ -944,6 +1035,45 @@
           "next_cursor"
         ],
         "title": "PageList",
+        "type": "object"
+      },
+      "PairSide": {
+        "description": "One document of a pair.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "doc_date",
+          "added_at"
+        ],
+        "title": "PairSide",
         "type": "object"
       },
       "PersonRef": {
@@ -1695,6 +1825,275 @@
         "title": "Status",
         "type": "object"
       },
+      "Tag": {
+        "description": "A label.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colour"
+        ],
+        "title": "Tag",
+        "type": "object"
+      },
+      "TagChange": {
+        "description": "What may be changed; a field left out stays. ``colour: null`` removes the colour.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "TagChange",
+        "type": "object"
+      },
+      "TagIn": {
+        "description": "A new tag.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TagIn",
+        "type": "object"
+      },
+      "TagList": {
+        "description": "Every tag, by name; a household holds few.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TagList",
+        "type": "object"
+      },
+      "TagRule": {
+        "description": "Words that set a tag on the documents that hold them.",
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "any",
+              "all",
+              "exact",
+              "regex",
+              "fuzzy"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "match": {
+            "title": "Match",
+            "type": "string"
+          },
+          "tag_id": {
+            "format": "uuid",
+            "title": "Tag Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "match",
+          "algorithm",
+          "tag_id",
+          "enabled"
+        ],
+        "title": "TagRule",
+        "type": "object"
+      },
+      "TagRuleChange": {
+        "description": "What may be changed; a field left out stays.",
+        "properties": {
+          "algorithm": {
+            "anyOf": [
+              {
+                "enum": [
+                  "any",
+                  "all",
+                  "exact",
+                  "regex",
+                  "fuzzy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Algorithm"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match"
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag Id"
+          }
+        },
+        "title": "TagRuleChange",
+        "type": "object"
+      },
+      "TagRuleIn": {
+        "description": "A new rule.",
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "any",
+              "all",
+              "exact",
+              "regex",
+              "fuzzy"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "match": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Match",
+            "type": "string"
+          },
+          "tag_id": {
+            "format": "uuid",
+            "title": "Tag Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match",
+          "algorithm",
+          "tag_id"
+        ],
+        "title": "TagRuleIn",
+        "type": "object"
+      },
+      "TagRuleList": {
+        "description": "Every rule, in the order made.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TagRule"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TagRuleList",
+        "type": "object"
+      },
       "UploadResult": {
         "description": "An accepted file and how far its processing is.",
         "properties": {
@@ -1800,6 +2199,23 @@
           "next_cursor"
         ],
         "title": "VersionList",
+        "type": "object"
+      },
+      "YearList": {
+        "description": "The years that hold documents, newest first.",
+        "properties": {
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years"
+        ],
+        "title": "YearList",
         "type": "object"
       }
     }
@@ -3209,6 +3625,142 @@
         ]
       }
     },
+    "/v1/documents/{document_id}/tags": {
+      "get": {
+        "description": "A document's tags.",
+        "operationId": "list_document_tags",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Document Tags",
+        "tags": [
+          "tags"
+        ]
+      },
+      "put": {
+        "description": "Replace a document's tags.",
+        "operationId": "set_document_tags",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentTagsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Set Document Tags",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
     "/v1/documents/{document_id}/versions": {
       "get": {
         "description": "The contents the document has held.",
@@ -3385,6 +3937,269 @@
         "summary": "Add Version",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/v1/duplicates": {
+      "get": {
+        "description": "Pairs of which the person reads both documents.",
+        "operationId": "list_duplicates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Duplicates",
+        "tags": [
+          "duplicates"
+        ]
+      }
+    },
+    "/v1/duplicates/{pair_id}/dismiss": {
+      "post": {
+        "description": "Keep both.",
+        "operationId": "dismiss_duplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pair_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pair Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Dismiss Duplicate",
+        "tags": [
+          "duplicates"
+        ]
+      }
+    },
+    "/v1/duplicates/{pair_id}/make-version": {
+      "post": {
+        "description": "Make the newer document a version of the older one.",
+        "operationId": "make_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pair_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pair Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Make Version",
+        "tags": [
+          "duplicates"
+        ]
+      }
+    },
+    "/v1/library/years": {
+      "get": {
+        "description": "The years that hold documents the person may read.",
+        "operationId": "list_library_years",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Library Years",
+        "tags": [
+          "tags"
         ]
       }
     },
@@ -4438,15 +5253,40 @@
     },
     "/v1/tag-rules": {
       "get": {
+        "description": "Every rule.",
         "operationId": "list_tag_rules",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TagRuleList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4459,21 +5299,56 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List tag rules",
+        "summary": "List Tag Rules",
         "tags": [
           "tags"
         ]
       },
       "post": {
+        "description": "Make a rule (admins).",
         "operationId": "add_tag_rule",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TagRule"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4486,7 +5361,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Add tag rule",
+        "summary": "Add Tag Rule",
         "tags": [
           "tags"
         ]
@@ -4494,15 +5369,43 @@
     },
     "/v1/tag-rules/{rule_id}": {
       "delete": {
+        "description": "Remove a rule (admins).",
         "operationId": "delete_tag_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4515,21 +5418,66 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Delete tag rule",
+        "summary": "Delete Tag Rule",
         "tags": [
           "tags"
         ]
       },
       "patch": {
+        "description": "Change a rule (admins).",
         "operationId": "change_tag_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagRuleChange"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TagRule"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4542,7 +5490,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Change tag rule",
+        "summary": "Change Tag Rule",
         "tags": [
           "tags"
         ]
@@ -4550,15 +5498,40 @@
     },
     "/v1/tags": {
       "get": {
+        "description": "Every tag.",
         "operationId": "list_tags",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TagList"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4571,21 +5544,56 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "List tags",
+        "summary": "List Tags",
         "tags": [
           "tags"
         ]
       },
       "post": {
+        "description": "Make a tag.",
         "operationId": "add_tag",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Tag"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4598,7 +5606,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Add tag",
+        "summary": "Add Tag",
         "tags": [
           "tags"
         ]
@@ -4606,15 +5614,43 @@
     },
     "/v1/tags/{tag_id}": {
       "delete": {
+        "description": "Remove a tag from everything (admins).",
         "operationId": "delete_tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tag Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4627,21 +5663,66 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Delete tag",
+        "summary": "Delete Tag",
         "tags": [
           "tags"
         ]
       },
       "patch": {
+        "description": "Rename or recolour a tag (admins).",
         "operationId": "change_tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tag Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagChange"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Tag"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client Error"
           },
           "503": {
             "content": {
@@ -4654,7 +5735,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Change tag",
+        "summary": "Change Tag",
         "tags": [
           "tags"
         ]
@@ -4662,7 +5743,7 @@
     },
     "/v1/uploads": {
       "post": {
-        "description": "Add one file; ``keep_both`` adds bytes the person already holds.",
+        "description": "Add one file; ``keep_both`` adds bytes the person already holds, ``tag`` tags it.",
         "operationId": "upload",
         "parameters": [
           {
@@ -4688,6 +5769,27 @@
               "default": false,
               "title": "Keep Both",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
             }
           },
           {

@@ -4,6 +4,12 @@
 import type { Box } from '#lib/viewer/boxes.ts';
 import type { components } from './schema';
 
+export type TagList = components['schemas']['TagList'];
+export type Tag = components['schemas']['Tag'];
+export type YearList = components['schemas']['YearList'];
+export type Duplicate = components['schemas']['Duplicate'];
+export type DuplicateList = components['schemas']['DuplicateList'];
+
 export type Visibility = 'private' | 'family' | 'household';
 export type BlobKind = 'pdf' | 'image' | 'office' | 'email' | 'text' | 'other';
 export type BlobState = 'new' | 'processing' | 'ready' | 'failed';

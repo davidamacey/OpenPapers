@@ -42,6 +42,19 @@ function start() {
 }
 
 describe('uploadFile', () => {
+  it('names every chosen tag', () => {
+    const xhr = new FakeXhr();
+
+    void uploadFile(
+      new File(['x'], 'a.pdf'),
+      { visibility: '', keepBoth: false, tags: ['one', 'two'] },
+      () => {},
+      () => xhr
+    );
+
+    expect(xhr.opened[1]).toBe('/v1/uploads?tag=one&tag=two');
+  });
+
   it('posts the file, with its choices in the query, and reports progress', async () => {
     const { xhr, seen, result } = start();
     expect(xhr.opened).toEqual(['POST', '/v1/uploads?visibility=family']);

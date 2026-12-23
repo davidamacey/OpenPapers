@@ -67,7 +67,7 @@ export async function readApi<T>(event: RequestEvent, path: string): Promise<Ans
 /** Make one change for a form action: the refusal is shown by the page. */
 export async function changeApi(
   event: Visitor,
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown
 ) {

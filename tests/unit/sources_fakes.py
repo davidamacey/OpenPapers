@@ -174,6 +174,7 @@ class Sources:
             max_pages=100,
             tokenizer=cast("Any", None),
             embedder=cast("Any", None),
+            catalogue=cast("Any", None),
             enqueue=lambda stage, blob_id, delay_s=0: self.queued.append((stage, blob_id)),
         )
         self.ingest = IngestContext(

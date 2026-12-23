@@ -51,7 +51,12 @@
         {/each}
       </div>
       {#if open === 'details'}
-        <DetailsPanel document={data.document} versions={data.versions?.items ?? []} />
+        <DetailsPanel
+          document={data.document}
+          versions={data.versions?.items ?? []}
+          tags={data.tags}
+          allTags={data.allTags}
+        />
       {:else if open === 'share' && data.shares}
         <SharePanel
           shares={data.shares}

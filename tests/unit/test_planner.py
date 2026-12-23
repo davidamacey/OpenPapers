@@ -28,10 +28,13 @@ def _walk(facts: Facts) -> tuple[list[str], list[str], str]:
 @pytest.mark.parametrize(
     ("facts", "expected"),
     [
-        (Facts("pdf", 3, 0, True), ["analyze", "layout", "chunk", "embed"]),
-        (Facts("pdf", 3, 1, True), ["analyze", "ocr", "layout", "chunk", "embed"]),
-        (Facts("office", 2, 0, True), ["analyze", "convert", "layout", "chunk", "embed"]),
-        (Facts("image", 1, 1, False), ["analyze", "ocr", "chunk", "embed"]),
+        (Facts("pdf", 3, 0, True), ["analyze", "layout", "chunk", "classify", "embed"]),
+        (Facts("pdf", 3, 1, True), ["analyze", "ocr", "layout", "chunk", "classify", "embed"]),
+        (
+            Facts("office", 2, 0, True),
+            ["analyze", "convert", "layout", "chunk", "classify", "embed"],
+        ),
+        (Facts("image", 1, 1, False), ["analyze", "ocr", "chunk", "classify", "embed"]),
         (Facts("other", 0, 0, True), ["analyze"]),
     ],
 )

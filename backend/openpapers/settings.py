@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     openprocessor_gpu: int = Field(default=0, ge=0)
     ocr_max_wait_h: float = Field(default=12.0, ge=0)
     gpu_lease_status_cmd: str = ""
+    # How a date like 03/04/2025 in a document is read.
+    date_order: Literal["MDY", "DMY"] = "MDY"
     scan_interval_s: int = Field(default=900, ge=60)
     backfill_docs_per_hour: int = Field(default=600, ge=1)
 

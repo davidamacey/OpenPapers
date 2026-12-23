@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from . import (
     ask,
     documents,
+    duplicates,
     files,
     links,
     pages,
@@ -36,6 +37,7 @@ ROUTERS: tuple[APIRouter, ...] = (
     links.router,
     public.router,
     tags.router,
+    duplicates.router,
     sources.router,
     suite.router,
     service.router,

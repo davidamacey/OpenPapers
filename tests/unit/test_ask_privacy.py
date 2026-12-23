@@ -107,6 +107,8 @@ def test_the_candidate_queries_of_ask_exclude_inside_the_database() -> None:
         assert "document.sensitive IS false" in sql
         assert "person.ask_enabled IS true" in sql
         assert "twin.sensitive IS true" in sql
+        # A twin kept from Ask by its tag keeps the shared content back as well.
+        assert "document_tag.document_id = twin.id" in sql
     for sql in _statements(for_ask=False):
         assert "person.ask_enabled IS true" not in sql
 

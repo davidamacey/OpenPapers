@@ -56,6 +56,8 @@ CHUNK_KINDS = ("text", "table", "caption", "email_header", "title")
 PERMISSIONS = ("view", "edit")
 RULE_ALGORITHMS = ("any", "all", "exact", "regex", "fuzzy")
 STAGES = ("store", "analyze", "convert", "ocr", "layout", "chunk", "embed", "classify")
+PAIR_KINDS = ("duplicate", "version", "related")
+PAIR_STATES = ("open", "dismissed", "accepted")
 STAGE_STATES = ("queued", "running", "done", "failed", "skipped", "waiting_gpu")
 AUDIT_ACTIONS = (
     "view",
@@ -343,6 +345,12 @@ class Page(Base):
         _one_of("ocr_state", OCR_STATES, "ocr_state"),
         UniqueConstraint("blob_id", "page_no"),
         Index("ix_page_ocr_pending", "id", postgresql_where=text("ocr_state = 'pending'")),
+        Index(
+            "ix_page_first_phash",
+            "phash",
+            "blob_id",
+            postgresql_where=text("page_no = 1 AND phash IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = _key()
@@ -485,6 +493,7 @@ class Tag(Base):
     __tablename__ = "tag"
 
     id: Mapped[int] = _small_key()
+    public_id: Mapped[uuid.UUID] = _public_id()
     name: Mapped[str] = mapped_column(unique=True)
     colour: Mapped[str | None]
 
@@ -510,10 +519,34 @@ class TagRule(Base):
     __table_args__ = (_one_of("algorithm", RULE_ALGORITHMS, "algorithm"),)
 
     id: Mapped[int] = _small_key()
+    public_id: Mapped[uuid.UUID] = _public_id()
     match: Mapped[str]
     algorithm: Mapped[str]
     tag_id: Mapped[int] = _fk("tag", ondelete="CASCADE")
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+
+
+class SimilarPair(Base):
+    """Two contents that look like one another, and what somebody made of that."""
+
+    __tablename__ = "similar_pair"
+    __table_args__ = (
+        _one_of("kind", PAIR_KINDS, "kind"),
+        _one_of("state", PAIR_STATES, "state"),
+        CheckConstraint("a_blob_id < b_blob_id", name="ordered"),
+        UniqueConstraint("a_blob_id", "b_blob_id"),
+        Index("ix_similar_pair_b_blob_id", "b_blob_id"),
+        Index("ix_similar_pair_open", text("id DESC"), postgresql_where=text("state = 'open'")),
+    )
+
+    id: Mapped[int] = _key()
+    public_id: Mapped[uuid.UUID] = _public_id()
+    a_blob_id: Mapped[int] = _fk("blob", ondelete="CASCADE")
+    b_blob_id: Mapped[int] = _fk("blob", ondelete="CASCADE")
+    score: Mapped[float] = mapped_column(Double)
+    kind: Mapped[str]
+    state: Mapped[str] = mapped_column(server_default="open")
+    created_at: Mapped[datetime] = _now()
 
 
 class ProcessingRun(Base):

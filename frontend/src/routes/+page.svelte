@@ -20,6 +20,16 @@
       filters={data.filters}
       groups={[
         { name: 'scope', label: 'Whose', options: options(SCOPE) },
+        {
+          name: 'tag',
+          label: 'Tags',
+          options: data.tags.map((tag) => ({ value: tag.name, label: tag.name }))
+        },
+        {
+          name: 'year',
+          label: 'Years',
+          options: data.years.map((year) => ({ value: String(year), label: String(year) }))
+        },
         { name: 'kind', label: 'Types', options: options(KIND) }
       ]}
     />

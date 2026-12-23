@@ -30,6 +30,7 @@ from sqlalchemy import (
     exists,
     func,
     literal,
+    or_,
     select,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -102,12 +103,12 @@ def _document_date() -> ColumnElement[date]:
     return func.coalesce(Document.doc_date, cast(Document.added_at, Date))
 
 
-def _tagged_sensitive() -> ColumnElement[bool]:
+def _tagged_sensitive(document: Any = Document) -> ColumnElement[bool]:
     return exists(
         select(DocumentTag.tag_id)
         .join(Tag, Tag.id == DocumentTag.tag_id)
-        .where(DocumentTag.document_id == Document.id, func.lower(Tag.name) == SENSITIVE_TAG)
-        .correlate(Document)
+        .where(DocumentTag.document_id == document.id, func.lower(Tag.name) == SENSITIVE_TAG)
+        .correlate(document)
     )
 
 
@@ -145,7 +146,7 @@ def _ask_clauses(person_id: int) -> list[ColumnElement[bool]]:
             )
             .where(
                 twin.current_blob_id == Document.current_blob_id,
-                twin.sensitive.is_(True),
+                or_(twin.sensitive.is_(True), _tagged_sensitive(twin)),
                 twin.deleted_at.is_(None),
             )
             .correlate(Document)

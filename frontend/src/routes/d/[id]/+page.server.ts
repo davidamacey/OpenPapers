@@ -5,6 +5,8 @@ import type {
   Email,
   PageList,
   ShareList,
+  Tag,
+  TagList,
   VersionList
 } from '#lib/api/types.ts';
 import { changeApi, readApi } from '#lib/server/api.ts';
@@ -23,7 +25,7 @@ export const load: PageServerLoad = async (event) => {
   const anchor = readAnchor(event.url.searchParams);
   const optional = async <T>(wanted: boolean, url: string) =>
     wanted ? (await readApi<T>(event, url)).data : null;
-  const [pages, versions, chunk, email, shares] = await Promise.all([
+  const [pages, versions, chunk, email, shares, tags, allTags] = await Promise.all([
     optional<PageList>(true, `${path}/pages`),
     optional<VersionList>(true, `${path}/versions`),
     optional<ChunkAnchor>(
@@ -31,9 +33,21 @@ export const load: PageServerLoad = async (event) => {
       `${path}/chunks/${encodeURIComponent(anchor.chunk ?? '')}`
     ),
     optional<Email>(document.data.kind === 'email', `${path}/email`),
-    optional<ShareList>(document.data.can_edit, `${path}/shares`)
+    optional<ShareList>(document.data.can_edit, `${path}/shares`),
+    optional<TagList>(true, `${path}/tags`),
+    optional<TagList>(document.data.can_edit, '/v1/tags')
   ]);
-  return { document: document.data, anchor, pages, versions, chunk, email, shares };
+  return {
+    document: document.data,
+    anchor,
+    pages,
+    versions,
+    chunk,
+    email,
+    shares,
+    tags: tags?.items ?? [],
+    allTags: allTags?.items ?? []
+  };
 };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
@@ -48,6 +62,17 @@ export const actions: Actions = {
       visibility: text(form, 'visibility') || undefined,
       sensitive: form.has('manage') ? form.has('sensitive') : undefined
     });
+  },
+  tags: async (event) => {
+    const form = await event.request.formData();
+    const chosen = form.getAll('tag').map(String);
+    const name = text(form, 'new_tag');
+    if (name) {
+      const made = await changeApi(event, 'POST', '/v1/tags', { name });
+      if (!('done' in made)) return made;
+      chosen.push((made.answer as Tag).id);
+    }
+    return changeApi(event, 'PUT', `${documentPath(event.params.id)}/tags`, { tag_ids: chosen });
   },
   delete: async (event) => {
     const result = await changeApi(event, 'DELETE', documentPath(event.params.id));
