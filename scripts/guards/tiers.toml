@@ -44,3 +44,10 @@ runs = "scripts/corpus_e2e.sh"
 needs = ["docker", "the GovDocs1 sample"]
 paths = ["tests/corpus/**"]
 markers = ["corpus"]
+
+[tier.web]
+description = "Pure logic of the web pages."
+runs = "cd frontend && npm test"
+needs = []
+paths = ["frontend/src/**/*.test.ts"]
+markers = []

@@ -1,0 +1,5 @@
+{
+  // Provenance: copied from OpenSuite's frontend/knip.jsonc (commit 4752f1a).
+  // SvelteKit reads src/env.ts by name; knip 6.57.0 does not know that yet.
+  "entry": ["src/env.ts"]
+}
