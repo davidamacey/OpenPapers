@@ -146,3 +146,13 @@ def test_the_lists_and_probes_of_an_index_are_read_from_its_options() -> None:
 
     assert (vector_index.lists_of(stored), vector_index.lists_of(None)) == (2000, 0)
     assert (vector_index.probes(2000), vector_index.probes(1)) == (20, 1)
+
+
+def test_the_worker_runs_as_many_tasks_as_it_has_cpus(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("OPENPAPERS_STORE_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENPAPERS_WORKER_CPUS", "3")
+    celery_app = importlib.import_module("openpapers.pipeline.celery_app")
+
+    assert celery_app._configuration()["worker_concurrency"] == 3

@@ -40,6 +40,7 @@ def stage_task(stage: str) -> str:
 
 
 def _configuration() -> dict[str, Any]:
+    settings = Settings()
     routes = {stage_task(stage): {"queue": queue} for stage, queue in QUEUES.items()}
     routes |= {RESUME_TASK: {"queue": "ingest"}}
     routes |= {f"{TASKS}.{name}": {"queue": "cpu"} for name in MAINTENANCE}
@@ -52,7 +53,8 @@ def _configuration() -> dict[str, Any]:
         for name, when in MAINTENANCE.items()
     }
     return {
-        "broker_url": Settings().redis_url,
+        "broker_url": settings.redis_url,
+        "worker_concurrency": settings.worker_cpus,
         "task_acks_late": True,
         "worker_prefetch_multiplier": 1,
         "task_ignore_result": True,

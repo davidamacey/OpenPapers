@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     # Processing
     max_upload_mb: int = Field(default=512, ge=1)
     max_pages: int = Field(default=3000, ge=1)
+    # Celery's --concurrency: documents the worker processes at once.
+    worker_cpus: int = Field(default=6, ge=1, le=64)
     engine_timeout_s: int = Field(default=300, ge=1)
     engine_memory_mb: int = Field(default=2048, ge=128)
     gotenberg_url: str = "http://gotenberg:3000"
