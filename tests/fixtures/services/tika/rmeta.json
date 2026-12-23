@@ -1,0 +1,10 @@
+[
+  {
+    "X-TIKA:content": "\nSynthetic text of the file.\n",
+    "Content-Type": "application/octet-stream"
+  },
+  {
+    "X-TIKA:content": "Synthetic embedded part.",
+    "Content-Type": "text/plain"
+  }
+]
