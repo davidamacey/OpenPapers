@@ -120,6 +120,8 @@ def _sweep(context: Context, upload: Path) -> None:
         return
     stored = records.runs(blob.id).get("store")
     if stored == "failed":
+        # Its time to be kept counts from now, not from when it arrived.
+        upload.touch()
         upload.rename(upload.with_suffix(".failed"))
     elif stored != "done":
         store_upload(context, blob.hex, upload.name)

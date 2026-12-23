@@ -472,6 +472,7 @@ def _create_access() -> None:
         _check("share_link", "expiry", "expires_at <= created_at + interval '90 days'"),
     )
     _index("ix_share_link_document_id", "share_link", ["document_id"])
+    _index("ix_share_link_expires_at", "share_link", ["expires_at"], where="revoked_at IS NULL")
     # Q-my-links.
     _index(
         "ix_share_link_created_by_created_at",

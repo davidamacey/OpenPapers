@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from celery import Celery
+from celery.schedules import crontab
 
 from ..settings import Settings
 from .planner import QUEUES, TIME_LIMITS
@@ -19,6 +20,16 @@ from .planner import QUEUES, TIME_LIMITS
 TASKS = "openpapers.pipeline.tasks"
 RESUME_TASK = f"{TASKS}.resume_pending"
 RESUME_EVERY_S = 60
+# The upkeep of plan 10.4 (``maintenance``), by name, and when each runs (UTC). Times of day and
+# not intervals: an interval starts again with every restart of beat
+# (https://docs.celeryq.dev/en/v5.7.0/userguide/periodic-tasks.html).
+MAINTENANCE = {
+    "expire_links": crontab(minute=17),
+    "prune_audit": crontab(hour=3, minute=5),
+    "resize_vector_index": crontab(hour=3, minute=30),
+    "drop_failed_uploads": crontab(hour=4, minute=0),
+}
+MAINTENANCE_EXPIRES_S = 3600
 # Longer than any task's hard limit and any retry countdown, or Redis hands it out twice.
 VISIBILITY_TIMEOUT_S = int(max(TIME_LIMITS.values()).total_seconds()) + 3600
 
@@ -29,10 +40,21 @@ def stage_task(stage: str) -> str:
 
 
 def _configuration() -> dict[str, Any]:
+    settings = Settings()
     routes = {stage_task(stage): {"queue": queue} for stage, queue in QUEUES.items()}
     routes |= {RESUME_TASK: {"queue": "ingest"}}
+    routes |= {f"{TASKS}.{name}": {"queue": "cpu"} for name in MAINTENANCE}
+    upkeep = {
+        name: {
+            "task": f"{TASKS}.{name}",
+            "schedule": when,
+            "options": {"expires": MAINTENANCE_EXPIRES_S},
+        }
+        for name, when in MAINTENANCE.items()
+    }
     return {
-        "broker_url": Settings().redis_url,
+        "broker_url": settings.redis_url,
+        "worker_concurrency": settings.worker_cpus,
         "task_acks_late": True,
         "worker_prefetch_multiplier": 1,
         "task_ignore_result": True,
@@ -45,7 +67,8 @@ def _configuration() -> dict[str, Any]:
                 "task": RESUME_TASK,
                 "schedule": RESUME_EVERY_S,
                 "options": {"expires": RESUME_EVERY_S},
-            }
+            },
+            **upkeep,
         },
     }
 

@@ -70,3 +70,27 @@ def test_shares_add_to_private(connection: Connection) -> None:
     )
 
     assert readers_after(connection, "private") == {"ann", "guest", "kim"}
+
+
+def test_a_share_of_an_email_reaches_the_attachments_below_it(connection: Connection) -> None:
+    for child_of in ("parent_id IS NULL", "parent_id IS NOT NULL"):
+        connection.exec_driver_sql(
+            "INSERT INTO document (owner_id, source_id, title, current_blob_id, parent_id) "
+            f"SELECT owner_id, source_id, title, current_blob_id, id FROM document WHERE {child_of}"
+        )
+    connection.exec_driver_sql(
+        "INSERT INTO share (document_id, person_id, permission) SELECT d.id, p.id, 'view' "
+        "FROM document d, person p WHERE p.display_name = 'guest' AND d.parent_id IS NULL"
+    )
+    ids = list(connection.execute(text("SELECT id FROM document")).scalars())
+
+    for statement in shares.reader_statements(ids):
+        connection.execute(statement)
+
+    reached = connection.execute(
+        text(
+            "SELECT count(*) FROM doc_reader r JOIN person p ON p.id = r.person_id "
+            "WHERE p.display_name = 'guest'"
+        )
+    )
+    assert (len(ids), reached.scalar_one()) == (3, 3)

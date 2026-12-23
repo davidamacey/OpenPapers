@@ -149,10 +149,15 @@ async def change_document(
     changed = {name: value for name, value in given.items() if getattr(row, name) != value}
     if changed:
         await documents.change(db, row.id, **changed)
+        # An e-mail's attachments go with it: who reads them, and whether Ask may see them.
+        inherited = {k: v for k, v in changed.items() if k in ("visibility", "sensitive")}
+        if inherited:
+            await documents.change_attachments(db, row.id, **inherited)
         if "visibility" in changed:
             await shares.recompute_readers(db, [row.id])
             if _REACH[changed["visibility"]] < _REACH[row.visibility]:
                 await links.revoke_all(db, row.id)
+                await links.revoke_all(db, documents.attachments_below(row.id))
             await audit.record(
                 db,
                 "share" if _REACH[changed["visibility"]] else "unshare",

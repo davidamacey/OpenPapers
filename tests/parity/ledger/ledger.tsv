@@ -1,2 +1,3 @@
 # Parity ledger: one row per deleted or renamed test. <test id><TAB><replacement id or reason>
 tests/db/test_query_plans_search.py::test_q_facet_tags_and_q_ask_enabled_scan_no_large_table	tests/db/test_query_plans_search.py::test_q_facet_tags_scans_no_large_table (the ask-enabled query is gone: the signed-in actor carries the flag)
+tests/unit/test_stages.py::test_the_search_embedder_embeds_a_query	tests/unit/test_stages.py::test_search_embeds_a_query_with_the_pipelines_embedder (embed_query is gone: search adds the model's prefix and calls embed)

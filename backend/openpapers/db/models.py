@@ -422,6 +422,9 @@ class ShareLink(Base):
     __table_args__ = (
         CheckConstraint("expires_at <= created_at + interval '90 days'", name="expiry"),
         Index("ix_share_link_document_id", "document_id"),
+        Index(
+            "ix_share_link_expires_at", "expires_at", postgresql_where=text("revoked_at IS NULL")
+        ),
         Index("ix_share_link_created_by_created_at", "created_by", text("created_at DESC")),
     )
 

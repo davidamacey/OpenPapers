@@ -6,12 +6,12 @@ Each method is one short transaction: none is held while a program or a service 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Concatenate, ParamSpec, Protocol, TypeVar
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from ..repos import blobs, chunks, processing
+from ..repos import audit, blobs, chunks, links, processing
 from .rows import AttachmentBlob, BlobFacts, ChunkRow, Outcome, PageRow, PendingChunk
 
 Arguments = ParamSpec("Arguments")
@@ -50,6 +50,8 @@ class Records(Protocol):
     def attachment_depth(self, blob_id: int, limit: int) -> int: ...
     def link_attachment(self, parent_blob_id: int, found: AttachmentBlob) -> int: ...
     def touch_documents(self, blob_id: int) -> None: ...
+    def expire_links(self) -> int: ...
+    def prune_audit(self, before: datetime, limit: int) -> int: ...
 
 
 class SqlRecords:
@@ -136,3 +138,9 @@ class SqlRecords:
 
     def touch_documents(self, blob_id: int) -> None:
         self._do(blobs.touch_documents, blob_id)
+
+    def expire_links(self) -> int:
+        return self._do(links.expire)
+
+    def prune_audit(self, before: datetime, limit: int) -> int:
+        return self._do(audit.prune, before, limit)

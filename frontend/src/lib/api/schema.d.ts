@@ -119,7 +119,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get email */
+        /**
+         * Get Email
+         * @description An e-mail's headers, sanitised body and attachments.
+         */
         get: operations["get_email"];
         put?: never;
         post?: never;
@@ -577,7 +580,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Pipeline status */
+        /**
+         * Pipeline Status
+         * @description What the pipeline is doing: counts and error codes.
+         */
         get: operations["pipeline_status"];
         put?: never;
         post?: never;
@@ -759,6 +765,23 @@ export interface components {
             filters?: components["schemas"]["SearchFilters"];
             /** Q */
             q: string;
+        };
+        /**
+         * Attachment
+         * @description An attached file: a document of its own.
+         */
+        Attachment: {
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mime */
+            mime: string;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /**
          * CitationsEvent
@@ -972,6 +995,20 @@ export interface components {
             message: string;
         };
         /**
+         * Email
+         * @description An e-mail. ``body_html`` is sanitised; ``body_text`` is the same body without markup.
+         */
+        Email: {
+            /** Attachments */
+            attachments: components["schemas"]["Attachment"][];
+            /** Body Html */
+            body_html: string | null;
+            /** Body Text */
+            body_text: string;
+            /** Headers */
+            headers: components["schemas"]["Header"][];
+        };
+        /**
          * ErrorBody
          * @description What every refused request answers.
          */
@@ -1020,6 +1057,31 @@ export interface components {
             tag: components["schemas"]["FacetValue"][];
             /** Year */
             year: components["schemas"]["FacetValue"][];
+        };
+        /**
+         * Failure
+         * @description Failed runs of one stage with one code.
+         */
+        Failure: {
+            /** Count */
+            count: number;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "store" | "analyze" | "convert" | "ocr" | "layout" | "chunk" | "embed" | "classify";
+        };
+        /**
+         * Header
+         * @description One header line, ready to show.
+         */
+        Header: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
         };
         /**
          * Health
@@ -1255,6 +1317,24 @@ export interface components {
             people: components["schemas"]["PersonRef"][];
         };
         /**
+         * StageCount
+         * @description Runs of one stage in one state that are not done.
+         */
+        StageCount: {
+            /** Count */
+            count: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "store" | "analyze" | "convert" | "ocr" | "layout" | "chunk" | "embed" | "classify";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done" | "failed" | "skipped" | "waiting_gpu";
+        };
+        /**
          * StageInfo
          * @description One stage of the processing.
          */
@@ -1271,6 +1351,18 @@ export interface components {
              * @enum {string}
              */
             state: "queued" | "running" | "done" | "failed" | "skipped" | "waiting_gpu";
+        };
+        /**
+         * Status
+         * @description What the pipeline is doing.
+         */
+        Status: {
+            /** Counts */
+            counts: components["schemas"]["StageCount"][];
+            /** Failures */
+            failures: components["schemas"]["Failure"][];
+            /** Waiting Gpu */
+            waiting_gpu: number;
         };
         /**
          * UploadResult
@@ -1605,8 +1697,12 @@ export interface operations {
     get_email: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1617,11 +1713,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Email"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2670,7 +2775,9 @@ export interface operations {
     pipeline_status: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2682,11 +2789,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Status"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };

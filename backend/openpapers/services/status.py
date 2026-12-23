@@ -38,7 +38,7 @@ class Failure:
 class PipelineStatus:
     """The answer of ``GET /v1/status``."""
 
-    open: list[StageCount]
+    counts: list[StageCount]
     failures: list[Failure]
     waiting_gpu: int
 
@@ -46,7 +46,7 @@ class PipelineStatus:
 def _status(session: Session) -> PipelineStatus:
     counts = [StageCount(*row) for row in processing.open_counts(session)]
     return PipelineStatus(
-        open=counts,
+        counts=counts,
         failures=[Failure(*row) for row in processing.failure_counts(session)],
         waiting_gpu=sum(c.count for c in counts if c.state == "waiting_gpu"),
     )

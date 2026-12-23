@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
 from ..repos.search import SqlSearchRepo
 from ..schemas.search import SearchOut, SearchParams
@@ -14,9 +14,10 @@ from .deps import REFUSALS, Db, Me, Store
 router = APIRouter(prefix="/v1", tags=["search"], responses=REFUSALS)
 
 
-def query_vectors() -> Vectors | None:
+def query_vectors(request: Request) -> Vectors | None:
     """The process's query embedder. None: search is by words only."""
-    return None
+    vectors: Vectors | None = request.app.state.vectors
+    return vectors
 
 
 def search_repo(db: Db) -> SearchRepo:

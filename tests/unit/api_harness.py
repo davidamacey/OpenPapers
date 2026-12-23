@@ -123,6 +123,9 @@ class SyncSession:
     async def execute(self, statement: Any) -> Any:
         return self._session.execute(statement)
 
+    async def run_sync(self, run: Any) -> Any:
+        return run(self._session)
+
     async def commit(self) -> None:
         self._session.commit()
 
@@ -174,6 +177,8 @@ class Harness:
             store_dir=store,
             session_secret="session-secret",
             cursor_secret="cursor-secret",
+            # Never the weights of the host that runs the tests.
+            models_dir=store / "no-models",
             **settings,
         )
 

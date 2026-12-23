@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -220,6 +221,24 @@ async def get(
     return (await session.execute(statement)).first()
 
 
+def attachments_statement(person_id: int, parent_id: int, limit: int) -> Query:
+    """An e-mail's attachment documents the person may read (``ix_document_parent_id``)."""
+    return (
+        _readable(person_id, Document.public_id, Document.title, Blob.mime, Blob.size_bytes)
+        .where(Document.parent_id == parent_id, Document.deleted_at.is_(None))
+        .order_by(Document.id)
+        .limit(limit)
+    )
+
+
+async def attachments(
+    session: AsyncSession, person_id: int, parent_id: int, limit: int
+) -> list[Row[Any]]:
+    """The documents made from an e-mail's attachments."""
+    statement = attachments_statement(person_id, parent_id, limit)
+    return list((await session.execute(statement)).all())
+
+
 def versions_statement(document_id: int, before: int | None, limit: int) -> Query:
     """Q-versions: newest first (``uq_document_version_document_id_version_no``)."""
     statement = (
@@ -278,7 +297,7 @@ async def stages(session: AsyncSession, blob_id: int) -> list[Row[Any]]:
 
 def blob_statement(sha256: bytes) -> Query:
     """Q-dedupe (``uq_blob_sha256``); the lock makes two uploads of one file take turns."""
-    return select(Blob.id, Blob.state).where(Blob.sha256 == sha256).with_for_update()
+    return select(Blob.id, Blob.state, Blob.kind).where(Blob.sha256 == sha256).with_for_update()
 
 
 async def ensure_blob(session: AsyncSession, sha256: bytes, size_bytes: int) -> Row[Any]:
@@ -363,6 +382,32 @@ async def change(session: AsyncSession, document_id: int, **values: object) -> N
     await session.execute(
         update(Document)
         .where(Document.id == document_id)
+        .values(
+            revision=Document.revision + 1,
+            updated_at=func.current_timestamp(),
+            **values,
+        )
+    )
+
+
+def subtree_statement(document_ids: Sequence[int] | Query) -> Query:
+    """These documents and every attachment below them (``ix_document_parent_id``)."""
+    tree = select(Document.id).where(Document.id.in_(document_ids)).cte("subtree", recursive=True)
+    tree = tree.union_all(select(Document.id).join(tree, Document.parent_id == tree.c.id))
+    return select(tree.c.id)
+
+
+def attachments_below(document_id: int) -> Query:
+    """The attachments of one e-mail, however deep."""
+    tree = subtree_statement([document_id]).subquery()
+    return select(tree.c.id).where(tree.c.id != document_id)
+
+
+async def change_attachments(session: AsyncSession, document_id: int, **values: object) -> None:
+    """:func:`change` for every attachment of an e-mail, in one statement."""
+    await session.execute(
+        update(Document)
+        .where(Document.id.in_(attachments_below(document_id)))
         .values(
             revision=Document.revision + 1,
             updated_at=func.current_timestamp(),

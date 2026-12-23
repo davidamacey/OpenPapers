@@ -65,7 +65,7 @@ class Embedder(Protocol):
     """The loaded model the pipeline embeds chunks with."""
 
     @property
-    def name(self) -> str:
+    def model_name(self) -> str:
         """Its ``embed_model.name``."""
         ...
 
@@ -98,7 +98,7 @@ class QueryVectors:
     @property
     def model(self) -> str:
         """Which stored vectors these can be compared with."""
-        return self._embedder.name
+        return self._embedder.model_name
 
     async def vector(self, q: str) -> list[float] | None:
         """The vector of ``q``, or None when the model failed: the words still find."""

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from typing import cast
 
 from fastapi import FastAPI, Request
@@ -15,10 +16,25 @@ from sqlalchemy.exc import TimeoutError as PoolTimeout
 from . import __version__
 from .clients.anthropic_llm import AnthropicLlm
 from .errors import PapersError, bad_request, busy
+from .pipeline.embedder import FastEmbedder
 from .resources import Resources, build_resources
 from .routes import ROUTERS
 from .schemas.common import ErrorBody
+from .services.search import QueryVectors
 from .settings import Settings
+
+log = logging.getLogger(__name__)
+
+
+async def _query_vectors(resources: Resources) -> QueryVectors | None:
+    # Loading reads the weights and takes seconds: once, off the event loop.
+    try:
+        embedder = await asyncio.to_thread(FastEmbedder, resources.settings)
+    except (OSError, RuntimeError, ValueError) as error:
+        # The type alone: the message names folders.
+        log.warning("search is by words only: no embedding model (%s)", type(error).__name__)
+        return None
+    return QueryVectors(resources.redis, embedder)
 
 
 def _answer(error: PapersError) -> JSONResponse:
@@ -58,14 +74,14 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         )
         # httpx logs every request at INFO, addresses included.
         logging.getLogger("httpx").setLevel(logging.WARNING)
+        # Query strings hold search words; this holds however the server was started.
+        logging.getLogger("uvicorn.access").disabled = True
         app.state.llm = AnthropicLlm(app.state.settings)
         try:
-            if resources is not None:
-                app.state.resources = resources
-                yield
-                return
-            async with build_resources(app.state.settings) as built:
+            made = nullcontext(resources) if resources else build_resources(app.state.settings)
+            async with made as built:
                 app.state.resources = built
+                app.state.vectors = await _query_vectors(built)
                 yield
         finally:
             await app.state.llm.aclose()

@@ -14,8 +14,8 @@ from celery import Task
 
 from ..clients.errors import Transient
 from ..settings import Settings
-from . import runner
-from .celery_app import RESUME_TASK, app, stage_task
+from . import maintenance, runner
+from .celery_app import RESUME_TASK, TASKS, app, stage_task
 from .context import Context, build_context
 from .planner import MAX_RETRIES, STAGES, TIME_LIMITS
 
@@ -79,3 +79,27 @@ for _stage in STAGES:
 @app.task(name=RESUME_TASK)
 def resume_pending() -> None:
     runner.resume(get_context())
+
+
+@app.task(name=f"{TASKS}.expire_links")
+def expire_links() -> None:
+    maintenance.expire_links(get_context())
+
+
+@app.task(name=f"{TASKS}.prune_audit")
+def prune_audit() -> None:
+    maintenance.prune_audit(get_context())
+
+
+@app.task(name=f"{TASKS}.drop_failed_uploads")
+def drop_failed_uploads() -> None:
+    maintenance.drop_failed_uploads(get_context())
+
+
+@app.task(
+    name=f"{TASKS}.resize_vector_index",
+    time_limit=maintenance.INDEX_TIME_LIMIT_S,
+    soft_time_limit=maintenance.INDEX_TIME_LIMIT_S - GRACE_S,
+)
+def resize_vector_index() -> None:
+    maintenance.resize_vector_index(Settings())

@@ -11,11 +11,12 @@ from array import array
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from api_harness import FakeRedis
 from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
 from ocrmypdf.exceptions import ExitCode
 from redis import Redis
@@ -39,6 +40,7 @@ from openpapers.pipeline.rows import (
     PendingChunk,
 )
 from openpapers.services.mail import body_html, load_mail, mail_file
+from openpapers.services.search import QUERY_PREFIX, QueryVectors
 from openpapers.services.status import pipeline_status
 from openpapers.settings import Settings
 
@@ -188,6 +190,12 @@ class MemoryRecords:
 
     def touch_documents(self, blob_id: int) -> None:
         self.touched.append(blob_id)
+
+    def expire_links(self) -> int:
+        return 0
+
+    def prune_audit(self, before: datetime, limit: int) -> int:
+        return 0
 
 
 class FakeEngine:
@@ -722,7 +730,7 @@ async def test_the_status_counts_open_and_failed_runs_and_those_waiting_for_a_gp
     status = await pipeline_status(cast("AsyncSession", session))
 
     assert status.waiting_gpu == 3
-    assert [(c.stage, c.state, c.count) for c in status.open][1] == ("layout", "queued", 2)
+    assert [(c.stage, c.state, c.count) for c in status.counts][1] == ("layout", "queued", 2)
     assert [(f.stage, f.error_code, f.count) for f in status.failures] == [("ocr", "encrypted", 1)]
 
 
@@ -856,10 +864,12 @@ def test_what_the_resume_pass_does_with_other_files_in_staging(
     runner.sweep_staging(context)
 
     assert [p.suffix for p in (tmp_path / "staging").iterdir()] == left
+    for failed in (tmp_path / "staging").glob("*.failed"):
+        assert time.time() - failed.stat().st_mtime < 60
     assert "store" not in engine.calls
 
 
-def test_the_search_embedder_embeds_a_query(
+def test_search_embeds_a_query_with_the_pipelines_embedder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Model:
@@ -868,17 +878,17 @@ def test_the_search_embedder_embeds_a_query(
         def __init__(self, **options: object) -> None:
             self.options = options
 
-        def query_embed(self, text: str) -> Iterator[Any]:
-            yield array("d", [float(len(text)), 2.0])
+        def embed(self, texts: list[str], **options: object) -> Iterator[Any]:
+            return (array("d", [float(len(t)), 2.0]) for t in texts)
 
     settings = Settings(store_dir=tmp_path, models_dir=tmp_path)
     (tmp_path / "bge-small-en-v1.5" / embedder.PINNED_REVISION).mkdir(parents=True)
     monkeypatch.setattr(embedder, "TextEmbedding", Model)
     monkeypatch.setenv("RAYON_NUM_THREADS", "1")
-    model = embedder.FastEmbedder(settings)
+    vectors = QueryVectors(FakeRedis(), embedder.FastEmbedder(settings))
 
-    assert model.model_name == settings.embed_model
-    assert asyncio.run(model.embed_query("boiler")) == [6.0, 2.0]
+    assert vectors.model == settings.embed_model
+    assert asyncio.run(vectors.vector("boiler")) == [float(len(QUERY_PREFIX) + 6), 2.0]
 
 
 def test_the_api_reads_what_the_pipeline_kept_of_an_email(tmp_path: Path) -> None:
