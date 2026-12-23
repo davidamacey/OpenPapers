@@ -15,6 +15,7 @@ from sqlalchemy import (
     DateTime,
     Executable,
     Row,
+    Select,
     and_,
     delete,
     exists,
@@ -49,7 +50,7 @@ from . import Query
 SENSITIVE_TAG = "sensitive"
 
 # The expression of ``ix_document_date_sort``; literal so that the planner matches the index.
-_DATE_SORT = func.coalesce(Document.doc_date, literal_column("'0001-01-01'"))
+DATE_SORT = func.coalesce(Document.doc_date, literal_column("'0001-01-01'"))
 
 _CARD = (
     Document.id,
@@ -253,7 +254,7 @@ def library_filters(person_id: int, wanted: ListFilter) -> list[ColumnElement[bo
 
 def list_statement(person_id: int, wanted: ListFilter, after: After | None, limit: int) -> Query:
     """Keyset page of cards: Q-list-mine, Q-list-all or Q-list-date by scope and sort."""
-    key = _DATE_SORT if wanted.sort == "date" else Document.added_at
+    key = DATE_SORT if wanted.sort == "date" else Document.added_at
     statement = _readable(person_id, *_CARD).where(*library_filters(person_id, wanted))
     if after is not None:
         last = select(Document.id).where(Document.public_id == after.public_id).scalar_subquery()
@@ -497,8 +498,16 @@ def change_statement(which: ColumnElement[bool], **values: object) -> Executable
 
 
 def subtree_statement(document_ids: Sequence[int] | Query) -> Query:
-    """These documents and every attachment below them (``ix_document_parent_id``)."""
-    tree = select(Document.id).where(Document.id.in_(document_ids)).cte("subtree", recursive=True)
+    """These documents and every attachment below them (``ix_document_parent_id``).
+
+    A query of ids is the start itself: wrapped in ``document.id IN (...)`` the planner reads the
+    whole document table to match a few shares against it."""
+    if isinstance(document_ids, Select):
+        roots = document_ids.subquery("roots")
+        start = select(roots.c[0].label("id"))
+    else:
+        start = select(Document.id).where(Document.id.in_(document_ids))
+    tree = start.cte("subtree", recursive=True)
     tree = tree.union_all(select(Document.id).join(tree, Document.parent_id == tree.c.id))
     return select(tree.c.id)
 

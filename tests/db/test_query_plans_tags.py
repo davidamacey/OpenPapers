@@ -21,14 +21,26 @@ from openpapers.repos.duplicates import Pair, Wanted
 
 pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
 
+# A passage carries many words: with only "policy" and its number, the word statistics hold no
+# rare word, and the planner guesses that any number is in 0.5% of the passages. The headings
+# give the vocabulary of real text (5,000 words, as scripts/bench_search.py) and leave the text
+# that the candidates return as it is.
+# Most pairs have been decided: the open ones are a tenth, ``ix_similar_pair_open``'s rows.
 MORE = """
 INSERT INTO tag (name) SELECT 't' || n FROM generate_series(1, 20) n;
 INSERT INTO document_tag (document_id, tag_id) SELECT id, 1 + mod(id, 20) FROM document;
-INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, text, token_count)
-SELECT id, 1, 0, 'text', 1, 1, 'policy POL-' || lpad(id::text, 7, '0'), 3 FROM blob;
+INSERT INTO chunk (blob_id, recipe, ordinal, kind, page_from, page_to, heading, text, token_count)
+SELECT id, 1, 0, 'text', 1, 1,
+       (SELECT string_agg('word' || mod(abs(hashtextextended(id || '/' || k, 0)), 5000), ' ')
+          FROM generate_series(1, 12) k),
+       'policy POL-' || lpad(id::text, 7, '0'), 3
+  FROM blob;
 UPDATE page SET phash = hashtextextended(blob_id::text, 0) WHERE page_no = 1;
-INSERT INTO similar_pair (a_blob_id, b_blob_id, score, kind)
-SELECT id, id + 1, 0.8, 'version' FROM blob WHERE mod(id, 10) = 0 AND id < 50000;
+INSERT INTO similar_pair (a_blob_id, b_blob_id, score, kind, state)
+SELECT id, id + 1, 0.8, 'version',
+       CASE WHEN mod(id, 100) = 20 THEN 'open' WHEN mod(id, 100) < 50 THEN 'dismissed'
+            ELSE 'accepted' END
+  FROM blob WHERE mod(id, 10) = 0 AND id < 50000;
 """
 
 
@@ -42,8 +54,10 @@ def engine() -> Iterator[Engine]:
             # The documents as a query: 50,000 ids would pass PostgreSQL's 65,535 parameters.
             for statement in shares.reader_statements(select(Document.id)):
                 connection.execute(statement)
+        # VACUUM as autovacuum would have by then: with no visibility map, reading a reader row
+        # from its primary key looks as dear as from the heap.
         with made.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-            connection.exec_driver_sql("ANALYZE")
+            connection.exec_driver_sql("VACUUM ANALYZE")
         yield made
         made.dispose()
 

@@ -97,6 +97,11 @@ def _enforce_foreign_keys(connection: Any, _record: object) -> None:
     connection.autocommit = False
     # PostgreSQL's, for the statement that raises a transaction's limit.
     connection.create_function("set_config", 3, lambda _name, value, _local: value)
+    # And those of the years' steps: GREATEST skips NULLs, MAKE_DATE gives an ISO date.
+    connection.create_function(
+        "greatest", -1, lambda *values: max((v for v in values if v is not None), default=None)
+    )
+    connection.create_function("make_date", 3, lambda y, m, d: f"{y:04d}-{m:02d}-{d:02d}")
 
 
 def database() -> Engine:
