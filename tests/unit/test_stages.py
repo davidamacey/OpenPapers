@@ -29,6 +29,7 @@ from openpapers.clients.errors import Busy, Permanent, Transient
 from openpapers.clients.process import Finished
 from openpapers.pipeline import codec, embedder, runner, slots
 from openpapers.pipeline.context import Context
+from openpapers.pipeline.flow import advance
 from openpapers.pipeline.paths import StorePaths
 from openpapers.pipeline.planner import MAX_ATTEMPTS
 from openpapers.pipeline.rows import (
@@ -39,6 +40,7 @@ from openpapers.pipeline.rows import (
     PageRow,
     PendingChunk,
 )
+from openpapers.pipeline.stages.fallback import MAX_CHARS
 from openpapers.services.mail import body_html, load_mail, mail_file
 from openpapers.services.search import QUERY_PREFIX, QueryVectors
 from openpapers.services.status import pipeline_status
@@ -910,3 +912,50 @@ def test_the_api_reads_what_the_pipeline_kept_of_an_email(tmp_path: Path) -> Non
     assert (stored.headers, stored.attachments) == ({"subject": "Invoice"}, [])
     assert body_html(tmp_path, stored) == "<p>Hello</p>"
     assert load_mail(tmp_path, bytes(32), 1) is None
+
+
+class FakeTika:
+    """Gives the text a test sets."""
+
+    def __init__(self, text: str) -> None:
+        self.answer = text
+        self.read: list[Path] = []
+
+    def text(self, source: Path) -> str:
+        self.read.append(source)
+        return self.answer
+
+
+def _other(tmp_path: Path, text: str) -> tuple[Context, MemoryRecords, FakeTika, FakeEngine]:
+    records = MemoryRecords(replace(_blob(kind="other"), page_count=None))
+    records.states[1, "store"] = "done"
+    engine, tika, queued = FakeEngine(), FakeTika(text), Queue()
+    context = replace(_context(tmp_path, records, engine, queued), tika=tika)
+    advance(context, 1)
+    while queued:
+        stage, blob_id = queued.pop(0)
+        runner.run_stage(context, blob_id, stage)
+    return context, records, tika, engine
+
+
+def test_an_unknown_format_becomes_one_chunk_of_tikas_text_with_no_anchor(tmp_path: Path) -> None:
+    context, records, tika, engine = _other(tmp_path, "A recipe for marmalade.\n\nBoil it.")
+
+    [chunk] = records.chunk_rows[1]
+    assert (chunk.kind, chunk.text) == ("text", "A recipe for marmalade.\n\nBoil it.")
+    assert (chunk.page_from, chunk.page_to, list(chunk.elements)) == (0, 0, [])
+    assert tika.read == [context.paths.blob(SHA.hex())]
+    assert engine.calls == []
+    assert (records.blobs[1].state, list(records.vectors)) == ("ready", [1])
+
+
+def test_the_fallback_text_is_cut_to_what_the_search_column_holds(tmp_path: Path) -> None:
+    _, records, _, _ = _other(tmp_path, "word " * MAX_CHARS)
+
+    assert len(records.chunk_rows[1][0].text) <= MAX_CHARS
+
+
+def test_an_unknown_format_with_no_text_is_ready_without_chunks(tmp_path: Path) -> None:
+    _, records, _, _ = _other(tmp_path, "")
+
+    assert (records.chunk_rows[1], records.blobs[1].state) == ([], "ready")

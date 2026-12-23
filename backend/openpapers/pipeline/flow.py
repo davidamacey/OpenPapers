@@ -17,6 +17,7 @@ def advance(context: Context, blob_id: int) -> None:
         page_count=blob.page_count or 0,
         pages_to_ocr=sum(page.ocr_state == "pending" for page in records.pages(blob_id)),
         layout_enabled=context.docling is not None,
+        text_fallback=context.tika is not None,
     )
     step = plan(records.runs(blob_id), facts)
     if step.skip:

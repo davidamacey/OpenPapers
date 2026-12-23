@@ -7,7 +7,8 @@ describe('the viewer on the server', () => {
     ['PdfView', () => import('./PdfView.svelte')],
     ['ImageView', () => import('./ImageView.svelte')],
     ['EmailView', () => import('./EmailView.svelte')],
-    ['TextView', () => import('./TextView.svelte')]
+    ['TextView', () => import('./TextView.svelte')],
+    ['SheetView', () => import('./SheetView.svelte')]
   ])('loads %s without a browser', async (_name, load) => {
     expect((await load()).default).toBeTypeOf('function');
   });

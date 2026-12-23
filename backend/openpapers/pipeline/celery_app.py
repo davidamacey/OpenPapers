@@ -25,6 +25,7 @@ RESUME_EVERY_S = 60
 # (https://docs.celeryq.dev/en/v5.7.0/userguide/periodic-tasks.html).
 MAINTENANCE = {
     "expire_links": crontab(minute=17),
+    "backup_database": crontab(hour=2, minute=15),
     "prune_audit": crontab(hour=3, minute=5),
     "resize_vector_index": crontab(hour=3, minute=30),
     "drop_failed_uploads": crontab(hour=4, minute=0),

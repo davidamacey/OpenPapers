@@ -8,24 +8,30 @@
 
   let { hit }: { hit: SearchHit } = $props();
 
-  const query = $derived(anchorQuery(hit));
+  // Page 0: text of a format with no pages, so nothing to draw and nowhere to jump to.
+  const paged = $derived(hit.page > 0);
+  const query = $derived(paged ? anchorQuery(hit) : '');
   const id = $derived(hit.document.id);
 </script>
 
 <article class="panel">
-  <PageCrop
-    src="/v1/documents/{hit.document.id}/pages/{hit.page}/image?size=page"
-    boxes={hit.boxes}
-  />
+  {#if paged}
+    <PageCrop
+      src="/v1/documents/{hit.document.id}/pages/{hit.page}/image?size=page"
+      boxes={hit.boxes}
+    />
+  {/if}
   <h2><a href="{resolve('/d/[id]', { id })}{query}">{hit.document.title}</a></h2>
-  <p class="soft">p. {hit.page} · {KIND[hit.document.kind]}</p>
+  <p class="soft">{paged ? `p. ${hit.page} · ` : ''}{KIND[hit.document.kind]}</p>
   <p>
     {#each markedSegments(hit.snippet, hit.marks) as segment, index (index)}
       {#if segment.marked}<mark>{segment.text}</mark>{:else}{segment.text}{/if}
     {/each}
   </p>
   <div class="row">
-    <a class="chip" href="{resolve('/d/[id]', { id })}{query}">Open at page {hit.page}</a>
+    <a class="chip" href="{resolve('/d/[id]', { id })}{query}">
+      {paged ? `Open at page ${hit.page}` : 'Open'}
+    </a>
   </div>
 </article>
 

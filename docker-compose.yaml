@@ -2,7 +2,8 @@ name: openpapers
 
 # Non-secret settings come from .env (every variable is in .env.example), secrets from files in
 # ./secrets (scripts/make_secrets.sh). Only `web` may listen beyond this server.
-# The store folder and its staging/ folder must exist before the first start.
+# The store folder, its staging/ folder and backups/ beside the store must exist before the first
+# start.
 # Provenance: the anchors and the postgres, redis, migrate, api and web services are copied from
 # OpenSuite's docker-compose.yaml (commit 4752f1a).
 
@@ -198,6 +199,11 @@ services:
       - type: bind
         source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}
         target: /store
+        bind: { create_host_path: false }
+      # The nightly database dumps (pipeline/backup.py): `backups/` beside the store.
+      - type: bind
+        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}/../backups
+        target: /backups
         bind: { create_host_path: false }
       - type: bind
         source: ${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}

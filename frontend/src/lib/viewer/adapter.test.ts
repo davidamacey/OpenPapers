@@ -21,6 +21,11 @@ describe('adapterFor', () => {
     expect(adapterFor('other', 'original', false)).toBe('none');
   });
 
+  it('never shows pages for a format that has none, processed or not', () => {
+    expect(adapterFor('other', 'original', true)).toBe('none');
+    expect(adapterFor('other', 'view', true)).toBe('none');
+  });
+
   it('keeps the original of an image while the view PDF is being made', () => {
     expect(adapterFor('image', 'original', false)).toBe('image');
   });

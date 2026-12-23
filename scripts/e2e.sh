@@ -54,7 +54,7 @@ if [[ ! -d "$models/bge-small-en-v1.5" ]]; then
 fi
 
 rm -rf "$work"
-mkdir -p "$OPENPAPERS_STORE_DIR/staging"
+mkdir -p "$OPENPAPERS_STORE_DIR/staging" "$work/backups"
 
 # Secrets that live as long as this run.
 scripts/make_secrets.sh > /dev/null
