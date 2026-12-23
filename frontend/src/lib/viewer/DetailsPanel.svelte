@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { DocumentDetail, Tag, VersionList } from '#lib/api/types.ts';
+  import Icon from '#lib/components/ui/Icon.svelte';
   import { dayOf, options, sizeOf, VISIBILITY } from '#lib/words.ts';
   import VersionsPanel from './VersionsPanel.svelte';
 
@@ -19,109 +20,88 @@
   const held = $derived(new Set(tags.map((tag) => tag.id)));
 </script>
 
-<dl class="soft">
-  <dt>Owner</dt>
+<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-body">
+  <dt class="text-fg-3">Owner</dt>
   <dd>{document.owner.name}</dd>
-  <dt>Who can see it</dt>
+  <dt class="text-fg-3">Who can see it</dt>
   <dd>{VISIBILITY[document.visibility]}</dd>
-  <dt>Added</dt>
+  <dt class="text-fg-3">Added</dt>
   <dd>{dayOf(document.added_at)}</dd>
-  <dt>Original file</dt>
-  <dd>
+  <dt class="text-fg-3">Original file</dt>
+  <dd class="break-words">
     <a
+      class="text-accent-text underline"
       href="{resolve('/v1/[...path]', { path: `documents/${document.id}/file` })}?variant=original"
       data-sveltekit-reload
       download={document.filename}
     >
       {document.filename}
     </a>
-    ({sizeOf(document.size_bytes)})
+    <span class="text-fg-3">({sizeOf(document.size_bytes)})</span>
   </dd>
 </dl>
 
 {#if document.can_edit}
-  <form method="POST" action="?/edit" class="stack">
-    <label for="title">Title</label>
-    <input id="title" name="title" value={document.title} required />
-    <label for="date">Date</label>
-    <input id="date" name="date" type="date" value={document.doc_date ?? ''} />
+  <form method="POST" action="?/edit" class="space-y-3 border-t border-line pt-4">
+    <div>
+      <label class="label" for="title">Title</label>
+      <input class="input" id="title" name="title" value={document.title} required />
+    </div>
+    <div>
+      <label class="label" for="date">Date</label>
+      <input class="input" id="date" name="date" type="date" value={document.doc_date ?? ''} />
+    </div>
     {#if document.can_manage}
       <input type="hidden" name="manage" value="yes" />
-      <label for="visibility">Who can see it</label>
-      <select id="visibility" name="visibility" value={document.visibility}>
-        {#each options(VISIBILITY) as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
-      <label>
+      <div>
+        <label class="label" for="visibility">Who can see it</label>
+        <select class="select" id="visibility" name="visibility" value={document.visibility}>
+          {#each options(VISIBILITY) as option (option.value)}
+            <option value={option.value}>{option.label}</option>
+          {/each}
+        </select>
+      </div>
+      <label class="flex min-h-8 items-center gap-2 text-body">
         <input type="checkbox" name="sensitive" checked={document.sensitive} />
         Sensitive: never used by Ask
       </label>
     {/if}
-    <button class="chip primary">Save</button>
+    <button class="btn btn-primary">Save</button>
   </form>
-{/if}
 
-{#if document.can_edit}
-  <form method="POST" action="?/tags" class="stack">
+  <form method="POST" action="?/tags" class="space-y-3 border-t border-line pt-4">
     <fieldset>
-      <legend>Tags</legend>
-      {#each allTags as tag (tag.id)}
-        <label>
-          <input type="checkbox" name="tag" value={tag.id} checked={held.has(tag.id)} />
-          {tag.name}
-        </label>
-      {/each}
+      <legend class="label">Tags</legend>
+      <div class="flex flex-wrap gap-x-4">
+        {#each allTags as tag (tag.id)}
+          <label class="flex min-h-8 items-center gap-2 text-body">
+            <input type="checkbox" name="tag" value={tag.id} checked={held.has(tag.id)} />
+            {tag.name}
+          </label>
+        {/each}
+      </div>
     </fieldset>
-    <label for="new-tag">New tag</label>
-    <input id="new-tag" name="new_tag" maxlength="100" />
-    <button class="chip">Save tags</button>
+    <div>
+      <label class="label" for="new-tag">New tag</label>
+      <input class="input" id="new-tag" name="new_tag" maxlength="100" />
+    </div>
+    <button class="btn">Save tags</button>
   </form>
 {:else if tags.length}
-  <h2>Tags</h2>
-  <ul>
-    {#each tags as tag (tag.id)}
-      <li>{tag.name}</li>
-    {/each}
-  </ul>
+  <div class="border-t border-line pt-4">
+    <h2 class="label">Tags</h2>
+    <ul class="flex flex-wrap gap-1.5">
+      {#each tags as tag (tag.id)}
+        <li class="chip">{tag.name}</li>
+      {/each}
+    </ul>
+  </div>
 {/if}
 
 <VersionsPanel id={document.id} canEdit={document.can_edit} first={versions} />
 
 {#if document.can_manage}
-  <form method="POST" action="?/delete"><button class="chip">Move to trash</button></form>
+  <form method="POST" action="?/delete" class="border-t border-line pt-4">
+    <button class="btn btn-danger"><Icon name="trash-2" /> Move to trash</button>
+  </form>
 {/if}
-
-<style>
-  dd {
-    margin: 0 0 0.5rem;
-    color: var(--text);
-    overflow-wrap: anywhere;
-  }
-
-  a {
-    color: var(--accent);
-  }
-
-  .stack {
-    padding: 0 0 1rem;
-  }
-
-  h2,
-  legend {
-    font-size: 1rem;
-  }
-
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  fieldset label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-  }
-</style>

@@ -14,23 +14,14 @@
 </script>
 
 {#await content}
-  <p class="notice panel">Loading</p>
+  <p class="text-body text-fg-3" role="status">Loading</p>
 {:then { text, html }}
   {#if html === null}
-    <pre class="panel">{text}</pre>
+    <pre
+      class="max-h-[75vh] overflow-auto rounded-control bg-surface-2 p-3 text-meta break-words whitespace-pre-wrap">{text}</pre>
   {:else}
     <Sandbox {html} title={filename} />
   {/if}
 {:catch}
-  <p class="notice panel problem" role="alert">The text did not load.</p>
+  <p class="text-body text-danger-text" role="alert">The text did not load.</p>
 {/await}
-
-<style>
-  pre {
-    margin: 0;
-    padding: 1rem;
-    overflow: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-</style>

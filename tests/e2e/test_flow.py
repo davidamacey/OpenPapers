@@ -90,7 +90,7 @@ def test_upload_view_search_and_link(page: Page, browser: Browser) -> None:
     page.get_by_role("link", name=re.compile("Open at page")).first.click()
     expect(page.locator(".cited").first).to_be_visible()
 
-    page.get_by_role("button", name="Share", exact=True).click()
+    page.get_by_role("tab", name="Share", exact=True).click()
     page.get_by_role("button", name="Make a link").click()
     link = page.locator("output").inner_text()
     assert link.startswith(f"{URL}/s/")

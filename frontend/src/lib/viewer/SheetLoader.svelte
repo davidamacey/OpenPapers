@@ -14,11 +14,11 @@
 </script>
 
 {#await content}
-  <p class="notice panel">Loading</p>
+  <p class="text-body text-fg-3" role="status">Loading</p>
 {:then grid}
   <SheetView {grid} />
 {:catch}
-  <p class="notice panel problem" role="alert">
+  <p class="text-body text-danger-text" role="alert">
     The spreadsheet did not load. PDF shows its pages.
   </p>
 {/await}

@@ -1,6 +1,6 @@
 <!-- Provenance: adapted from OpenSuite's lib/components/portal/Thumb.svelte (commit 4752f1a). -->
 <script lang="ts">
-  import FileText from '@lucide/svelte/icons/file-text';
+  import Icon from '#lib/components/ui/Icon.svelte';
 
   let { src }: { src: string } = $props();
 
@@ -16,32 +16,12 @@
   }
 </script>
 
-<span class="thumb">
+<span
+  class="grid h-21 w-16 shrink-0 place-items-center overflow-hidden rounded-control border border-line-strong bg-surface-2 text-fg-3"
+>
   {#if broken}
-    <FileText size={28} strokeWidth={1.5} aria-hidden="true" />
+    <Icon name="file-text" size={24} />
   {:else}
-    <img {src} alt="" loading="lazy" {@attach watch} />
+    <img class="size-full object-cover object-top" {src} alt="" loading="lazy" {@attach watch} />
   {/if}
 </span>
-
-<style>
-  .thumb {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 5rem;
-    height: 6.5rem;
-    overflow: hidden;
-    border: 1px solid var(--edge);
-    border-radius: 0.75rem;
-    background: rgb(255 255 255 / 7%);
-    color: var(--docs);
-  }
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
-  }
-</style>

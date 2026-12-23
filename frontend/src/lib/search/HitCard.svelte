@@ -1,3 +1,4 @@
+<!-- One search hit: the region of the page it was found in, and its words with the matches marked. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { SearchHit } from '#lib/api/types.ts';
@@ -14,53 +15,31 @@
   const id = $derived(hit.document.id);
 </script>
 
-<article class="panel">
+<article class="surface flex flex-col gap-3 p-3 sm:flex-row">
   {#if paged}
-    <PageCrop
-      src="/v1/documents/{hit.document.id}/pages/{hit.page}/image?size=page"
-      boxes={hit.boxes}
-    />
+    <div class="w-full shrink-0 sm:w-56">
+      <PageCrop
+        src="/v1/documents/{hit.document.id}/pages/{hit.page}/image?size=page"
+        boxes={hit.boxes}
+      />
+    </div>
   {/if}
-  <h2><a href="{resolve('/d/[id]', { id })}{query}">{hit.document.title}</a></h2>
-  <p class="soft">{paged ? `p. ${hit.page} · ` : ''}{KIND[hit.document.kind]}</p>
-  <p>
-    {#each markedSegments(hit.snippet, hit.marks) as segment, index (index)}
-      {#if segment.marked}<mark>{segment.text}</mark>{:else}{segment.text}{/if}
-    {/each}
-  </p>
-  <div class="row">
-    <a class="chip" href="{resolve('/d/[id]', { id })}{query}">
+  <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <h2 class="text-title font-semibold">
+      <a class="break-words hover:text-accent" href="{resolve('/d/[id]', { id })}{query}">
+        {hit.document.title}
+      </a>
+    </h2>
+    <p class="text-meta text-fg-3">{paged ? `p. ${hit.page} · ` : ''}{KIND[hit.document.kind]}</p>
+    <p class="text-body break-words text-fg-2">
+      {#each markedSegments(hit.snippet, hit.marks) as segment, index (index)}
+        {#if segment.marked}<mark class="rounded-chip bg-accent-soft px-0.5 text-accent-text">
+            {segment.text}
+          </mark>{:else}{segment.text}{/if}
+      {/each}
+    </p>
+    <a class="btn-sm mt-auto self-start" href="{resolve('/d/[id]', { id })}{query}">
       {paged ? `Open at page ${hit.page}` : 'Open'}
     </a>
   </div>
 </article>
-
-<style>
-  article {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    height: 100%;
-    padding: 1rem;
-    overflow-wrap: anywhere;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-
-  h2 a {
-    color: var(--text);
-  }
-
-  p {
-    margin: 0;
-  }
-
-  mark {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-radius: 0.2rem;
-  }
-</style>

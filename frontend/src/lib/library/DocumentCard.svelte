@@ -1,66 +1,40 @@
+<!-- Provenance: the card is OpenAudio's frontend/src/lib/components/library/RecordingCard.svelte. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { DocumentCard } from '#lib/api/types.ts';
-  import { dayOf, STATE, VISIBILITY } from '#lib/words.ts';
+  import { dayOf, KIND, STATE, VISIBILITY } from '#lib/words.ts';
   import Thumb from './Thumb.svelte';
 
   let { document }: { document: DocumentCard } = $props();
 </script>
 
-<a class="card panel" href={resolve('/d/[id]', { id: document.id })}>
-  <Thumb src="/v1/documents/{document.id}/pages/1/image?size=thumb" />
-  <span class="text">
-    <strong>{document.title}</strong>
-    <span class="soft">
+<article class="surface flex h-full gap-3 p-3 hover:border-line-strong">
+  <a href={resolve('/d/[id]', { id: document.id })} tabindex="-1" aria-hidden="true">
+    <Thumb src="/v1/documents/{document.id}/pages/1/image?size=thumb" />
+  </a>
+  <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <h2 class="text-title font-semibold">
+      <a
+        class="line-clamp-2 break-words hover:text-accent"
+        href={resolve('/d/[id]', { id: document.id })}
+        title={document.title}
+      >
+        {document.title}
+      </a>
+    </h2>
+    <p class="text-meta text-fg-3">
       {dayOf(document.doc_date ?? document.added_at)}
+      · {KIND[document.kind]}
       {#if document.page_count}· {document.page_count} p.{/if}
-    </span>
-    <span class="badges">
-      {#if !document.mine}<span>{document.owner.name}</span>{/if}
-      <span>{VISIBILITY[document.visibility]}</span>
-      {#if document.state !== 'ready'}<span class={document.state}>
-          {STATE[document.state]}
-        </span>{/if}
-    </span>
-  </span>
-</a>
-
-<style>
-  .card {
-    display: flex;
-    gap: 0.85rem;
-    height: 100%;
-    padding: 0.85rem;
-    color: var(--text);
-    text-decoration: none;
-  }
-
-  .text {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    font-size: 0.8rem;
-  }
-
-  .badges span {
-    padding: 0 0.6rem;
-    border: 1px solid var(--edge);
-    border-radius: 999px;
-  }
-
-  .badges .processing {
-    color: var(--slow);
-  }
-
-  .badges .failed {
-    color: var(--down);
-  }
-</style>
+    </p>
+    <div class="mt-auto flex flex-wrap gap-1.5">
+      {#if document.state === 'processing' || document.state === 'new'}
+        <span class="chip chip-warn">{STATE[document.state]}</span>
+      {:else if document.state === 'failed'}
+        <span class="chip chip-danger">{STATE[document.state]}</span>
+      {/if}
+      <span class="chip">{VISIBILITY[document.visibility]}</span>
+      {#if !document.mine}<span class="chip chip-accent">{document.owner.name}</span>{/if}
+    </div>
+  </div>
+</article>

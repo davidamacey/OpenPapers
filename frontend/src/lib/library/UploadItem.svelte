@@ -41,38 +41,27 @@
   });
 </script>
 
-<li class="panel">
-  <strong>{file.name}</strong>
+<li class="surface flex flex-col gap-2 p-3">
+  <p class="truncate text-body font-medium" title={file.name}>{file.name}</p>
   {#if !result}
-    <progress value={share} max="1" aria-label="Sending {file.name}"></progress>
+    <progress class="progress" value={share} max="1" aria-label="Sending {file.name}"></progress>
   {:else if result.outcome === 'accepted'}
-    <span aria-live="polite">{stateLabel || 'Received'}</span>
-    <a class="chip" href={resolve('/d/[id]', { id: result.document.id })}>Open</a>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-meta text-fg-2" aria-live="polite">{stateLabel || 'Received'}</span>
+      <a class="btn-sm" href={resolve('/d/[id]', { id: result.document.id })}>Open</a>
+    </div>
   {:else if result.outcome === 'duplicate'}
-    <span>{result.message}</span>
-    <div class="row">
-      <a class="chip" href={resolve('/d/[id]', { id: result.document.id })}>
+    <p class="text-meta text-warn-text">{result.message}</p>
+    <div class="flex flex-wrap gap-2">
+      <a class="btn-sm" href={resolve('/d/[id]', { id: result.document.id })}>
         Open the one you have
       </a>
-      <button class="chip" onclick={() => send(true)}>Keep both</button>
+      <button type="button" class="btn-sm" onclick={() => send(true)}>Keep both</button>
     </div>
   {:else}
-    <span class="problem" role="alert">{result.message}</span>
-    <button class="chip" onclick={() => send(fields.keepBoth)}>Try again</button>
+    <p class="text-meta text-danger-text" role="alert">{result.message}</p>
+    <button type="button" class="btn-sm self-start" onclick={() => send(fields.keepBoth)}>
+      Try again
+    </button>
   {/if}
 </li>
-
-<style>
-  li {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 1rem;
-    overflow-wrap: anywhere;
-  }
-
-  progress {
-    width: 100%;
-    accent-color: var(--accent);
-  }
-</style>

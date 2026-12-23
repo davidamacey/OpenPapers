@@ -1,3 +1,5 @@
 # Web lane, phase 1: the upload wire moved to the API lane's shape before the first merge.
 frontend/src/lib/library/upload.test.ts::posts the file and its choices and reports progress	frontend/src/lib/library/upload.test.ts::posts the file, with its choices in the query, and reports progress
 frontend/src/lib/library/upload.test.ts::sends the file field last so the API reads the choices first	the choices are query parameters now; the body holds only the file, asserted by the test above
+# Suite look: the app takes OpenAudio's shell; the portal's time-of-day background is gone.
+frontend/src/lib/words.test.ts::gives the background that starts at %i o’clock	(removed: periodOf picked the portal background, which an app of the suite does not have)

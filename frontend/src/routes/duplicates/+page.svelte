@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import type { Duplicate } from '#lib/api/types.ts';
   import Page from '#lib/components/Page.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import { dayOf } from '#lib/words.ts';
 
   let { data, form } = $props();
@@ -14,55 +15,52 @@
 </script>
 
 {#snippet link(side: Duplicate['older'])}
-  <a href={resolve('/d/[id]', { id: side.id })}>{side.title}</a>
-  <span class="soft">({dayOf(side.doc_date ?? side.added_at)})</span>
+  <a class="font-medium break-words hover:text-accent" href={resolve('/d/[id]', { id: side.id })}>
+    {side.title}
+  </a>
+  <span class="text-meta text-fg-3">({dayOf(side.doc_date ?? side.added_at)})</span>
 {/snippet}
 
-<Page title="Duplicates" problem={data.problem ?? form?.problem}>
-  <ul class="grid">
-    {#each data.data?.items ?? [] as pair (pair.id)}
-      <li class="panel stack">
-        <p>{@render link(pair.newer)}</p>
-        <p class="soft">{HEADINGS[pair.kind]}</p>
-        <p>{@render link(pair.older)}</p>
-        {#if pair.can_resolve}
-          <div class="row">
-            {#if pair.kind !== 'related'}
-              <form method="POST" action="?/version">
+<Page
+  title="Duplicates"
+  description="Documents that look alike. Make one a version of the other, or keep both."
+  problem={data.problem ?? form?.problem}
+>
+  {#if data.data?.items.length}
+    <ul class="card-grid">
+      {#each data.data.items as pair (pair.id)}
+        <li class="surface flex flex-col gap-2 p-3 text-body">
+          <p>{@render link(pair.newer)}</p>
+          <p class="text-meta text-fg-3">{HEADINGS[pair.kind]}</p>
+          <p>{@render link(pair.older)}</p>
+          {#if pair.can_resolve}
+            <div class="mt-auto flex flex-wrap gap-2 pt-1">
+              {#if pair.kind !== 'related'}
+                <form method="POST" action="?/version">
+                  <input type="hidden" name="id" value={pair.id} />
+                  <button class="btn-sm btn-primary">Make it a version</button>
+                </form>
+              {/if}
+              <form method="POST" action="?/dismiss">
                 <input type="hidden" name="id" value={pair.id} />
-                <button class="chip primary">Make it a version</button>
+                <button class="btn-sm">Keep both</button>
               </form>
-            {/if}
-            <form method="POST" action="?/dismiss">
-              <input type="hidden" name="id" value={pair.id} />
-              <button class="chip">Keep both</button>
-            </form>
-          </div>
-        {/if}
-      </li>
-    {:else}
-      <li class="panel stack">No documents look alike.</li>
-    {/each}
-  </ul>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <EmptyState icon="copy" title="No documents look alike" />
+  {/if}
   {#if data.data?.next_cursor}
-    <p class="row">
+    <div class="mt-4 text-center">
       <a
-        class="chip"
+        class="btn"
         href="{resolve('/duplicates')}?cursor={encodeURIComponent(data.data.next_cursor)}"
       >
         Older
       </a>
-    </p>
+    </div>
   {/if}
 </Page>
-
-<style>
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  a {
-    color: var(--accent);
-  }
-</style>

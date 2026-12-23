@@ -148,70 +148,42 @@
   });
 </script>
 
-<div class="pdf">
+<div class="min-w-0">
   <form
-    class="row"
+    class="mb-2 flex flex-wrap gap-1"
     role="search"
     onsubmit={(event) => {
       event.preventDefault();
       find(true);
     }}
   >
-    <label class="visually-hidden" for="find">Find in this document</label>
+    <label class="sr-only" for="find">Find in this document</label>
     <input
       id="find"
+      class="input max-w-xs"
       type="search"
       bind:value={query}
       oninput={() => find(false)}
       placeholder="Find"
     />
-    <button class="chip" type="button" onclick={() => find(true, true)}>Previous</button>
-    <button class="chip">Next</button>
+    <button class="btn" type="button" onclick={() => find(true, true)}>Previous</button>
+    <button class="btn">Next</button>
   </form>
-  {#if failed}<p class="notice panel problem" role="alert">The PDF did not load.</p>{/if}
-  <div class="frame">
+  {#if failed}<p class="mb-2 text-body text-danger-text" role="alert">The PDF did not load.</p>{/if}
+  <div class="pdf relative h-[75vh] overflow-hidden rounded-control bg-surface-0">
     <!-- PDF.js requires its container to be absolutely positioned. -->
-    <div class="container" {@attach open}>
+    <div class="absolute inset-0 overflow-auto" {@attach open}>
       <div class="pdfViewer"></div>
     </div>
   </div>
 </div>
 
 <style>
-  .pdf {
-    min-width: 0;
-  }
-
-  .frame {
-    position: relative;
-    height: 75vh;
-  }
-
-  .container {
-    position: absolute;
-    inset: 0;
-    overflow: auto;
-  }
-
-  form {
-    margin-bottom: 0.5rem;
-  }
-
-  input {
-    min-height: 2.75rem;
-    padding: 0 0.85rem;
-    background: var(--glass-strong);
-    border: 1px solid var(--edge);
-    border-radius: 999px;
-    color: var(--text);
-    font: inherit;
-  }
-
   .pdf :global(.cited) {
     position: absolute;
     z-index: 2;
-    background: rgb(255 214 0 / 32%);
-    outline: 1px solid rgb(180 130 0 / 80%);
+    background: var(--color-cite);
+    outline: 1px solid var(--color-cite-line);
     pointer-events: none;
   }
 </style>

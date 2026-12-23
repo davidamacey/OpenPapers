@@ -14,14 +14,20 @@
   } = $props();
 </script>
 
-<ol aria-label="Pages">
+<ol class="flex max-h-[75vh] flex-col gap-2 overflow-y-auto pr-1" aria-label="Pages">
   {#each pages as page (page.page_no)}
-    <li>
+    <li class="thumb">
       <button
+        type="button"
+        class="w-full rounded-control border-2 p-1 text-meta text-fg-3 tabular-nums {page.page_no ===
+        current
+          ? 'border-accent text-accent-text'
+          : 'border-transparent hover:border-line-strong'}"
         aria-current={page.page_no === current ? 'page' : undefined}
         onclick={() => onpick(page.page_no)}
       >
         <img
+          class="block w-full bg-paper"
           src={imageUrl(page.page_no)}
           alt="Page {page.page_no}"
           loading="lazy"
@@ -34,41 +40,9 @@
 </ol>
 
 <style>
-  ol {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    max-height: 80vh;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-
   /* The browser skips the pages that are scrolled away. */
-  li {
+  .thumb {
     content-visibility: auto;
     contain-intrinsic-size: auto 9rem;
-  }
-
-  button {
-    width: 100%;
-    padding: 0.3rem;
-    background: none;
-    border: 2px solid transparent;
-    border-radius: 0.5rem;
-    color: var(--soft);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button[aria-current] {
-    border-color: var(--accent);
-  }
-
-  img {
-    display: block;
-    width: 100%;
-    background: white;
   }
 </style>

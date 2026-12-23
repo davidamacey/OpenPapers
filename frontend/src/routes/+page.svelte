@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import type { DocumentCard, DocumentList } from '#lib/api/types.ts';
   import Page from '#lib/components/Page.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import Icon from '#lib/components/ui/Icon.svelte';
   import Chips from '#lib/library/Chips.svelte';
   import Card from '#lib/library/DocumentCard.svelte';
   import LoadMore from '#lib/library/LoadMore.svelte';
@@ -11,8 +14,16 @@
   let { data } = $props();
 </script>
 
-<Page title="Library" problem={data.problem}>
-  <QueryBar mode="search" filters={data.filters} />
+<Page
+  title="Library"
+  description="The household's documents. Drop a file anywhere to add one."
+  problem={data.problem}
+>
+  {#snippet actions()}
+    <a class="btn btn-primary" href={resolve('/upload')}><Icon name="upload" /> Upload</a>
+  {/snippet}
+
+  <QueryBar mode="search" filters={data.filters} switcher={false} />
 
   {#if data.data}
     <Chips
@@ -41,13 +52,17 @@
     >
       {#snippet list(items: DocumentCard[])}
         {#if items.length}
-          <ul class="grid">
+          <ul class="card-grid">
             {#each items as document (document.id)}
               <li><Card {document} /></li>
             {/each}
           </ul>
         {:else}
-          <p class="notice panel">No documents here yet. Drop a file anywhere to add one.</p>
+          <EmptyState
+            icon="file-text"
+            title="No documents here yet"
+            description="Drop a file anywhere to add one, or change the filters."
+          />
         {/if}
       {/snippet}
     </LoadMore>
