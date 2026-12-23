@@ -112,6 +112,26 @@ export interface paths {
         patch: operations["change_document"];
         trace?: never;
     };
+    "/v1/documents/{document_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Activity
+         * @description Who did what to the document; for who manages it.
+         */
+        get: operations["list_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{document_id}/email": {
         parameters: {
             query?: never;
@@ -778,6 +798,39 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Activity
+         * @description One thing that was done to the document.
+         */
+        Activity: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "view" | "download" | "share" | "unshare" | "link_create" | "link_open" | "link_revoke" | "delete" | "restore" | "ask_cited";
+            actor: components["schemas"]["PersonRef"] | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Refused */
+            refused: boolean;
+            /** Via Link */
+            via_link: boolean;
+            /** Visibility */
+            visibility: ("private" | "family" | "household") | null;
+        };
+        /**
+         * ActivityList
+         * @description What was done to the document, newest first.
+         */
+        ActivityList: {
+            /** Items */
+            items: components["schemas"]["Activity"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /**
          * AskIn
          * @description A question, and what to look in.
@@ -1811,6 +1864,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_activity: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
                 };
             };
             /** @description Service Unavailable */

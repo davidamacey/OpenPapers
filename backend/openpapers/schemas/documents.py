@@ -112,6 +112,41 @@ class VersionList(BaseModel):
     next_cursor: str | None
 
 
+AuditAction = Literal[
+    "view",
+    "download",
+    "share",
+    "unshare",
+    "link_create",
+    "link_open",
+    "link_revoke",
+    "delete",
+    "restore",
+    "ask_cited",
+]
+
+
+class Activity(BaseModel):
+    """One thing that was done to the document."""
+
+    at: datetime
+    action: AuditAction
+    # No actor: a guest with a link, or an account that is gone.
+    actor: PersonRef | None
+    via_link: bool
+    # A link that was tried with a wrong passphrase.
+    refused: bool
+    # What a share or unshare by visibility set.
+    visibility: Visibility | None
+
+
+class ActivityList(BaseModel):
+    """What was done to the document, newest first."""
+
+    items: list[Activity]
+    next_cursor: str | None
+
+
 class PageInfo(BaseModel):
     """One page's size and text."""
 

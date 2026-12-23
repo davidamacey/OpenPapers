@@ -212,3 +212,12 @@ def test_the_purge_finds_old_trash_and_unused_content_by_their_indexes(engine: E
         (trash.unused_blobs_statement([100]), "pk_blob"),
     ):
         assert_served_by(explain(engine, statement), index)
+
+
+def test_a_documents_activity_is_read_by_its_index(engine: Engine) -> None:
+    now = datetime.datetime.now(datetime.UTC)
+    for before in (None, now):
+        assert_served_by(
+            explain(engine, audit.history_statement(100, before, 21)),
+            "ix_audit_event_document_id_at",
+        )

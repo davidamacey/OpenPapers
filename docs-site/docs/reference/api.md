@@ -20,6 +20,7 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/v1/documents/{document_id}` | One document. | none |
 | PATCH | `/v1/documents/{document_id}` | Change the title, date, visibility or sensitive mark. | none |
 | DELETE | `/v1/documents/{document_id}` | Move a document to the trash. | none |
+| GET | `/v1/documents/{document_id}/activity` | Who did what to the document; for who manages it. | `cursor` (optional), `limit` (optional) |
 | GET | `/v1/documents/{document_id}/email` | An e-mail's headers, sanitised body and attachments. | none |
 | GET | `/v1/documents/{document_id}/events` | The processing stages as they change, as server-sent ``state`` events. | none |
 | GET | `/v1/documents/{document_id}/file` | The original or the view PDF, with Range. | `variant` (optional) |

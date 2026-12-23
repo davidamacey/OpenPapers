@@ -85,6 +85,8 @@ OUTSIDE = [
     ("GET", "/pages", None),
     ("GET", "/pages/1/image", None),
     ("GET", "/versions", None),
+    ("GET", "/activity", None),
+    ("POST", "/links", {}),
     ("GET", "/shares", None),
     ("GET", "/events", None),
     ("PATCH", "", {"title": "mine now"}),
