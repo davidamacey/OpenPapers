@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
-from typing import Any
 
 from ...clients.engine import Attachment, EnginePage
 from ...clients.errors import Permanent
+from ...services.mail import StoredAttachment, StoredMail, load_mail, save_mail
 from ..context import Context
 from ..flow import advance
-from ..paths import write_atomic
 from ..rows import DONE, AttachmentBlob, BlobFacts, PageRow
 
 # E-mail attachments (plan 10.2).
@@ -41,16 +39,12 @@ def refresh_pages(context: Context, blob: BlobFacts, *, after_ocr: bool = False)
     context.records.replace_pages(blob.id, rows)
 
 
-def read_mail(context: Context, blob: BlobFacts) -> dict[str, Any] | None:
+def read_mail(context: Context, blob: BlobFacts) -> StoredMail | None:
     """What ``unpack`` saved about an e-mail."""
-    path = context.paths.mail(blob.hex, blob.recipe)
-    if not path.exists():
-        return None
-    saved: dict[str, Any] = json.loads(path.read_bytes())
-    return saved
+    return load_mail(context.paths.root, blob.sha256, blob.recipe)
 
 
-def _placed(context: Context, attachment: Attachment) -> dict[str, Any]:
+def _placed(context: Context, attachment: Attachment) -> StoredAttachment:
     """The type and size of an attachment that ``mail`` put into the store.
 
     ``store`` on a placed file tells both, and refuses some files (an encrypted one): those stay
@@ -67,13 +61,13 @@ def _placed(context: Context, attachment: Attachment) -> dict[str, Any]:
     # A message with few header lines looks like text; the e-mail that carried it says what it is.
     if attachment.mime == "message/rfc822":
         mime, kind = attachment.mime, "email"
-    return {
-        "sha256": attachment.sha256,
-        "filename": attachment.filename,
-        "mime": mime,
-        "kind": kind,
-        "size": size,
-    }
+    return StoredAttachment(
+        sha256=attachment.sha256,
+        filename=attachment.filename,
+        mime=mime,
+        kind=kind,
+        size=size,
+    )
 
 
 def link_attachments(context: Context, blob: BlobFacts) -> None:
@@ -82,15 +76,11 @@ def link_attachments(context: Context, blob: BlobFacts) -> None:
     if saved is None or context.records.attachment_depth(blob.id, MAX_DEPTH) >= MAX_DEPTH:
         return
     records = context.records
-    for found in saved["attachments"]:
+    for found in saved.attachments:
         child_id = records.link_attachment(
             blob.id,
             AttachmentBlob(
-                bytes.fromhex(found["sha256"]),
-                found["size"],
-                found["mime"],
-                found["kind"],
-                found["filename"],
+                bytes.fromhex(found.sha256), found.size, found.mime, found.kind, found.filename
             ),
         )
         if not records.runs(child_id):
@@ -101,12 +91,12 @@ def link_attachments(context: Context, blob: BlobFacts) -> None:
 def unpack_email(context: Context, blob: BlobFacts) -> None:
     """Headers, body and attachments, saved next to the other derived files."""
     mail = context.engine.mail(blob.hex)
-    saved = {
-        "headers": mail.headers,
-        "body_html_path": mail.body_html_path,
-        "attachments": [_placed(context, a) for a in mail.attachments[:MAX_ATTACHMENTS]],
-    }
-    write_atomic(context.paths.mail(blob.hex, blob.recipe), json.dumps(saved).encode())
+    saved = StoredMail(
+        headers=mail.headers,
+        body_html_path=mail.body_html_path,
+        attachments=[_placed(context, a) for a in mail.attachments[:MAX_ATTACHMENTS]],
+    )
+    save_mail(context.paths.root, blob.sha256, blob.recipe, saved)
     link_attachments(context, blob)
 
 

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import os
+import time
+from contextlib import suppress
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 from ..clients.errors import Permanent
@@ -21,6 +24,17 @@ class StorePaths:
         if name in ("", ".", "..") or Path(name).name != name:
             raise Permanent("bad_staging_name")
         return self.root / "staging" / name
+
+    def old_uploads(self, age: timedelta, limit: int) -> list[Path]:
+        """Uploads (``*.part``) that nothing has written to for ``age``, the oldest first."""
+        before = time.time() - age.total_seconds()
+        found: list[tuple[float, Path]] = []
+        for path in (self.root / "staging").glob("*.part"):
+            with suppress(FileNotFoundError):
+                changed = path.stat().st_mtime
+                if changed < before:
+                    found.append((changed, path))
+        return [path for _, path in sorted(found)[:limit]]
 
     def blob(self, sha256: str) -> Path:
         return blob_path(self.root, bytes.fromhex(sha256))
@@ -41,9 +55,6 @@ class StorePaths:
 
     def docling(self, sha256: str, recipe: int) -> Path:
         return self.derived(sha256, recipe) / "docling.json.zst"
-
-    def mail(self, sha256: str, recipe: int) -> Path:
-        return self.derived(sha256, recipe) / "mail.json"
 
     def inside(self, path: str) -> Path:
         """A path another program named, which must lie in the store."""

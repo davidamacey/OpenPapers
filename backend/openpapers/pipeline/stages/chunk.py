@@ -47,7 +47,7 @@ def _header_chunk(context: Context, headers: dict[str, Any]) -> ChunkRow | None:
 def run(context: Context, blob: BlobFacts) -> None:
     rows = chunk_document(_document(context, blob), context.tokenizer())
     saved = read_mail(context, blob) if blob.kind == "email" else None
-    if saved is not None and (header := _header_chunk(context, saved["headers"])) is not None:
+    if saved is not None and (header := _header_chunk(context, saved.headers)) is not None:
         rows.insert(0, header)
     numbered = [replace(row, ordinal=i) for i, row in enumerate(rows)]
     context.records.replace_chunks(blob.id, blob.recipe, numbered)

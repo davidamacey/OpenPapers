@@ -6,6 +6,7 @@ import html
 from pathlib import Path
 
 from ...clients.errors import Permanent
+from ...services.mail import body_html
 from ..context import Context
 from ..rows import BlobFacts
 from .analyze import read_mail, refresh_pages
@@ -45,10 +46,10 @@ def _email_body(context: Context, blob: BlobFacts) -> bytes:
     saved = read_mail(context, blob)
     if saved is None:
         raise Permanent("mail_missing")
-    body = saved.get("body_html_path")
-    if body:
-        return _text(context.paths.inside(body))
-    return _plain_page(str(saved["headers"].get("subject", "")))
+    body = body_html(context.paths.root, saved)
+    if body is not None:
+        return body.encode()
+    return _plain_page(str(saved.headers.get("subject") or ""))
 
 
 def run(context: Context, blob: BlobFacts) -> None:
