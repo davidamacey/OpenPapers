@@ -7,10 +7,18 @@
   import { apiParams } from '#lib/library/query.ts';
   import HitCard from '#lib/search/HitCard.svelte';
   import QueryBar from '#lib/search/QueryBar.svelte';
+  import { KIND } from '#lib/words.ts';
 
   let { data } = $props();
 
   const facets = $derived(data.data?.facets);
+  // The API names a type by its value (`pdf`); the library's words name it (`PDF`).
+  const kinds = $derived(
+    facets?.kind.map((option) => ({
+      ...option,
+      label: KIND[option.value as keyof typeof KIND] ?? option.label
+    }))
+  );
 </script>
 
 <Page
@@ -25,7 +33,7 @@
       path="/search"
       filters={data.filters}
       groups={[
-        { name: 'kind', label: 'Types', options: facets.kind },
+        { name: 'kind', label: 'Types', options: kinds ?? [] },
         { name: 'tag', label: 'Tags', options: facets.tag },
         { name: 'year', label: 'Years', options: facets.year },
         { name: 'owner', label: 'Owners', options: facets.owner }
