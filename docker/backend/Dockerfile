@@ -44,7 +44,7 @@ FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0
 # The key that signs PostgreSQL's own apt repository (https://wiki.postgresql.org/wiki/Apt),
 # fingerprint B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8.
 ADD --chmod=644 --checksum=sha256:0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76 \
-    https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+    https://www.postgresql.org/media/keys/ACCC4CF8.asc /etc/apt/keyrings/postgresql.asc
 # Ghostscript and Tesseract are what OCRmyPDF runs; libheif is linked by the engine; util-linux has
 # prlimit, which bounds the engine; pg_dump 18 makes the nightly backup of a PostgreSQL 18. The
 # upgrade takes the Debian security fixes the pinned base predates. Then the package installer is
@@ -52,7 +52,7 @@ ADD --chmod=644 --checksum=sha256:0144068502a1eddd2a0280ede10ef607d1ec592ce81994
 # Compose runs the app with the group of the secret files' owner (1000 by default). Celery takes a
 # group without an entry for a superuser's and warns at every start, so that one gets a name.
 # hadolint ignore=DL3008,DL3005
-RUN echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+RUN echo "deb [signed-by=/etc/apt/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
