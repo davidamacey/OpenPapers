@@ -26,6 +26,8 @@ from _baseline import repo_root
 
 TEST_PATH = re.compile(r"(^|/)([Tt]ests?|__tests__|e2e|spec)/|(^|/)test_[^/]*$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$")
 RUST_TEST = re.compile(r"#\[(?:tokio::)?test[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn\s+(\w+)")
+# The files test ids are read from. Others in a test folder (fixtures, documents) may not be text.
+SOURCE = re.compile(r"\.(py|rs|ts|tsx|js|jsx|mjs)$")
 JS_TEST = re.compile(r"""\b(?:it|test)\(\s*(['"`])(.+?)\1""")
 
 
@@ -58,9 +60,7 @@ def test_ids(rel: str, text: str) -> set[str]:
         return python_ids(rel, text)
     if rel.endswith(".rs"):
         return {f"{rel}::{m}" for m in RUST_TEST.findall(text)}
-    if re.search(r"\.(ts|tsx|js|jsx|mjs)$", rel):
-        return {f"{rel}::{m[1]}" for m in JS_TEST.findall(text)}
-    return set()
+    return {f"{rel}::{m[1]}" for m in JS_TEST.findall(text)}
 
 
 def ledger_ids(root: Path, head: str | None) -> set[str]:
@@ -86,7 +86,7 @@ def main() -> int:
     if diff.returncode != 0:
         sys.stderr.write(f"ERROR: git diff failed: {diff.stderr.strip()}\n")
         return 2
-    changed = [f for f in diff.stdout.splitlines() if TEST_PATH.search(f)]
+    changed = [f for f in diff.stdout.splitlines() if TEST_PATH.search(f) and SOURCE.search(f)]
     if not changed:
         return 0
     ledger = ledger_ids(root, args.head)
