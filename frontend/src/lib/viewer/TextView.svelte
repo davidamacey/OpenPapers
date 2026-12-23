@@ -1,18 +1,26 @@
 <script lang="ts">
-  let { src }: { src: string } = $props();
+  import { renderText } from './render';
+  import Sandbox from './Sandbox.svelte';
 
-  const text = $derived(
-    fetch(src).then((answer) => {
+  let { src, filename }: { src: string; filename: string } = $props();
+
+  const content = $derived(
+    fetch(src).then(async (answer) => {
       if (!answer.ok) throw new Error();
-      return answer.text();
+      const text = await answer.text();
+      return { text, html: await renderText(text, filename) };
     })
   );
 </script>
 
-{#await text}
+{#await content}
   <p class="notice panel">Loading</p>
-{:then content}
-  <pre class="panel">{content}</pre>
+{:then { text, html }}
+  {#if html === null}
+    <pre class="panel">{text}</pre>
+  {:else}
+    <Sandbox {html} title={filename} />
+  {/if}
 {:catch}
   <p class="notice panel problem" role="alert">The text did not load.</p>
 {/await}

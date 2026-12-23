@@ -7,7 +7,7 @@
   import { normaliseRotation, type Box, type Rotation } from './boxes';
   import EmailView from './EmailView.svelte';
   import ImageView from './ImageView.svelte';
-  import PageImages from './PageImages.svelte';
+  import PdfView from './PdfView.svelte';
   import TextView from './TextView.svelte';
   import Thumbnails from './Thumbnails.svelte';
 
@@ -40,9 +40,7 @@
     `/v1/documents/${document.id}/pages/${n}/image?size=${size}`;
 
   function show(n: number): void {
-    if (n < 1 || n > (document.page_count ?? pages.length)) return;
-    current = n;
-    window.document.getElementById(`page-${n}`)?.scrollIntoView({ block: 'start' });
+    if (n >= 1 && n <= (document.page_count ?? pages.length)) current = n;
   }
 
   function keys(event: KeyboardEvent): void {
@@ -86,9 +84,13 @@
         <div class="rail">
           <Thumbnails pages={shown} {current} imageUrl={imageUrl('thumb')} onpick={show} />
         </div>
-        <div class="scroll">
-          <PageImages pages={shown} {start} {zoom} {rotation} {boxes} imageUrl={imageUrl('page')} />
-        </div>
+        <PdfView
+          url="/v1/documents/{document.id}/file?variant=view"
+          {zoom}
+          {rotation}
+          {boxes}
+          bind:page={current}
+        />
       </div>
     {/snippet}
   </LoadMore>
@@ -97,7 +99,7 @@
 {:else if adapter === 'email' && email}
   <EmailView {email} />
 {:else if adapter === 'text'}
-  <TextView src={file} />
+  <TextView src={file} filename={document.filename} />
 {:else}
   <p class="notice panel">{STATE[document.state]}. There is nothing to show yet.</p>
 {/if}
@@ -111,11 +113,6 @@
     display: grid;
     grid-template-columns: 7rem minmax(0, 1fr);
     gap: 0.75rem;
-  }
-
-  .scroll {
-    max-height: 80vh;
-    overflow: auto;
   }
 
   @media (max-width: 599.98px) {

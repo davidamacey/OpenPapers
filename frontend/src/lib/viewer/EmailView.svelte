@@ -1,8 +1,21 @@
 <script lang="ts">
+  import DOMPurify from 'dompurify';
   import { resolve } from '$app/paths';
   import type { Email } from '#lib/api/types.ts';
+  import Sandbox from './Sandbox.svelte';
 
   let { email }: { email: Email } = $props();
+
+  // DOMPurify needs a DOM, so the HTML body appears in the browser only. The sandbox and its
+  // policy hold even if something slipped through.
+  const html = $derived(
+    email.body_html && typeof window !== 'undefined'
+      ? DOMPurify.sanitize(email.body_html, {
+          FORBID_TAGS: ['form', 'input', 'button', 'meta', 'link', 'base'],
+          FORBID_ATTR: ['srcset', 'background']
+        })
+      : null
+  );
 </script>
 
 <article class="panel">
@@ -12,7 +25,11 @@
       <dd>{header.value}</dd>
     {/each}
   </dl>
-  <pre>{email.body_text}</pre>
+  {#if html === null}
+    <pre>{email.body_text}</pre>
+  {:else}
+    <Sandbox {html} title="Message" />
+  {/if}
   {#if email.attachments.length}
     <h2>Attachments</h2>
     <ul>
