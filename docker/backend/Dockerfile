@@ -64,8 +64,10 @@ RUN ln -s /opt/pdfium/lib/libpdfium.so /usr/local/lib/libpdfium.so \
 # `alembic upgrade head` runs from this folder, so its ini comes along.
 COPY backend/openpapers ./openpapers
 COPY backend/alembic.ini ./
+# The one script run inside a container: it makes the accounts.
+COPY scripts/add_person.py ./scripts/add_person.py
 # Compose runs the app as the owner of the secret files, a user with no home folder here.
-ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+ENV PATH="/opt/venv/bin:$PATH" PYTHONPATH=/app PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
 USER 10001
 # scripts/release/build_push.sh passes the release's version.
 ARG VERSION=dev

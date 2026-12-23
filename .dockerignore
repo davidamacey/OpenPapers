@@ -5,6 +5,7 @@
 !backend/openpapers/
 !engine/
 !scripts/fetch_pdfium.sh
+!scripts/add_person.py
 engine/target/
 **/__pycache__
 **/*.pyc
