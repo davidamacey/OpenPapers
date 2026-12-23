@@ -8,13 +8,16 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    DateTime,
     Integer,
     Row,
+    and_,
     cast,
     delete,
     func,
     insert,
     literal,
+    literal_column,
     select,
     update,
 )
@@ -24,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from ..db.models import DocReader, Document, DocumentTag, LibraryFile, Tag, TagRule
 from . import Query
+from .documents import DATE_SORT
 
 _TAG = (Tag.id, Tag.public_id, Tag.name, Tag.colour)
 
@@ -129,17 +133,44 @@ async def remove_from(
 
 
 def years_statement(person_id: int) -> Query:
-    """The years of what the person may read (``pk_doc_reader``, then ``pk_document``)."""
-    day = func.coalesce(Document.doc_date, Document.added_at)
-    year = cast(func.extract("year", day), Integer).label("year")
-    return (
-        select(year)
-        .select_from(DocReader)
-        .join(Document, Document.id == DocReader.document_id)
-        .where(DocReader.person_id == person_id, Document.deleted_at.is_(None))
-        .distinct()
-        .order_by(year.desc())
-    )
+    """The years of what the person may read, newest first, one index step a year.
+
+    A family member reads most of the library: a join of their reader rows to the documents is
+    a read of the whole table. Instead each step asks for the newest readable document before
+    the year found last, walking ``ix_document_date_sort`` (dated) and ``ix_document_added_at_id``
+    (undated: the year it was added) and probing ``pk_doc_reader``, until none is left.
+    """
+
+    def newest(year_of: Any, key: Any, *where: Any) -> Any:
+        return (
+            select(cast(func.extract("year", year_of), Integer))
+            .join(
+                DocReader,
+                and_(DocReader.document_id == Document.id, DocReader.person_id == person_id),
+            )
+            .where(Document.deleted_at.is_(None), *where)
+            .order_by(key.desc(), Document.id.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+
+    def before(year: Any) -> Any:
+        """The newest year before ``year`` (None: any), or NULL."""
+        day = DATE_SORT
+        dated = [day > literal_column("'0001-01-01'")]
+        undated: list[Any] = [Document.doc_date.is_(None)]
+        if year is not None:
+            start = func.make_date(year, 1, 1)
+            dated.append(day < start)
+            undated.append(Document.added_at < cast(start, DateTime(timezone=True)))
+        return func.greatest(
+            newest(Document.doc_date, day, *dated),
+            newest(Document.added_at, Document.added_at, *undated),
+        )
+
+    found = select(before(None).label("year")).cte("years", recursive=True)
+    found = found.union_all(select(before(found.c.year)).where(found.c.year.is_not(None)))
+    return select(found.c.year).where(found.c.year.is_not(None)).order_by(found.c.year.desc())
 
 
 async def years(session: AsyncSession, person_id: int) -> list[int]:

@@ -50,7 +50,7 @@ from . import Query
 SENSITIVE_TAG = "sensitive"
 
 # The expression of ``ix_document_date_sort``; literal so that the planner matches the index.
-_DATE_SORT = func.coalesce(Document.doc_date, literal_column("'0001-01-01'"))
+DATE_SORT = func.coalesce(Document.doc_date, literal_column("'0001-01-01'"))
 
 _CARD = (
     Document.id,
@@ -254,7 +254,7 @@ def library_filters(person_id: int, wanted: ListFilter) -> list[ColumnElement[bo
 
 def list_statement(person_id: int, wanted: ListFilter, after: After | None, limit: int) -> Query:
     """Keyset page of cards: Q-list-mine, Q-list-all or Q-list-date by scope and sort."""
-    key = _DATE_SORT if wanted.sort == "date" else Document.added_at
+    key = DATE_SORT if wanted.sort == "date" else Document.added_at
     statement = _readable(person_id, *_CARD).where(*library_filters(person_id, wanted))
     if after is not None:
         last = select(Document.id).where(Document.public_id == after.public_id).scalar_subquery()
