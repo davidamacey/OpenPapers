@@ -16,15 +16,26 @@ from sqlalchemy import (
     func,
     literal,
     literal_column,
+    or_,
     select,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from ..db.models import Blob, DocReader, Document, DocumentVersion, Page, ProcessingRun
+from ..db.models import (
+    Blob,
+    DocReader,
+    Document,
+    DocumentTag,
+    DocumentVersion,
+    Page,
+    ProcessingRun,
+    Tag,
+)
 from ..pipeline.rows import AttachmentBlob, BlobFacts, PageRow
 from .documents import blob_statement
+from .search import SENSITIVE_TAG
 
 _FACTS = (
     Blob.id,
@@ -158,6 +169,19 @@ def attachment_depth(session: Session, blob_id: int, limit: int) -> int:
     return int(session.execute(depth_statement(blob_id, limit)).scalar_one())
 
 
+def inherited_sensitive() -> ColumnElement[bool]:
+    """An attachment is as sensitive as its e-mail, whether that is marked or tagged
+    (``pk_document_tag``)."""
+    tagged = (
+        select(DocumentTag.tag_id)
+        .join(Tag, Tag.id == DocumentTag.tag_id)
+        .where(DocumentTag.document_id == Document.id, func.lower(Tag.name) == SENSITIVE_TAG)
+        .correlate(Document)
+        .exists()
+    )
+    return or_(Document.sensitive, tagged)
+
+
 def link_attachment(session: Session, parent_blob_id: int, found: AttachmentBlob) -> int:
     """A child document of every document that holds the e-mail; the attachment's blob id.
 
@@ -191,7 +215,7 @@ def link_attachment(session: Session, parent_blob_id: int, found: AttachmentBlob
                 literal(blob_id),
                 Document.visibility,
                 Document.id,
-                Document.sensitive,
+                inherited_sensitive(),
             ).where(
                 Document.current_blob_id == parent_blob_id,
                 Document.deleted_at.is_(None),
