@@ -1,14 +1,27 @@
 <script lang="ts">
   import type { ShareList } from '#lib/api/types.ts';
+  import { options, PERMISSION, TEAM } from '#lib/words.ts';
 
   let { shares, canLink, link }: { shares: ShareList; canLink: boolean; link: string | null } =
     $props();
+
+  const grantees = $derived([
+    ...options(TEAM).map(({ value, label }) => ({ value: `team:${value}`, label })),
+    ...shares.people.map(({ id, name }) => ({ value: `person:${id}`, label: name }))
+  ]);
+  const current = $derived(
+    shares.items.map((share) => ({
+      grantee: share.team ? `team:${share.team}` : `person:${share.person?.id}`,
+      name: share.team ? TEAM[share.team] : (share.person?.name ?? ''),
+      permission: PERMISSION[share.permission]
+    }))
+  );
 </script>
 
 <ul>
-  {#each shares.items as share (share.grantee)}
+  {#each current as share (share.grantee)}
     <li class="row">
-      <span>{share.name} · {share.permission_label}</span>
+      <span>{share.name} · {share.permission}</span>
       <form method="POST" action="?/unshare">
         <input type="hidden" name="grantee" value={share.grantee} />
         <button class="chip">Remove</button>
@@ -20,13 +33,13 @@
 <form method="POST" action="?/share" class="stack">
   <label for="grantee">Share with</label>
   <select id="grantee" name="grantee" required>
-    {#each shares.grantees as option (option.value)}
+    {#each grantees as option (option.value)}
       <option value={option.value}>{option.label}</option>
     {/each}
   </select>
   <label for="permission">May</label>
   <select id="permission" name="permission">
-    {#each shares.permissions as option (option.value)}
+    {#each options(PERMISSION) as option (option.value)}
       <option value={option.value}>{option.label}</option>
     {/each}
   </select>

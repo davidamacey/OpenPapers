@@ -9,13 +9,12 @@
 
 <article class="panel">
   <PageCrop
-    src="/v1/documents/{source.document}/pages/{source.page}/image?size=page"
+    src="/v1/documents/{source.document.id}/pages/{source.page}/image?size=page"
     boxes={source.boxes}
   />
-  <a class="chip" href="{resolve('/d/[id]', { id: source.document })}{anchorQuery(source)}">
-    [{source.n}] {source.title}, p. {source.page}
+  <a class="chip" href="{resolve('/d/[id]', { id: source.document.id })}{anchorQuery(source)}">
+    [{source.n}] {source.document.title}, p. {source.page}
   </a>
-  <p class="soft">{source.snippet}</p>
 </article>
 
 <style>
@@ -31,9 +30,5 @@
   .chip {
     padding-block: 0.4rem;
     border-radius: 1rem;
-  }
-
-  p {
-    margin: 0;
   }
 </style>

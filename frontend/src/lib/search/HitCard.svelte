@@ -4,7 +4,7 @@
   import { markedSegments } from '#lib/library/marks.ts';
   import { anchorQuery } from '#lib/viewer/anchor.ts';
   import PageCrop from '#lib/viewer/PageCrop.svelte';
-  import { dayOf } from '#lib/words.ts';
+  import { KIND } from '#lib/words.ts';
 
   let { hit }: { hit: SearchHit } = $props();
 
@@ -18,14 +18,13 @@
     boxes={hit.boxes}
   />
   <h2><a href="{resolve('/d/[id]', { id })}{query}">{hit.document.title}</a></h2>
-  <p class="soft">p. {hit.page} {dayOf(hit.document.date)}</p>
+  <p class="soft">p. {hit.page} · {KIND[hit.document.kind]}</p>
   <p>
     {#each markedSegments(hit.snippet, hit.marks) as segment, index (index)}
       {#if segment.marked}<mark>{segment.text}</mark>{:else}{segment.text}{/if}
     {/each}
   </p>
   <div class="row">
-    {#each hit.reasons as reason (reason)}<span class="reason">{reason}</span>{/each}
     <a class="chip" href="{resolve('/d/[id]', { id })}{query}">Open at page {hit.page}</a>
   </div>
 </article>
@@ -57,12 +56,5 @@
     background: var(--accent);
     color: var(--on-accent);
     border-radius: 0.2rem;
-  }
-
-  .reason {
-    padding: 0 0.6rem;
-    border: 1px solid var(--edge);
-    border-radius: 999px;
-    font-size: 0.8rem;
   }
 </style>

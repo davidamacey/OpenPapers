@@ -1,4 +1,4 @@
-import type { Refusal } from '#lib/api/types.ts';
+import type { Refusal, Visibility } from '#lib/api/types.ts';
 
 /** The part of `XMLHttpRequest` used here; `fetch` cannot report how much has been sent. */
 export type UploadRequest = {
@@ -15,7 +15,8 @@ export type UploadRequest = {
   send(body: FormData): void;
 };
 
-export type UploadFields = { visibility: string; tags: string[]; keepBoth: boolean };
+/** An empty visibility leaves the choice to the server's default. */
+export type UploadFields = { visibility: Visibility | ''; keepBoth: boolean };
 
 type Existing = { id: string; title?: string };
 
@@ -47,11 +48,11 @@ export function uploadFile(
   progress: (share: number) => void,
   request: () => UploadRequest = () => new XMLHttpRequest() as unknown as UploadRequest
 ): Promise<UploadResult> {
+  const query = new URLSearchParams();
+  if (fields.visibility) query.set('visibility', fields.visibility);
+  if (fields.keepBoth) query.set('keep_both', 'true');
+  const url = query.size ? `/v1/uploads?${query}` : '/v1/uploads';
   const body = new FormData();
-  body.set('visibility', fields.visibility);
-  for (const tag of fields.tags) body.append('tag', tag);
-  if (fields.keepBoth) body.set('keep_both', 'true');
-  // Last, so a streaming reader has the choices before the bytes.
   body.set('file', file);
 
   return new Promise((done) => {
@@ -61,7 +62,7 @@ export function uploadFile(
     };
     xhr.onload = () => done(read(xhr.status, xhr.responseText));
     xhr.onerror = () => done({ outcome: 'failed', message: FAILED });
-    xhr.open('POST', '/v1/uploads');
+    xhr.open('POST', url);
     xhr.send(body);
   });
 }

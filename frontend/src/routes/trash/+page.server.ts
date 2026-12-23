@@ -1,9 +1,9 @@
-import type { DocumentPage } from '#lib/api/types.ts';
+import type { DocumentList } from '#lib/api/types.ts';
 import { changeApi, readApi } from '#lib/server/api.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) =>
-  readApi<DocumentPage>(event, '/v1/documents?scope=trash');
+  readApi<DocumentList>(event, '/v1/documents?scope=trash');
 
 export const actions: Actions = {
   restore: async (event) => {

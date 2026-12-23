@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import Page from '#lib/components/Page.svelte';
+  import { STAGE, STAGE_STATE } from '#lib/words.ts';
 
   let { data } = $props();
 </script>
@@ -12,19 +13,13 @@
         <h2>Pipeline</h2>
         <table>
           <tbody>
-            {#each data.data.counts as row (`${row.stage_label}:${row.state_label}`)}
-              <tr><th>{row.stage_label}</th><td>{row.state_label}</td><td>{row.count}</td></tr>
+            {#each data.data.counts as row (`${row.stage}:${row.state}`)}
+              <tr>
+                <th>{STAGE[row.stage]}</th><td>{STAGE_STATE[row.state]}</td><td>{row.count}</td>
+              </tr>
             {/each}
           </tbody>
         </table>
-      </section>
-      <section class="panel stack">
-        <h2>Waiting</h2>
-        {#each data.data.waiting as row (row.label)}
-          <p>{row.label}: {row.count}</p>
-        {:else}
-          <p>Nothing is waiting.</p>
-        {/each}
       </section>
       <section class="panel stack">
         <h2>Failures</h2>
@@ -35,7 +30,7 @@
             {:else}
               {failure.title}
             {/if}
-            <span class="problem">{failure.error_label}</span>
+            <span class="problem">{failure.error_code}</span>
           </p>
         {:else}
           <p>No failures.</p>

@@ -1,6 +1,8 @@
 <!-- Picks the adapter for a document and holds what all of them share: variant, zoom, turn, page. -->
 <script lang="ts">
-  import type { DocumentDetail, Email, PageInfo } from '#lib/api/types.ts';
+  import type { DocumentDetail, Email, PageInfo, PageList } from '#lib/api/types.ts';
+  import LoadMore from '#lib/library/LoadMore.svelte';
+  import { STATE } from '#lib/words.ts';
   import { adapterFor, type Variant } from './adapter';
   import { normaliseRotation, type Box, type Rotation } from './boxes';
   import EmailView from './EmailView.svelte';
@@ -11,13 +13,13 @@
 
   let {
     document,
-    pages,
+    pageList,
     email,
     start,
     boxes
   }: {
     document: DocumentDetail;
-    pages: PageInfo[];
+    pageList: PageList | null;
     email: Email | null;
     start: number;
     boxes: Map<number, Box[]>;
@@ -29,13 +31,16 @@
   let rotation = $state<Rotation>(0);
   let current = $derived(start);
 
-  const adapter = $derived(adapterFor(document.kind, variant, document.has_view));
+  const pages = $derived(pageList?.items ?? []);
+  // The view PDF is there once processing is done.
+  const hasView = $derived(document.state === 'ready');
+  const adapter = $derived(adapterFor(document.kind, variant, hasView));
   const file = $derived(`/v1/documents/${document.id}/file?variant=${variant}`);
   const imageUrl = (size: 'thumb' | 'page') => (n: number) =>
     `/v1/documents/${document.id}/pages/${n}/image?size=${size}`;
 
   function show(n: number): void {
-    if (!pages.some((page) => page.n === n)) return;
+    if (n < 1 || n > (document.page_count ?? pages.length)) return;
     current = n;
     window.document.getElementById(`page-${n}`)?.scrollIntoView({ block: 'start' });
   }
@@ -51,7 +56,7 @@
 <svelte:window onkeydown={keys} />
 
 <div class="row tools">
-  {#if document.kind !== 'pdf' && document.has_view}
+  {#if document.kind !== 'pdf' && hasView}
     <button
       class="chip"
       aria-pressed={variant === 'original'}
@@ -70,14 +75,23 @@
 </div>
 
 {#if adapter === 'pdf'}
-  <div class="split">
-    <div class="rail">
-      <Thumbnails {pages} {current} imageUrl={imageUrl('thumb')} onpick={show} />
-    </div>
-    <div class="scroll">
-      <PageImages {pages} {start} {zoom} {rotation} {boxes} imageUrl={imageUrl('page')} />
-    </div>
-  </div>
+  <LoadMore
+    first={pages}
+    cursor={pageList?.next_cursor ?? null}
+    url="/v1/documents/{document.id}/pages"
+    items={(answer: PageList) => answer.items}
+  >
+    {#snippet list(shown: PageInfo[])}
+      <div class="split">
+        <div class="rail">
+          <Thumbnails pages={shown} {current} imageUrl={imageUrl('thumb')} onpick={show} />
+        </div>
+        <div class="scroll">
+          <PageImages pages={shown} {start} {zoom} {rotation} {boxes} imageUrl={imageUrl('page')} />
+        </div>
+      </div>
+    {/snippet}
+  </LoadMore>
 {:else if adapter === 'image'}
   <ImageView src={file} title={document.title} {zoom} {rotation} />
 {:else if adapter === 'email' && email}
@@ -85,7 +99,7 @@
 {:else if adapter === 'text'}
   <TextView src={file} />
 {:else}
-  <p class="notice panel">{document.state_label}. There is nothing to show yet.</p>
+  <p class="notice panel">{STATE[document.state]}. There is nothing to show yet.</p>
 {/if}
 
 <style>

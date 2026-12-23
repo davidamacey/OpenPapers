@@ -37,7 +37,7 @@
 
   // A file dropped anywhere goes to the upload page.
   const takes = (event: DragEvent) =>
-    Boolean(data.me?.can_upload) && Boolean(event.dataTransfer?.types.includes('Files'));
+    Boolean(data.me) && Boolean(event.dataTransfer?.types.includes('Files'));
 
   function over(event: DragEvent): void {
     if (takes(event)) event.preventDefault();

@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import type { DocumentDetail } from '#lib/api/types.ts';
+  import { STATE } from '#lib/words.ts';
   import { uploadFile, type UploadFields, type UploadResult } from './upload';
 
   const POLL_MS = 2000;
@@ -20,8 +21,8 @@
     const answer = await fetch(`/v1/documents/${id}`).catch(() => null);
     const document = answer?.ok ? ((await answer.json()) as DocumentDetail) : null;
     if (gone) return;
-    if (document) stateLabel = document.state_label;
-    if (left > 0 && (!document || document.state === 'processing')) {
+    if (document) stateLabel = STATE[document.state];
+    if (left > 0 && (!document || document.state === 'new' || document.state === 'processing')) {
       timer = setTimeout(() => void poll(id, left - 1), POLL_MS);
     }
   }

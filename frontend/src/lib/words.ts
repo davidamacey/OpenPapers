@@ -1,5 +1,16 @@
 // Provenance: periodOf copied from OpenSuite's frontend/src/lib/words.ts (commit 4752f1a).
 
+import type {
+  BlobKind,
+  BlobState,
+  Permission,
+  Scope,
+  Stage,
+  StageState,
+  TeamKey,
+  Visibility
+} from './api/types';
+
 /** The part of the visitor's day; each has its own background. */
 export type Period = 'morning' | 'day' | 'evening' | 'night';
 
@@ -32,3 +43,61 @@ export function sizeOf(bytes: number): string {
     maximumFractionDigits: 1
   }).format(value);
 }
+
+// The words for the contract's value lists. Typed by the list, so a new value does not compile
+// until it has a word. The API sends values, not labels.
+export const VISIBILITY: Record<Visibility, string> = {
+  private: 'Only me',
+  family: 'Family',
+  household: 'Household'
+};
+
+export const SCOPE: Record<Scope, string> = {
+  all: 'All',
+  mine: 'Mine',
+  shared: 'Shared with me',
+  family: 'Family'
+};
+
+export const KIND: Record<BlobKind, string> = {
+  pdf: 'PDF',
+  image: 'Image',
+  office: 'Office',
+  email: 'E-mail',
+  text: 'Text',
+  other: 'Other'
+};
+
+export const STATE: Record<BlobState, string> = {
+  new: 'Waiting',
+  processing: 'Processing',
+  ready: 'Ready',
+  failed: 'Failed'
+};
+
+export const STAGE: Record<Stage, string> = {
+  store: 'Store',
+  analyze: 'Analyse',
+  convert: 'Convert',
+  ocr: 'Read scanned text',
+  layout: 'Layout',
+  chunk: 'Split',
+  embed: 'Index',
+  classify: 'Classify'
+};
+
+export const STAGE_STATE: Record<StageState, string> = {
+  queued: 'Waiting',
+  running: 'Running',
+  done: 'Done',
+  failed: 'Failed',
+  skipped: 'Not needed',
+  waiting_gpu: 'Waiting for the graphics card'
+};
+
+export const PERMISSION: Record<Permission, string> = { view: 'May view', edit: 'May edit' };
+
+export const TEAM: Record<TeamKey, string> = { family: 'Family', kids: 'Kids' };
+
+export const options = <Value extends string>(words: Record<Value, string>) =>
+  (Object.entries(words) as [Value, string][]).map(([value, label]) => ({ value, label }));

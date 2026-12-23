@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SearchHit, SearchPage } from '#lib/api/types.ts';
+  import type { SearchHit, SearchOut } from '#lib/api/types.ts';
   import Page from '#lib/components/Page.svelte';
   import Chips from '#lib/library/Chips.svelte';
   import LoadMore from '#lib/library/LoadMore.svelte';
@@ -20,16 +20,17 @@
       path="/search"
       filters={data.filters}
       groups={[
-        { name: 'kind', label: 'Types', options: facets.kinds },
-        { name: 'tag', label: 'Tags', options: facets.tags },
-        { name: 'year', label: 'Years', options: facets.years }
+        { name: 'kind', label: 'Types', options: facets.kind },
+        { name: 'tag', label: 'Tags', options: facets.tag },
+        { name: 'year', label: 'Years', options: facets.year },
+        { name: 'owner', label: 'Owners', options: facets.owner }
       ]}
     />
     <LoadMore
       first={data.data.hits}
       cursor={data.data.next_cursor}
       url="/v1/search?{apiParams(data.filters)}"
-      items={(answer: SearchPage) => answer.hits}
+      items={(answer: SearchOut) => answer.hits}
     >
       {#snippet list(hits: SearchHit[])}
         {#if hits.length}

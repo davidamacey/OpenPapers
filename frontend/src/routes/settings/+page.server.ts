@@ -4,7 +4,8 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
   const { data: me } = await readApi<Me>(event, '/v1/me');
-  const sources = me?.is_admin ? (await readApi<SourceList>(event, '/v1/sources')).data : null;
+  const sources =
+    me?.role === 'admin' ? (await readApi<SourceList>(event, '/v1/sources')).data : null;
   return { sources };
 };
 

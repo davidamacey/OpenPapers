@@ -15,16 +15,19 @@
 </script>
 
 <ol aria-label="Pages">
-  {#each pages as page (page.n)}
+  {#each pages as page (page.page_no)}
     <li>
-      <button aria-current={page.n === current ? 'page' : undefined} onclick={() => onpick(page.n)}>
+      <button
+        aria-current={page.page_no === current ? 'page' : undefined}
+        onclick={() => onpick(page.page_no)}
+      >
         <img
-          src={imageUrl(page.n)}
-          alt="Page {page.n}"
+          src={imageUrl(page.page_no)}
+          alt="Page {page.page_no}"
           loading="lazy"
           style="aspect-ratio:{page.width_pt / page.height_pt}"
         />
-        {page.n}
+        {page.page_no}
       </button>
     </li>
   {/each}

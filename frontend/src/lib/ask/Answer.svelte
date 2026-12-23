@@ -25,7 +25,9 @@
       {:else}
         <a
           class="cite"
-          href="{resolve('/d/[id]', { id: segment.source.document })}{anchorQuery(segment.source)}"
+          href="{resolve('/d/[id]', { id: segment.source.document.id })}{anchorQuery(
+            segment.source
+          )}"
         >
           [{segment.cite}]
         </a>

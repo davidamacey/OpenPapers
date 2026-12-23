@@ -28,14 +28,14 @@
 </script>
 
 <ol style="width:{zoom * 100}%">
-  {#each pages as page (page.n)}
-    <li id="page-{page.n}" data-page={page.n} {@attach arrive(page.n)}>
+  {#each pages as page (page.page_no)}
+    <li id="page-{page.page_no}" data-page={page.page_no} {@attach arrive(page.page_no)}>
       <PageSheet
-        src={imageUrl(page.n)}
-        label="Page {page.n}"
+        src={imageUrl(page.page_no)}
+        label="Page {page.page_no}"
         widthPt={page.width_pt}
         heightPt={page.height_pt}
-        boxes={boxes.get(page.n)}
+        boxes={boxes.get(page.page_no)}
         {rotation}
       />
     </li>

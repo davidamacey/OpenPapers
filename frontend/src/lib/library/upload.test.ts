@@ -27,7 +27,7 @@ class FakeXhr implements UploadRequest {
 }
 
 const file = new File(['x'], 'bill.pdf');
-const fields = { visibility: 'family', tags: ['car'], keepBoth: false };
+const fields = { visibility: 'family' as const, keepBoth: false };
 
 function start() {
   const xhr = new FakeXhr();
@@ -42,21 +42,25 @@ function start() {
 }
 
 describe('uploadFile', () => {
-  it('posts the file and its choices and reports progress', async () => {
+  it('posts the file, with its choices in the query, and reports progress', async () => {
     const { xhr, seen, result } = start();
-    expect(xhr.opened).toEqual(['POST', '/v1/uploads']);
-    expect(xhr.sent?.get('visibility')).toBe('family');
-    expect(xhr.sent?.getAll('tag')).toEqual(['car']);
-    expect(xhr.sent?.has('keep_both')).toBe(false);
+    expect(xhr.opened).toEqual(['POST', '/v1/uploads?visibility=family']);
+    expect([...xhr.sent!.keys()]).toEqual(['file']);
     xhr.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 4 });
-    xhr.answer(202, { document: { id: 'd1', title: 'bill' }, state: 'processing' });
+    xhr.answer(202, { document: { id: 'd1', title: 'bill' }, state: 'new' });
     expect(await result).toMatchObject({ outcome: 'accepted', document: { id: 'd1' } });
     expect(seen).toEqual([0.25]);
   });
 
-  it('sends the file field last so the API reads the choices first', () => {
-    const { xhr } = start();
-    expect([...xhr.sent!.keys()].at(-1)).toBe('file');
+  it('leaves the visibility to the server and asks to keep both', () => {
+    const xhr = new FakeXhr();
+    void uploadFile(
+      file,
+      { visibility: '', keepBoth: true },
+      () => {},
+      () => xhr
+    );
+    expect(xhr.opened[1]).toBe('/v1/uploads?keep_both=true');
   });
 
   it('names the existing document of a duplicate', async () => {

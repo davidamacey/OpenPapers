@@ -1,5 +1,5 @@
 /** What the address bar says to show: the same names on `/` and `/search`. */
-const NAMES = ['q', 'scope', 'tag', 'kind', 'year', 'sort'] as const;
+const NAMES = ['q', 'scope', 'tag', 'kind', 'owner', 'year', 'sort'] as const;
 
 export type FilterName = (typeof NAMES)[number];
 export type Filters = Partial<Record<FilterName, string>>;

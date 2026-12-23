@@ -1,11 +1,11 @@
-import type { DocumentPage, LinkList } from '#lib/api/types.ts';
+import type { DocumentList, LinkList } from '#lib/api/types.ts';
 import { changeApi, readApi } from '#lib/server/api.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
   const [links, shared] = await Promise.all([
     readApi<LinkList>(event, '/v1/links'),
-    readApi<DocumentPage>(event, '/v1/documents?scope=shared')
+    readApi<DocumentList>(event, '/v1/documents?scope=shared')
   ]);
   return { links, shared };
 };

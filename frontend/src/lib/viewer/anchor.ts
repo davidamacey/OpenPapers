@@ -1,5 +1,5 @@
 import type { ChunkAnchor } from '#lib/api/types.ts';
-import type { Box } from './boxes';
+import { cropOf, type Box } from './boxes';
 
 /** Where a link into a document points: a page, and a chunk (or one element of it) or a region. */
 export type Anchor = {
@@ -34,21 +34,24 @@ export function anchorQuery(anchor: {
   page: number;
   chunk?: string | null;
   element?: number | null;
+  boxes?: Box[];
 }): `?${string}` {
   const params = new URLSearchParams({ page: String(anchor.page) });
   if (anchor.chunk) params.set('hl', anchor.chunk);
   if (anchor.element !== undefined && anchor.element !== null) {
     params.set('el', String(anchor.element));
   }
+  // Drawn when the chunk's own elements cannot be had.
+  if (anchor.boxes?.length) params.set('region', cropOf(anchor.boxes, 0).join(','));
   return `?${params}`;
 }
 
 /** The boxes a deep link draws, by page. */
 export function anchorBoxes(anchor: Anchor, chunk: ChunkAnchor | null): Map<number, Box[]> {
   const pages = new Map<number, Box[]>();
-  if (anchor.region) pages.set(anchor.page, [anchor.region]);
   const elements = chunk?.elements ?? [];
   const wanted = anchor.element === null ? elements : elements.slice(anchor.element).slice(0, 1);
   for (const { page, box } of wanted) pages.set(page, [...(pages.get(page) ?? []), box]);
+  if (!pages.size && anchor.region) pages.set(anchor.page, [anchor.region]);
   return pages;
 }

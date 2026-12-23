@@ -35,6 +35,18 @@ describe('anchorQuery', () => {
     expect(query).toBe('?page=4&hl=c9&el=0');
     expect(read(query)).toMatchObject({ page: 4, chunk: 'c9', element: 0 });
   });
+
+  it('carries the cited region, so a box shows even without the chunk', () => {
+    const query = anchorQuery({
+      page: 2,
+      chunk: 'c',
+      boxes: [
+        [0.1, 0.2, 0.5, 0.3],
+        [0.2, 0.4, 0.9, 0.5]
+      ]
+    });
+    expect(read(query).region).toEqual([0.1, 0.2, 0.9, 0.5]);
+  });
 });
 
 describe('anchorBoxes', () => {
@@ -51,6 +63,11 @@ describe('anchorBoxes', () => {
 
   it('keeps only the named element', () => {
     expect([...anchorBoxes(read('page=3&hl=c&el=1'), chunk)]).toEqual([[3, [[0, 0.2, 1, 0.3]]]]);
+  });
+
+  it('prefers the chunk over the region', () => {
+    const anchor = read('page=2&hl=c&region=0,0,1,1');
+    expect(anchorBoxes(anchor, chunk).get(2)).toEqual([[0, 0, 1, 0.1]]);
   });
 
   it('draws a region on the linked page', () => {

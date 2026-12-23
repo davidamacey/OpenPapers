@@ -1,20 +1,19 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import Page from '#lib/components/Page.svelte';
-  import { dayOf } from '#lib/words.ts';
   import { anchorBoxes } from '#lib/viewer/anchor.ts';
   import DetailsPanel from '#lib/viewer/DetailsPanel.svelte';
   import DocumentViewer from '#lib/viewer/DocumentViewer.svelte';
+  import ProcessingPanel from '#lib/viewer/ProcessingPanel.svelte';
   import SharePanel from '#lib/viewer/SharePanel.svelte';
 
   let { data, form } = $props();
 
-  type Tab = 'details' | 'share' | 'ask' | 'activity' | 'processing';
+  type Tab = 'details' | 'share' | 'ask' | 'processing';
   const tabs = $derived<[Tab, string][]>([
     ['details', 'Details'],
     ...(data.shares ? [['share', 'Share'] as [Tab, string]] : []),
     ['ask', 'Ask this document'],
-    ['activity', 'Activity'],
     ['processing', 'Processing']
   ]);
   let open = $state<Tab | null>('details');
@@ -36,7 +35,7 @@
     <section aria-label="Document">
       <DocumentViewer
         document={data.document}
-        pages={data.pages?.items ?? []}
+        pageList={data.pages}
         email={data.email}
         start={data.anchor.page}
         {boxes}
@@ -56,7 +55,7 @@
       {:else if open === 'share' && data.shares}
         <SharePanel
           shares={data.shares}
-          canLink={Boolean(data.me?.can_link)}
+          canLink={data.document.can_manage && data.me?.role !== 'child'}
           link={form && 'link' in form ? (form.link ?? null) : null}
         />
       {:else if open === 'ask'}
@@ -66,26 +65,8 @@
           <input type="hidden" name="document" value={data.document.id} />
           <button class="chip primary">Ask</button>
         </form>
-      {:else if open === 'activity'}
-        <ul>
-          {#each data.document.activity as entry, index (index)}
-            <li>{dayOf(entry.at)} · {entry.actor_name} · {entry.action_label}</li>
-          {/each}
-        </ul>
       {:else if open === 'processing'}
-        <ul>
-          {#each data.document.stages as stage (stage.label)}
-            <li>
-              {stage.label}: {stage.state_label}
-              {#if stage.error_label}<span class="problem">{stage.error_label}</span>{/if}
-            </li>
-          {/each}
-        </ul>
-        {#if data.document.can_edit}
-          <form method="POST" action="?/reprocess">
-            <button class="chip">Process again</button>
-          </form>
-        {/if}
+        <ProcessingPanel id={data.document.id} canRun={data.document.can_edit} />
       {/if}
     </aside>
   </div>

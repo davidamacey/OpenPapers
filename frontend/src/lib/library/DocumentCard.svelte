@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { DocumentCard } from '#lib/api/types.ts';
-  import { dayOf } from '#lib/words.ts';
+  import { dayOf, STATE, VISIBILITY } from '#lib/words.ts';
   import Thumb from './Thumb.svelte';
 
   let { document }: { document: DocumentCard } = $props();
@@ -12,14 +12,14 @@
   <span class="text">
     <strong>{document.title}</strong>
     <span class="soft">
-      {dayOf(document.date ?? document.added_at)}
+      {dayOf(document.doc_date ?? document.added_at)}
       {#if document.page_count}· {document.page_count} p.{/if}
     </span>
     <span class="badges">
-      {#if !document.mine}<span>{document.owner_name}</span>{/if}
-      <span>{document.visibility_label}</span>
+      {#if !document.mine}<span>{document.owner.name}</span>{/if}
+      <span>{VISIBILITY[document.visibility]}</span>
       {#if document.state !== 'ready'}<span class={document.state}>
-          {document.state_label}
+          {STATE[document.state]}
         </span>{/if}
     </span>
   </span>

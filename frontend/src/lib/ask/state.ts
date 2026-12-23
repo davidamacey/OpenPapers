@@ -1,9 +1,10 @@
-import type { AskEvent, AskSource } from '#lib/api/types.ts';
+import type { AskErrorCode, AskEvent, AskSource } from '#lib/api/types.ts';
 
-const EXPLANATIONS: Record<string, string> = {
+const EXPLANATIONS: Record<AskErrorCode, string> = {
   llm_unavailable: 'The answering model is not available right now.',
   ask_disabled: 'Ask is switched off for your account.',
-  no_results: 'Nothing you can read matches this question.'
+  no_results: 'Nothing you can read matches this question.',
+  not_ready: 'Ask is not ready yet. Try again in a moment.'
 };
 const CUT_OFF = 'The answer was cut off. Try asking again.';
 const FAILED = 'The answer could not be written. Try again in a moment.';
@@ -35,7 +36,7 @@ export function applyAskEvent(
 ): AskState & { seen?: number[] } {
   switch (event.type) {
     case 'citations':
-      return { ...state, sources: event.results };
+      return { ...state, sources: event.citations.map((offered) => ({ ...offered, boxes: [] })) };
     case 'delta':
       return { ...state, phase: 'answering', text: state.text + event.text };
     case 'cite': {
@@ -51,7 +52,7 @@ export function applyAskEvent(
     case 'done':
       return { ...state, phase: 'done' };
     case 'error':
-      return failAsk(state, event.message ?? EXPLANATIONS[event.code] ?? FAILED);
+      return failAsk(state, EXPLANATIONS[event.code] ?? FAILED);
   }
 }
 

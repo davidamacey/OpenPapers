@@ -7,6 +7,7 @@ import type { RequestHandler } from './$types';
 const TIMEOUTS_MS: [RegExp, number][] = [
   [/^\/v1\/uploads$/, 1_800_000],
   [/\/file$/, 600_000],
+  [/\/events$/, 1_800_000],
   [/^\/v1\/ask$/, 150_000],
   [/./, 15_000]
 ];

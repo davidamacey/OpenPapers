@@ -1,6 +1,5 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { Option } from '#lib/api/types.ts';
   import { toParams, withFilter, type FilterName, type Filters } from './query';
 
   let {
@@ -10,7 +9,11 @@
   }: {
     path: '/' | '/search';
     filters: Filters;
-    groups: { name: FilterName; label: string; options: Option[] }[];
+    groups: {
+      name: FilterName;
+      label: string;
+      options: { value: string; label: string; count?: number }[];
+    }[];
   } = $props();
 
   const href = (name: FilterName, value: string) =>
@@ -27,6 +30,7 @@
           aria-current={filters[group.name] === option.value ? 'true' : undefined}
         >
           {option.label}
+          {#if option.count !== undefined}<span class="soft">{option.count}</span>{/if}
         </a>
       {/each}
     </div>

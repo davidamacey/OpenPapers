@@ -5,7 +5,7 @@ import type {
   Email,
   PageList,
   ShareList,
-  Version
+  VersionList
 } from '#lib/api/types.ts';
 import { changeApi, readApi } from '#lib/server/api.ts';
 import { readAnchor } from '#lib/viewer/anchor.ts';
@@ -25,13 +25,13 @@ export const load: PageServerLoad = async (event) => {
     wanted ? (await readApi<T>(event, url)).data : null;
   const [pages, versions, chunk, email, shares] = await Promise.all([
     optional<PageList>(true, `${path}/pages`),
-    optional<{ items: Version[] }>(true, `${path}/versions`),
+    optional<VersionList>(true, `${path}/versions`),
     optional<ChunkAnchor>(
       anchor.chunk !== null,
       `${path}/chunks/${encodeURIComponent(anchor.chunk ?? '')}`
     ),
     optional<Email>(document.data.kind === 'email', `${path}/email`),
-    optional<ShareList>(document.data.can_share, `${path}/shares`)
+    optional<ShareList>(document.data.can_edit, `${path}/shares`)
   ]);
   return { document: document.data, anchor, pages, versions, chunk, email, shares };
 };
@@ -44,10 +44,9 @@ export const actions: Actions = {
     return changeApi(event, 'PATCH', documentPath(event.params.id), {
       title: text(form, 'title'),
       doc_date: text(form, 'date') || null,
-      tags: text(form, 'tags')
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean)
+      // Left out by the form for somebody who may not change them.
+      visibility: text(form, 'visibility') || undefined,
+      sensitive: form.has('manage') ? form.has('sensitive') : undefined
     });
   },
   delete: async (event) => {
@@ -58,15 +57,17 @@ export const actions: Actions = {
   reprocess: (event) => changeApi(event, 'POST', `${documentPath(event.params.id)}/reprocess`),
   share: async (event) => {
     const form = await event.request.formData();
+    // The choice is "person:<id>" or "team:<key>".
+    const [type, id] = text(form, 'grantee').split(':');
     return changeApi(event, 'POST', `${documentPath(event.params.id)}/shares`, {
-      grantee: text(form, 'grantee'),
+      [type === 'team' ? 'team' : 'person_id']: id,
       permission: text(form, 'permission')
     });
   },
   unshare: async (event) => {
-    const form = await event.request.formData();
-    const grantee = encodeURIComponent(text(form, 'grantee'));
-    return changeApi(event, 'DELETE', `${documentPath(event.params.id)}/shares?grantee=${grantee}`);
+    const [type, id] = text(await event.request.formData(), 'grantee').split(':');
+    const query = new URLSearchParams({ [type === 'team' ? 'team' : 'person_id']: id ?? '' });
+    return changeApi(event, 'DELETE', `${documentPath(event.params.id)}/shares?${query}`);
   },
   link: async (event) => {
     const form = await event.request.formData();
