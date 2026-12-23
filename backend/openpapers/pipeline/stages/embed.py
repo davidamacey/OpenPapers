@@ -13,7 +13,7 @@ def run(context: Context, blob: BlobFacts) -> None:
     while batch := records.pending_chunks(blob.id, BATCH):
         texts = [f"{c.heading}\n{c.text}" if c.heading else c.text for c in batch]
         records.save_vectors(
-            model=embedder.name,
+            model=embedder.model_name,
             revision=embedder.revision,
             dim=embedder.dim,
             vectors=list(zip((c.id for c in batch), embedder.embed(texts), strict=True)),
