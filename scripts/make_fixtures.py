@@ -122,7 +122,8 @@ def rotated(path: Path) -> None:
     page.drawString(72, 760, "An upright first page.")
     page.showPage()
     page.setPageRotation(90)
-    page.drawString(72, 760, "This page is stored rotated by a quarter turn.")
+    # The rotated page is as wide as A4 is high, so its top is at A4's width.
+    page.drawString(72, A4[0] - 82, "This page is stored rotated by a quarter turn.")
     page.showPage()
     page.save()
 
