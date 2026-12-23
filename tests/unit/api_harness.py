@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from openpapers.auth.limits import ServiceLimits
 from openpapers.auth.local import LoginLimits, hash_password
 from openpapers.db.models import (
     Base,
@@ -94,6 +95,8 @@ def _enforce_foreign_keys(connection: Any, _record: object) -> None:
     connection.autocommit = True
     connection.execute("PRAGMA foreign_keys=ON")
     connection.autocommit = False
+    # PostgreSQL's, for the statement that raises a transaction's limit.
+    connection.create_function("set_config", 3, lambda _name, value, _local: value)
 
 
 def database() -> Engine:
@@ -185,8 +188,14 @@ class Harness:
             finally:
                 session.close()
 
+        storage = MemoryStorage()
         self.resources = Resources(
-            self.settings, sessions, self.redis, self.queue, LoginLimits(MemoryStorage())
+            self.settings,
+            sessions,
+            self.redis,
+            self.queue,
+            LoginLimits(storage),
+            ServiceLimits(storage),
         )
         self.app = create_app(resources=self.resources)
 

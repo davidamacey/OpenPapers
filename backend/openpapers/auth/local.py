@@ -6,8 +6,6 @@ Provenance: the limits are adapted from OpenSuite's portal/auth/limits.py (commi
 from __future__ import annotations
 
 import asyncio
-import math
-import time
 from functools import lru_cache
 
 from argon2 import PasswordHasher
@@ -15,6 +13,8 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from limits import RateLimitItemPerHour, RateLimitItemPerMinute
 from limits.aio.storage import Storage
 from limits.aio.strategies import MovingWindowRateLimiter
+
+from .limits import wait_for
 
 PER_CLIENT = RateLimitItemPerMinute(5)
 OVERALL = RateLimitItemPerHour(30)
@@ -61,7 +61,7 @@ class LoginLimits:
         """Count one attempt; seconds to wait when it is refused."""
         # In this order, so that a refused client does not use up the household's attempts.
         for limit, who in ((PER_CLIENT, client[:_MAX_CLIENT_CHARS]), (OVERALL, "everyone")):
-            if not await self._limiter.hit(limit, "sign-in", who):
-                stats = await self._limiter.get_window_stats(limit, "sign-in", who)
-                return max(1, math.ceil(stats.reset_time - time.time()))
+            wait = await wait_for(self._limiter, limit, "sign-in", who)
+            if wait is not None:
+                return wait
         return None

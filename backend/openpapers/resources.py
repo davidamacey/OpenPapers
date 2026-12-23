@@ -1,4 +1,4 @@
-"""What one API process holds: the pool, Redis, the queue and the sign-in limits.
+"""What one API process holds: the pool, Redis, the queue and the rate limits.
 
 Provenance: adapted from OpenSuite's portal/resources.py (commit b724b6f).
 """
@@ -19,6 +19,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .auth.limits import ServiceLimits
 from .auth.local import LoginLimits
 from .auth.sessions import KeyValue, Sessions
 from .db.session import create_engine, session_factory
@@ -44,6 +45,7 @@ class Resources:
     redis: KeyValue
     queue: TaskQueue
     logins: LoginLimits
+    services: ServiceLimits
 
     @property
     def sessions(self) -> Sessions:
@@ -83,7 +85,14 @@ async def build_resources(settings: Settings) -> AsyncIterator[Resources]:
     options: dict[str, Any] = {"connection_pool": redis.connection_pool}
     storage = RedisStorage("async+redis://", implementation="redispy", **options)
     try:
-        yield Resources(settings, session_factory(engine), redis, queue, LoginLimits(storage))
+        yield Resources(
+            settings,
+            session_factory(engine),
+            redis,
+            queue,
+            LoginLimits(storage),
+            ServiceLimits(storage),
+        )
     finally:
         queue.close()
         await redis.aclose()
