@@ -9,7 +9,6 @@ members = [
     "papers_pdf",
     "papers_scan",
     "papers_sniff",
-    "papers_spike",
     "papers_store",
 ]
 resolver = "3"

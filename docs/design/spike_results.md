@@ -5,6 +5,7 @@ under `systemd-run --scope -p MemoryMax=16G -p CPUQuota=800% nice -n 19`. Inputs
 `rotated.pdf` from `tests/fixtures/docs/`, a 500-page PDF made from `report.pdf`, and the 30 GovDocs1 files of the
 `spike` set in `tests/corpus/govdocs1.tsv` (34 PDFs, 890 pages). Scripts: `scripts/spike/engine_vs_pypdfium.py` and
 `scripts/spike/xberg_probe.py`; prototype `engine/papers_spike` built with `cargo build --release --locked`.
+The prototype and its comparison script were removed after the spike (they are in the git history).
 
 ## (a) Rust prototype against (b) pypdfium2
 

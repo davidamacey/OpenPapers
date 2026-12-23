@@ -950,16 +950,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "papers_spike"
-version = "0.1.0"
-dependencies = [
- "image",
- "pdfium-render",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "papers_store"
 version = "0.1.0"
 dependencies = [
