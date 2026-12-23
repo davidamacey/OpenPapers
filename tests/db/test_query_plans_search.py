@@ -8,6 +8,7 @@ Provenance: ``explain`` and the database fixture follow OpenSuite's tests/db/ (c
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from typing import Any
 
@@ -24,8 +25,9 @@ from scripts.bench_search import MODEL, seed
 # Seeding 2 M chunks, their word index and their vectors takes many minutes.
 pytestmark = [pytest.mark.db, pytest.mark.timeout(3600)]
 
-# The plan's size (sections 9 and 22.1).
-SEEDED_CHUNKS = 2_000_000
+# The plan's size (sections 9 and 22.1). A hosted CI runner has no room for it in memory and seeds
+# fewer; the wave on the development machine checks the plans at full size.
+SEEDED_CHUNKS = int(os.environ.get("OPENPAPERS_TEST_SEARCH_CHUNKS", "2000000"))
 SEEDED_DOCUMENTS = 50_000
 # Common enough to matter, rare enough that the word index is the way in.
 WORDS = [f"word{n}" for n in range(5000)]

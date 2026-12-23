@@ -160,8 +160,11 @@ jobs:
           .venv/bin/pip install -r requirements-dev.txt
       - name: Database tests
         run: |
+          # A hosted runner has 16 GB: the search plans are checked on 250,000 chunks here and on
+          # the plan's two million in the wave (scripts/wave.sh db).
           OPENPAPERS_TEST_DB_CPUS="$(nproc)"
-          export OPENPAPERS_TEST_DB_CPUS
+          export OPENPAPERS_TEST_DB_CPUS OPENPAPERS_TEST_DB_MEMORY=12g OPENPAPERS_TEST_DB_DISK=8g
+          export OPENPAPERS_TEST_SEARCH_CHUNKS=250000
           trap 'scripts/db_stack.sh down' EXIT
           scripts/db_stack.sh up > /dev/null
           eval "$(scripts/db_stack.sh env)"
@@ -217,4 +220,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pip-audit==2.10.1
-      - run: pip-audit -r backend/requirements.txt
+      # Accepted 2026-12-23, review by 2027-01-22: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) is in
+      # Pillow's ImageMath, which nothing here calls (OCR opens images with PIL.Image only), and no
+      # fixed Pillow exists yet. The image gate's rule: a finding with no fix is reviewed, not gated.
+      - run: pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940
