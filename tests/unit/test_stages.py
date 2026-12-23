@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
-from collections.abc import Callable, Mapping, Sequence
+import os
+import time
+from array import array
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -12,13 +18,15 @@ from typing import Any, cast
 import pytest
 from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
 from ocrmypdf.exceptions import ExitCode
+from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openpapers import ocr_plugin
 from openpapers.clients.engine import AnalyzeResult, MailResult, StoreResult
-from openpapers.clients.errors import Permanent, Transient
+from openpapers.clients.errors import Busy, Permanent, Transient
 from openpapers.clients.process import Finished
-from openpapers.pipeline import codec, runner
+from openpapers.pipeline import codec, embedder, runner, slots
 from openpapers.pipeline.context import Context
 from openpapers.pipeline.paths import StorePaths
 from openpapers.pipeline.planner import MAX_ATTEMPTS
@@ -30,7 +38,9 @@ from openpapers.pipeline.rows import (
     PageRow,
     PendingChunk,
 )
+from openpapers.services.mail import body_html, load_mail, mail_file
 from openpapers.services.status import pipeline_status
+from openpapers.settings import Settings
 
 SHA = bytes(range(32))
 
@@ -49,7 +59,7 @@ class Words(BaseTokenizer):
 
 
 class Vectors:
-    name = "test-model"
+    model_name = "test-model"
     revision = "r"
     dim = 2
 
@@ -111,6 +121,11 @@ class MemoryRecords:
         self.errors[blob_id, stage] = outcome.error_code
         if outcome.attempts is not None:
             self.attempts[blob_id, stage] = outcome.attempts
+
+    def postpone(self, blob_id: int, stage: str) -> None:
+        self.writes.append(f"postpone {stage}")
+        self.states[blob_id, stage] = "queued"
+        self.attempts[blob_id, stage] -= 1
 
     def skip(self, blob_id: int, stages: Sequence[str]) -> None:
         self.writes.append("skip")
@@ -232,8 +247,13 @@ def plain_codec(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class Queue(list[tuple[str, int]]):
-    def __call__(self, stage: str, blob_id: int) -> None:
+    def __init__(self) -> None:
+        super().__init__()
+        self.delays: list[int] = []
+
+    def __call__(self, stage: str, blob_id: int, *, delay_s: int = 0) -> None:
         self.append((stage, blob_id))
+        self.delays.append(delay_s)
 
 
 def _context(
@@ -629,7 +649,7 @@ def test_an_email_has_a_header_chunk_first(tmp_path: Path) -> None:
         "date": None,
     }
     saved = {"headers": headers, "attachments": []}
-    target = context.paths.mail(SHA.hex(), 1)
+    target = mail_file(tmp_path, SHA, 1)
     target.write_text(json.dumps(saved))
 
     runner.run_stage(context, 1, "chunk")
@@ -704,3 +724,179 @@ async def test_the_status_counts_open_and_failed_runs_and_those_waiting_for_a_gp
     assert status.waiting_gpu == 3
     assert [(c.stage, c.state, c.count) for c in status.open][1] == ("layout", "queued", 2)
     assert [(f.stage, f.error_code, f.count) for f in status.failures] == [("ocr", "encrypted", 1)]
+
+
+@contextmanager
+def _taken() -> Iterator[None]:
+    raise Busy("layout_busy")
+    yield
+
+
+def test_layout_waits_for_the_one_slot_without_spending_an_attempt(tmp_path: Path) -> None:
+    records = MemoryRecords(_blob())
+    queued = Queue()
+    context = _context(tmp_path, records, FakeEngine(), queued)
+    context.docling = Docling()
+    context.layout_slot = _taken
+    _stored(context, b"%PDF-1.7")
+
+    runner.run_stage(context, 1, "layout")
+
+    assert (records.states[1, "layout"], records.attempts[1, "layout"]) == ("queued", 0)
+    assert (queued, queued.delays) == ([("layout", 1)], [runner.BUSY_DELAY_S])
+    assert not context.paths.docling(SHA.hex(), 1).exists()
+
+
+class Lock:
+    """A Redis lock that is free or held, or a broker that is away."""
+
+    def __init__(self, *, free: bool = True, away: bool = False) -> None:
+        self.free, self.away = free, away
+        self.released = 0
+        self.asked: list[tuple[str, int]] = []
+
+    def lock(self, name: str, *, timeout: int) -> Lock:
+        self.asked.append((name, timeout))
+        return self
+
+    def acquire(self, *, blocking: bool) -> bool:
+        if self.away:
+            raise RedisConnectionError("away")
+        return self.free
+
+    def release(self) -> None:
+        self.released += 1
+
+
+def test_the_slot_is_given_back_even_when_the_work_fails() -> None:
+    broker = Lock()
+
+    def work() -> None:
+        with slots.single_slot(cast("Redis", broker), "openpapers:layout", hold_s=60):
+            raise KeyError("a bug")
+
+    with pytest.raises(KeyError):
+        work()
+
+    assert (broker.asked, broker.released) == ([("openpapers:layout", 60)], 1)
+
+
+@pytest.mark.parametrize(
+    ("broker", "error"), [(Lock(free=False), Busy), (Lock(away=True), Transient)]
+)
+def test_a_held_slot_or_a_missing_broker_stops_the_work(
+    broker: Lock, error: type[Exception]
+) -> None:
+    ran = []
+
+    def work() -> None:
+        with slots.single_slot(cast("Redis", broker), "openpapers:layout", hold_s=60):
+            ran.append(True)
+
+    with pytest.raises(error):
+        work()
+
+    assert (ran, broker.released) == ([], 0)
+
+
+def _waiting(tmp_path: Path, data: bytes, *, hours: float = 2) -> Path:
+    path = _upload(tmp_path, f"{hashlib.sha256(data).hexdigest()[:8]}.part")
+    path.write_bytes(data)
+    then = time.time() - hours * 3600
+    os.utime(path, (then, then))
+    return path
+
+
+def _new_blob(data: bytes, state: str = "new") -> BlobFacts:
+    return BlobFacts(1, hashlib.sha256(data).digest(), "other", "application/pdf", 1, state)
+
+
+def test_an_upload_whose_store_task_was_lost_is_stored_by_the_resume_pass(tmp_path: Path) -> None:
+    records = MemoryRecords(_new_blob(b"lost"))
+    engine = FakeEngine()
+    engine.sha256 = records.blobs[1].hex
+    queued = Queue()
+    context = _context(tmp_path, records, engine, queued)
+    upload = _waiting(tmp_path, b"lost")
+
+    runner.resume(context)
+
+    assert not upload.exists()
+    assert records.states[1, "store"] == "done"
+    assert ("analyze", 1) in queued
+
+
+@pytest.mark.parametrize(
+    ("row", "hours", "left"),
+    [
+        ((None, None, False), 2, []),
+        (("ready", "done", True), 2, []),
+        (("failed", "failed", False), 2, [".failed"]),
+        (("new", "running", False), 2, [".part"]),
+        (("new", None, False), 0, [".part"]),
+    ],
+    ids=["orphan", "redundant", "refused", "being-stored", "still-arriving"],
+)
+def test_what_the_resume_pass_does_with_other_files_in_staging(
+    tmp_path: Path, row: tuple[str | None, str | None, bool], hours: float, left: list[str]
+) -> None:
+    # The blob's state, its store run, and whether its bytes are placed already.
+    state, run, placed = row
+    records = MemoryRecords(*([_new_blob(b"data", state)] if state else []))
+    if run:
+        records.states[1, "store"] = run
+    engine = FakeEngine()
+    context = _context(tmp_path, records, engine)
+    if placed:
+        path = context.paths.blob(hashlib.sha256(b"data").hexdigest())
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"data")
+    _waiting(tmp_path, b"data", hours=hours)
+
+    runner.sweep_staging(context)
+
+    assert [p.suffix for p in (tmp_path / "staging").iterdir()] == left
+    assert "store" not in engine.calls
+
+
+def test_the_search_embedder_embeds_a_query(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Model:
+        embedding_size = 384
+
+        def __init__(self, **options: object) -> None:
+            self.options = options
+
+        def query_embed(self, text: str) -> Iterator[Any]:
+            yield array("d", [float(len(text)), 2.0])
+
+    settings = Settings(store_dir=tmp_path, models_dir=tmp_path)
+    (tmp_path / "bge-small-en-v1.5" / embedder.PINNED_REVISION).mkdir(parents=True)
+    monkeypatch.setattr(embedder, "TextEmbedding", Model)
+    monkeypatch.setenv("RAYON_NUM_THREADS", "1")
+    model = embedder.FastEmbedder(settings)
+
+    assert model.model_name == settings.embed_model
+    assert asyncio.run(model.embed_query("boiler")) == [6.0, 2.0]
+
+
+def test_the_api_reads_what_the_pipeline_kept_of_an_email(tmp_path: Path) -> None:
+    records = MemoryRecords(_blob(kind="email"))
+    engine = FakeEngine()
+    engine.pages = []
+    body = f"derived/{SHA.hex()}/mail/body.html"
+    engine.mail_result = MailResult.model_validate(
+        {"headers": {"subject": "Invoice"}, "body_html_path": body}
+    )
+    context = _context(tmp_path, records, engine)
+    (tmp_path / body).parent.mkdir(parents=True)
+    (tmp_path / body).write_text("<p>Hello</p>")
+
+    runner.run_stage(context, 1, "analyze")
+
+    stored = load_mail(tmp_path, SHA, 1)
+    assert stored is not None
+    assert (stored.headers, stored.attachments) == ({"subject": "Invoice"}, [])
+    assert body_html(tmp_path, stored) == "<p>Hello</p>"
+    assert load_mail(tmp_path, bytes(32), 1) is None

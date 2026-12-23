@@ -168,6 +168,7 @@ def test_chunks_that_wait_for_a_vector_are_found_by_an_index(engine: Engine) -> 
             "pk_chunk",
         ),
         (lambda s: processing.reset(s, 100, ["ocr"]), RUN_INDEX),
+        (lambda s: processing.postpone(s, 500, "layout"), RUN_INDEX),
         (lambda s: processing.revive(s, 500, MAX_ATTEMPTS, TIME_LIMITS), RUN_INDEX),
     ],
 )

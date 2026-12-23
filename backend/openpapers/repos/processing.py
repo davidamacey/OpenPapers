@@ -90,6 +90,15 @@ def finish(session: Session, blob_id: int, stage: str, outcome: Outcome) -> None
     )
 
 
+def postpone(session: Session, blob_id: int, stage: str) -> None:
+    """Give a claim back unused: queued again, the attempt not counted. Q-stage-upsert."""
+    session.execute(
+        update(ProcessingRun)
+        .where(ProcessingRun.blob_id == blob_id, ProcessingRun.stage == stage)
+        .values(state="queued", attempts=ProcessingRun.attempts - 1, started_at=func.now())
+    )
+
+
 def skip(session: Session, blob_id: int, stages: Sequence[str]) -> None:
     """Q-stage-upsert, one statement for every stage that does not apply."""
     made = insert(ProcessingRun).values(

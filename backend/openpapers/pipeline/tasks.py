@@ -28,8 +28,8 @@ GRACE_S = 60
 def get_context() -> Context:
     """One per worker process, built after the fork."""
 
-    def enqueue(stage: str, blob_id: int) -> None:
-        app.send_task(stage_task(stage), args=[blob_id])
+    def enqueue(stage: str, blob_id: int, *, delay_s: int = 0) -> None:
+        app.send_task(stage_task(stage), args=[blob_id], countdown=delay_s or None)
 
     return build_context(Settings(), enqueue)
 

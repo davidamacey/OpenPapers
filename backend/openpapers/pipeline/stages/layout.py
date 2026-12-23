@@ -18,9 +18,10 @@ def run(context: Context, blob: BlobFacts) -> None:
     if context.docling is None:
         return
     target = context.paths.docling(blob.hex, blob.recipe)
-    # A reading of an older view PDF must not outlive a failure to make a new one.
-    target.unlink(missing_ok=True)
-    document = context.docling.convert(context.paths.view_or_original(blob.hex, blob.recipe))
+    with context.layout_slot():
+        # A reading of an older view PDF must not outlive a failure to make a new one.
+        target.unlink(missing_ok=True)
+        document = context.docling.convert(context.paths.view_or_original(blob.hex, blob.recipe))
     try:
         DoclingDocument.model_validate(document)
     except ValidationError:

@@ -26,6 +26,10 @@ class Transient(StepError):
     """The same call may work later."""
 
 
+class Busy(StepError):
+    """The one slot is taken: try later, with no attempt spent."""
+
+
 class Permanent(StepError):
     """The same call will fail again (bad input, bad credentials, bad set-up)."""
 

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections.abc import Callable, Mapping
+from datetime import timedelta
+from pathlib import Path
 
-from ..clients.errors import Permanent, StepError, Transient
+from ..clients.errors import Busy, Permanent, StepError, Transient
 from .context import Context
 from .flow import advance
 from .planner import MAX_ATTEMPTS, STAGES, TIME_LIMITS
@@ -15,6 +18,11 @@ from .stages.store import consume
 
 # At most this many blobs are looked at per resume pass; the next pass takes the rest.
 RESUME_LIMIT = 500
+# How long a stage waits before it asks for a taken slot again.
+BUSY_DELAY_S = 30
+# An upload writes all the time it arrives: an hour without a byte means it has ended.
+STAGING_AGE = timedelta(hours=1)
+STAGING_LIMIT = 100
 _FINISHED = ("done", "skipped")
 
 Handler = Callable[[Context, BlobFacts], None]
@@ -56,6 +64,11 @@ def run_stage(
     try:
         (handler or HANDLERS[stage])(context, blob)
         handled = True
+    except Busy:
+        handled = True
+        records.postpone(blob_id, stage)
+        context.enqueue(stage, blob_id, delay_s=BUSY_DELAY_S)
+        return
     except Permanent as error:
         handled = True
         _failed(context, blob_id, stage, "failed", error)
@@ -97,8 +110,42 @@ def _failed_stages(runs: Mapping[str, str]) -> list[str]:
     return [stage for stage, state in runs.items() if state == "failed"]
 
 
+def _sweep(context: Context, upload: Path) -> None:
+    with upload.open("rb") as file:
+        sha256 = hashlib.file_digest(file, "sha256").digest()
+    records = context.records
+    blob = records.blob_by_sha256(sha256)
+    if blob is None:
+        upload.unlink(missing_ok=True)
+        return
+    stored = records.runs(blob.id).get("store")
+    if stored == "failed":
+        upload.rename(upload.with_suffix(".failed"))
+    elif stored != "done":
+        store_upload(context, blob.hex, upload.name)
+    elif context.paths.blob(blob.hex).exists():
+        upload.unlink(missing_ok=True)
+
+
+def sweep_staging(context: Context) -> None:
+    """What uploads left in ``staging/``: store those whose task was lost, remove the leftovers.
+
+    A file that may be the only copy of bytes a document names is not deleted: one whose ``store``
+    failed is set aside as ``.failed``.
+    """
+    for upload in context.paths.old_uploads(STAGING_AGE, STAGING_LIMIT):
+        try:
+            _sweep(context, upload)
+        except FileNotFoundError:
+            continue  # Its own task, or another pass, took it.
+        except Transient as error:
+            log.warning("a waiting upload could not be stored: %s", error.code)
+
+
 def resume(context: Context) -> None:
-    """Queue again what waits: new and failed blobs with attempts left, and abandoned stages."""
+    """Queue again what waits: uploads left in staging, new and failed blobs with attempts left,
+    and abandoned stages."""
+    sweep_staging(context)
     records = context.records
     waiting = records.pending_blobs(MAX_ATTEMPTS, RESUME_LIMIT)
     waiting += records.stale_blobs(TIME_LIMITS, RESUME_LIMIT)

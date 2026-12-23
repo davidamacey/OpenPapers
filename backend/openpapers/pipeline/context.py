@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
 
 from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
+from redis import Redis
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -21,10 +23,14 @@ from ..settings import Settings
 from .embedder import Embedder, FastEmbedder, load_tokenizer
 from .paths import StorePaths
 from .records import Records, SqlRecords
+from .slots import single_slot
 
 CONNECT_TIMEOUT_S = 3
 # Longer than a request's: a worker replaces thousands of pages or chunks at once.
 STATEMENT_TIMEOUT_MS = 60_000
+LAYOUT_SLOT = "openpapers:layout"
+# On top of Docling's own limit: sending the file and reading the answer.
+SLOT_GRACE_S = 300
 
 
 class Engine(Protocol):
@@ -49,6 +55,12 @@ class Layout(Protocol):
     def convert(self, pdf: Path) -> dict[str, Any]: ...
 
 
+class Enqueue(Protocol):
+    """Queue a stage of a blob, now or after ``delay_s``."""
+
+    def __call__(self, stage: str, blob_id: int, *, delay_s: int = 0) -> None: ...
+
+
 class Ocr(Protocol):
     """``ocr_plugin.run_ocr``."""
 
@@ -67,12 +79,12 @@ class Context:
     max_pages: int
     tokenizer: Callable[[], BaseTokenizer]
     embedder: Callable[[], Embedder]
-    # Queue a stage of a blob.
-    enqueue: Callable[[str, int], None]
+    enqueue: Enqueue
     ocr: Ocr = run_ocr
+    layout_slot: Callable[[], AbstractContextManager[None]] = nullcontext
 
 
-def build_context(settings: Settings, enqueue: Callable[[str, int], None]) -> Context:
+def build_context(settings: Settings, enqueue: Enqueue) -> Context:
     """The real dependencies. The model and the tokenizer load on first use."""
     database = create_engine(
         database_url(settings),
@@ -90,6 +102,16 @@ def build_context(settings: Settings, enqueue: Callable[[str, int], None]) -> Co
     docling = None
     if settings.docling_url:
         docling = DoclingClient(settings.docling_url, timeout_s=settings.docling_timeout_s)
+
+    broker = Redis.from_url(
+        settings.redis_url,
+        socket_timeout=CONNECT_TIMEOUT_S,
+        socket_connect_timeout=CONNECT_TIMEOUT_S,
+    )
+
+    def layout_slot() -> AbstractContextManager[None]:
+        hold_s = settings.docling_timeout_s + SLOT_GRACE_S
+        return single_slot(broker, LAYOUT_SLOT, hold_s=hold_s)
 
     @cache
     def tokenizer() -> BaseTokenizer:
@@ -116,4 +138,5 @@ def build_context(settings: Settings, enqueue: Callable[[str, int], None]) -> Co
         tokenizer=tokenizer,
         embedder=embedder,
         enqueue=enqueue,
+        layout_slot=layout_slot,
     )
