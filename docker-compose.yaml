@@ -18,7 +18,8 @@ x-service: &service
   security_opt: ["no-new-privileges:true"]
   logging: *logging
 
-# The API and the migration step: one image, different commands.
+# The API, the worker, the scheduler and the migration step: one image, different commands.
+# Without Hearth's Docling and Tika, add compose/extractors.yaml.
 x-backend: &backend
   <<: *service
   image: openpapers-api:dev
@@ -165,6 +166,127 @@ services:
     cpus: 2
     pids_limit: 512
 
+  # Everything slow: store, analyze, convert, OCR, layout, chunk, embed (docs/design/00_plan.md
+  # section 10). Folders indexed in place are bound read-only into it in
+  # docker-compose.override.yaml.
+  worker:
+    <<: *backend
+    pull_policy: never
+    # `nice`: processing gives way to everything else on the host. One process per CPU it may use:
+    # Celery's own default counts the host's CPUs, not the container's limit.
+    command:
+      - nice
+      - -n
+      - "10"
+      - celery
+      - -A
+      - openpapers.pipeline.celery_app
+      - worker
+      - -Q
+      - ingest,cpu,layout,ocr,embed,mail
+      - --concurrency
+      - "${OPENPAPERS_WORKER_CPUS:-6}"
+      - -n
+      - worker@%h
+    networks: [default, hearth, convert]
+    volumes:
+      - type: bind
+        source: ${OPENPAPERS_SECRETS_DIR:-./secrets}
+        target: /run/secrets
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}
+        target: /store
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}
+        target: /models
+        read_only: true
+        bind: { create_host_path: false }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      gotenberg: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - celery -A openpapers.pipeline.celery_app inspect ping -d "worker@$$HOSTNAME" --timeout 10
+      interval: 60s
+      timeout: 30s
+      start_period: 90s
+      start_interval: 5s
+      retries: 3
+    stop_grace_period: 60s
+    mem_limit: 12g
+    cpus: ${OPENPAPERS_WORKER_CPUS:-6}
+    pids_limit: 1024
+
+  # The scheduler (section 10.4). Its schedule file lives on tmpfs: a restart starts the intervals
+  # again.
+  beat:
+    <<: *backend
+    pull_policy: never
+    command:
+      - celery
+      - -A
+      - openpapers.pipeline.celery_app
+      - beat
+      - --schedule
+      - /tmp/celerybeat-schedule
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # The image's check asks the web port, which this service does not have.
+    healthcheck: { disable: true }
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+
+  # Office files and web pages to PDF. It reads hostile documents, so it has no route out: its only
+  # network is internal, and it is told to refuse private and public addresses as well.
+  gotenberg:
+    <<: *service
+    image: gotenberg/gotenberg:9.16.0@sha256:bb1516dc41ef6cfdea4a38101db56613d21238c6e7bd4cc0066c054a83634c1d
+    # Any user with group 0 (the image's support for arbitrary user IDs); the user is the owner of
+    # the secret file.
+    user: "${OPENPAPERS_UID:-1000}:0"
+    environment:
+      GOTENBERG_API_BASIC_AUTH_USERNAME: openpapers
+      HOME: /tmp
+    # The password is read from the mounted file at start, so it is in no compose file or
+    # `docker inspect`.
+    command:
+      - bash
+      - -c
+      - >-
+        GOTENBERG_API_BASIC_AUTH_PASSWORD="$$(< /run/secrets/gotenberg_password)" exec gotenberg
+        --api-enable-basic-auth
+        --api-timeout=120s
+        --api-body-limit=${OPENPAPERS_MAX_UPLOAD_MB:-512}MB
+        --api-disable-download-from
+        --webhook-disable
+        --chromium-disable-javascript
+        --chromium-deny-private-ips
+        --chromium-deny-public-ips
+        --libreoffice-deny-private-ips
+        --libreoffice-deny-public-ips
+        --libreoffice-enable-macros=false
+    secrets: [gotenberg_password]
+    networks:
+      convert:
+        aliases: [gotenberg]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      start_interval: 2s
+      retries: 3
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 1024
+
   web:
     <<: *service
     build: ./frontend
@@ -188,6 +310,9 @@ networks:
   hearth:
     name: ${OPENPAPERS_HEARTH_NETWORK:-run_openwebui_oi_net}
     external: true
+  # The worker and Gotenberg only; `internal` means no route to anywhere else.
+  convert:
+    internal: true
 
 volumes:
   # Used unless OPENPAPERS_DATA_DIR names a host folder. `docker compose down -v` deletes it.
@@ -197,3 +322,5 @@ volumes:
 secrets:
   db_password:
     file: ${OPENPAPERS_SECRETS_DIR:-./secrets}/db_password
+  gotenberg_password:
+    file: ${OPENPAPERS_SECRETS_DIR:-./secrets}/gotenberg_password
