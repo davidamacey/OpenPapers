@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Added
 
+- A demo stack with the public GovDocs1 sample (`scripts/demo.sh`), on Hearth's Docling and Tika,
+  that can be opened from the local network; loading it is the end-to-end check on real files.
+- OCR through OpenProcessor waits only while every card it may use is reserved
+  (`OPENPAPERS_OPENPROCESSOR_GPUS`, default `1,2`; card 0 is kept for Docling).
 - A household setting, off by default, that an administrator turns on in the settings to delete the
   stored original files when the trash is purged. A file anything else still uses is kept, and files
   in mounted library folders are never deleted. The trash page says which applies.
@@ -24,3 +28,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - Tags and tag rules (any, all, exact, regex, fuzzy), tags at upload and on a document, tag and year
   filters in the library, document dates read from the text, and a page of documents that look alike
   with "newer version of".
+
+### Changed
+
+- The image scan fails only on HIGH and CRITICAL findings that have a published fix; accepted
+  findings carry an expiry date. Gotenberg is built with Debian's security updates.
+- Spreadsheets skip Docling's layout: their printout has none worth reading, and their grid is
+  what the viewer shows.
+- Behind the gate, the web joins the gate's own network for OpenPapers, `gate_openpapers`.
+- CI checks the search query plans on 250,000 chunks; the full test round keeps two million.

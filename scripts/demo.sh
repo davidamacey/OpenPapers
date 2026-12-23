@@ -58,18 +58,22 @@ case "${1:-}" in
         echo "demo: up at http://${OPENPAPERS_DEMO_HOST:-127.0.0.1}:5878"
         ;;
     load)
-        # A loader account with a password made here and never shown; its session uploads.
-        password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
-        if ! printf '%s\n%s\n' "$password" "$password" \
-            | timeout 60 "${stack[@]}" exec -T api python scripts/add_person.py loader \
-                --name "Sample loader" --role admin > /dev/null 2>&1; then
-            echo "demo: the loader account exists already; its password was not kept" >&2
-            exit 1
+        # The loader account's password is made once and kept owner-only beside the demo's
+        # secrets (public sample data only), so a later load signs in again; it is never shown.
+        keep="$work/loader_password"
+        if [[ ! -f "$keep" ]]; then
+            (umask 077 && head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$keep")
+            if ! printf '%s\n%s\n' "$(< "$keep")" "$(< "$keep")" \
+                | timeout 60 "${stack[@]}" exec -T api python scripts/add_person.py loader \
+                    --name "Sample loader" --role admin > /dev/null 2>&1; then
+                rm -f "$keep"
+                echo "demo: the loader account could not be made" >&2
+                exit 1
+            fi
         fi
-        token="$(timeout 30 curl -fsS "$api/v1/session" -H 'content-type: application/json' \
-            -d "{\"login\":\"loader\",\"password\":\"$password\"}" \
+        token="$(python3 -c 'import json, sys; print(json.dumps({"login": "loader", "password": open(sys.argv[1]).read().strip()}))' "$keep" \
+            | timeout 30 curl -fsS "$api/v1/session" -H 'content-type: application/json' -d @- \
             | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
-        unset password
         # Shared with the household, so every account made with `person` sees them.
         OPENPAPERS_CORPUS_API_URL="$api" OPENPAPERS_CORPUS_TOKEN="$token" \
             OPENPAPERS_CORPUS_VISIBILITY=household scripts/corpus_e2e.sh -v -s
