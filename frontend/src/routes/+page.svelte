@@ -1,46 +1,45 @@
-<svelte:head>
-  <title>Library · OpenPapers</title>
-</svelte:head>
+<script lang="ts">
+  import type { DocumentCard, DocumentList } from '#lib/api/types.ts';
+  import Page from '#lib/components/Page.svelte';
+  import Chips from '#lib/library/Chips.svelte';
+  import Card from '#lib/library/DocumentCard.svelte';
+  import LoadMore from '#lib/library/LoadMore.svelte';
+  import { apiParams } from '#lib/library/query.ts';
+  import QueryBar from '#lib/search/QueryBar.svelte';
+  import { KIND, options, SCOPE } from '#lib/words.ts';
 
-<main>
-  <h1>Library</h1>
-  <section class="empty">
-    <p>No documents yet.</p>
-    <p class="soft">Uploading is not built yet.</p>
-  </section>
-</main>
+  let { data } = $props();
+</script>
 
-<style>
-  main {
-    max-width: 75rem;
-    margin: 0 auto;
-    padding: 0 1rem 4rem;
-  }
+<Page title="Library" problem={data.problem}>
+  <QueryBar mode="search" filters={data.filters} />
 
-  h1 {
-    width: fit-content;
-    margin: 1.25rem auto 1.5rem;
-    padding: 0.2rem 1.25rem;
-    background: var(--glass);
-    border-radius: 999px;
-    backdrop-filter: blur(14px);
-    font-size: clamp(2rem, 6vw, 2.75rem);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-  }
-
-  .empty {
-    max-width: 30rem;
-    margin: 0 auto;
-    padding: 2rem 1.5rem;
-    background: var(--glass-strong);
-    border: 1px solid var(--edge);
-    border-radius: 1.25rem;
-    backdrop-filter: blur(16px);
-    text-align: center;
-  }
-
-  .soft {
-    color: var(--soft);
-  }
-</style>
+  {#if data.data}
+    <Chips
+      path="/"
+      filters={data.filters}
+      groups={[
+        { name: 'scope', label: 'Whose', options: options(SCOPE) },
+        { name: 'kind', label: 'Types', options: options(KIND) }
+      ]}
+    />
+    <LoadMore
+      first={data.data.items}
+      cursor={data.data.next_cursor}
+      url="/v1/documents?{apiParams(data.filters)}"
+      items={(answer: DocumentList) => answer.items}
+    >
+      {#snippet list(items: DocumentCard[])}
+        {#if items.length}
+          <ul class="grid">
+            {#each items as document (document.id)}
+              <li><Card {document} /></li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="notice panel">No documents here yet. Drop a file anywhere to add one.</p>
+        {/if}
+      {/snippet}
+    </LoadMore>
+  {/if}
+</Page>

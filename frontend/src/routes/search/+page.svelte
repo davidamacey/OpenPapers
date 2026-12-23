@@ -1,0 +1,48 @@
+<script lang="ts">
+  import type { SearchHit, SearchOut } from '#lib/api/types.ts';
+  import Page from '#lib/components/Page.svelte';
+  import Chips from '#lib/library/Chips.svelte';
+  import LoadMore from '#lib/library/LoadMore.svelte';
+  import { apiParams } from '#lib/library/query.ts';
+  import HitCard from '#lib/search/HitCard.svelte';
+  import QueryBar from '#lib/search/QueryBar.svelte';
+
+  let { data } = $props();
+
+  const facets = $derived(data.data?.facets);
+</script>
+
+<Page title="Search" problem={data.problem}>
+  <QueryBar mode="search" filters={data.filters} />
+
+  {#if data.data && facets}
+    <Chips
+      path="/search"
+      filters={data.filters}
+      groups={[
+        { name: 'kind', label: 'Types', options: facets.kind },
+        { name: 'tag', label: 'Tags', options: facets.tag },
+        { name: 'year', label: 'Years', options: facets.year },
+        { name: 'owner', label: 'Owners', options: facets.owner }
+      ]}
+    />
+    <LoadMore
+      first={data.data.hits}
+      cursor={data.data.next_cursor}
+      url="/v1/search?{apiParams(data.filters)}"
+      items={(answer: SearchOut) => answer.hits}
+    >
+      {#snippet list(hits: SearchHit[])}
+        {#if hits.length}
+          <ul class="grid">
+            {#each hits as hit (`${hit.document.id}:${hit.page}`)}
+              <li><HitCard {hit} /></li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="notice panel">Nothing matches.</p>
+        {/if}
+      {/snippet}
+    </LoadMore>
+  {/if}
+</Page>
