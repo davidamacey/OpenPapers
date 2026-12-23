@@ -1,0 +1,29 @@
+# Provenance: copied from OpenSuite requirements-dev.txt (commit b724b6f), with the fixture and
+# engine tools added.
+-r backend/requirements.txt
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-timeout==2.4.0
+respx==0.23.1
+# scripts/bench_search.py builds its vectors with numpy; pinned at what fastembed resolves.
+numpy==2.5.5
+playwright==1.66.1
+pytest-playwright==0.10.0
+ruff==0.17.8
+mypy==2.5.0
+types-PyYAML==6.0.12.20261223
+celery-types==0.26.0
+pre-commit==4.7.0
+pillow==13.0.0
+# Test documents (scripts/make_fixtures.py, scripts/make_scan_fixtures.py and the spike).
+reportlab==5.2.0
+pypdfium2==5.16.0
+pikepdf==10.18.6
+python-docx==1.2.0
+openpyxl==3.1.5
+python-pptx==1.0.2
+odfpy==1.4.1
+types-reportlab==5.1.3.20261221
+types-openpyxl==3.1.5.20261223
+# Python models from the engine's JSON Schemas (contracts/engine/).
+datamodel-code-generator==0.116.0

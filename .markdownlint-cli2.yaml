@@ -1,0 +1,9 @@
+# Prose is one paragraph per line, so there is no line-length rule. Tighten as the docs allow.
+# Provenance: copied from OpenSuite's .markdownlint-cli2.yaml (commit 4752f1a).
+config:
+  default: true
+  MD013: false
+  MD033: false
+  MD041: false
+  MD024:
+    siblings_only: true

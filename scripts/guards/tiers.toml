@@ -1,0 +1,39 @@
+# Test tiers. Every test file and every pytest marker belongs to one. A tier says what runs it and
+# what it needs, so a test with no tier is a failure and not a silent omission.
+# `runs` is the command as scripts/wave.sh writes it, without its `timeout N`: the guard checks it.
+# Globs: ** crosses directories. Provenance: copied from OpenSuite's tiers.toml (commit 4752f1a).
+
+[tier.unit]
+description = "Offline tests of the services, settings, rules and the repo's own scripts."
+runs = ".venv/bin/pytest tests/unit tests/contract"
+needs = []
+paths = ["tests/unit/**"]
+markers = []
+
+[tier.contract]
+description = "Each client against a fake of its service, built from recorded answers."
+runs = ".venv/bin/pytest tests/unit tests/contract"
+needs = []
+paths = ["tests/contract/**", "tests/fakes/**"]
+markers = []
+
+[tier.db]
+description = "Migrations, repositories, access rules and query plans on a real PostgreSQL."
+runs = ".venv/bin/pytest tests/db -v -m db"
+needs = ["docker"]
+paths = ["tests/db/**"]
+markers = ["db"]
+
+[tier.e2e]
+description = "Upload, process, view, search, ask and share in a real browser."
+runs = "scripts/e2e.sh"
+needs = ["docker", "chromium"]
+paths = ["tests/e2e/**"]
+markers = ["e2e"]
+
+[tier.corpus]
+description = "The GovDocs1 sample processed by a running stack (server waves only)."
+runs = "scripts/corpus_e2e.sh"
+needs = ["docker", "the GovDocs1 sample"]
+paths = ["tests/corpus/**"]
+markers = ["corpus"]

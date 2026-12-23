@@ -1,0 +1,34 @@
+.venv/
+.tmp/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+frontend/build/
+frontend/.svelte-kit/
+
+# The owner's own settings: host addresses and real folder or mail lists never go in the repo.
+.env
+config/libraries.yaml
+config/mail.yaml
+
+test-results/
+
+# Secrets (scripts/make_secrets.sh), scratch files and the docs site's build.
+secrets/
+.claude/tmp/
+.claude/work/
+.claude/worktrees/
+docs-site/build/
+docs-site/.docusaurus/
+
+# The document store when it is kept in the checkout for development.
+/store/
+
+# Rust build output when CARGO_TARGET_DIR is not set.
+engine/target/
+
+# Per-server compose choices.
+docker-compose.override.yaml
