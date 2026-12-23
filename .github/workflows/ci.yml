@@ -181,6 +181,8 @@ jobs:
       OPENPAPERS_SECRETS_DIR: ./ci-placeholder
       OPENPAPERS_HEARTH_NETWORK: ci-placeholder
       OPENPAPERS_STORE_DIR: ./ci-placeholder
+      OPENPAPERS_GPU_LEASE_TOOL_DIR: ./ci-placeholder
+      OPENPAPERS_GPU_LEASE_STATE_DIR: ./ci-placeholder
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Every compose file and overlay parses
@@ -188,6 +190,7 @@ jobs:
           for files in docker-compose.yaml \
             docker-compose.yaml:docker-compose.e2e.yaml:tests/e2e/compose.yaml \
             docker-compose.yaml:compose/extractors.yaml \
+            docker-compose.yaml:compose/gpu-lease.yaml \
             docker-compose.test.yaml; do
             echo "$files"
             COMPOSE_FILE="$files" docker compose --env-file /dev/null config -q

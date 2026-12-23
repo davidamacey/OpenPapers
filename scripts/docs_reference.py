@@ -38,7 +38,7 @@ CONFIGURATION = ROOT / "docs-site/docs/reference/configuration.md"
 API = ROOT / "docs-site/docs/reference/api.md"
 ENV_EXAMPLE = ROOT / ".env.example"
 # The files that read .env.
-COMPOSE_FILES = (ROOT / "docker-compose.yaml",)
+COMPOSE_FILES = (ROOT / "docker-compose.yaml", ROOT / "compose/gpu-lease.yaml")
 CONTRACT = ROOT / "contracts/openapi.json"
 PREFIX = "OPENPAPERS_"
 METHODS = ("get", "post", "put", "patch", "delete")

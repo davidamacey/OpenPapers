@@ -268,7 +268,7 @@ repos:
         entry: .venv/bin/python -B scripts/docs_reference.py --check
         language: system
         pass_filenames: false
-        files: ^(contracts/openapi\.json|backend/openpapers/settings\.py|\.env\.example|docker-compose\.yaml|scripts/docs_reference\.py|docs-site/docs/reference/)
+        files: ^(contracts/openapi\.json|backend/openpapers/settings\.py|\.env\.example|docker-compose\.yaml|compose/gpu-lease\.yaml|scripts/docs_reference\.py|docs-site/docs/reference/)
       # Passes while there is no revision yet; from the first one on, exactly one head.
       - id: alembic-heads
         name: The migrations have at most one head
