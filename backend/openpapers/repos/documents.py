@@ -1,0 +1,384 @@
+"""Documents and their versions. Every read joins ``doc_reader`` on the person who asks."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import (
+    ColumnElement,
+    Date,
+    DateTime,
+    Row,
+    and_,
+    delete,
+    exists,
+    func,
+    insert,
+    literal,
+    literal_column,
+    or_,
+    select,
+    tuple_,
+    update,
+)
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..db.models import (
+    Blob,
+    DocReader,
+    Document,
+    DocumentTag,
+    DocumentVersion,
+    Person,
+    ProcessingRun,
+    Share,
+    Source,
+    Tag,
+    TeamMember,
+)
+from . import Query
+
+# The expression of ``ix_document_date_sort``; literal so that the planner matches the index.
+_DATE_SORT = func.coalesce(Document.doc_date, literal_column("'0001-01-01'"))
+
+_CARD = (
+    Document.id,
+    Document.public_id,
+    Document.title,
+    Document.visibility,
+    Document.doc_date,
+    Document.added_at,
+    Document.updated_at,
+    Document.revision,
+    Document.sensitive,
+    Document.deleted_at,
+    Document.owner_id,
+    Document.current_blob_id,
+    Blob.sha256,
+    Blob.size_bytes,
+    Blob.mime,
+    Blob.kind,
+    Blob.page_count,
+    Blob.recipe,
+    Blob.state,
+    Person.public_id.label("owner_public_id"),
+    Person.display_name.label("owner_name"),
+)
+
+
+@dataclass(frozen=True)
+class ListFilter:
+    """What a page of the library shows."""
+
+    scope: str = "all"
+    sort: str = "added"
+    tag: str | None = None
+    kind: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+@dataclass(frozen=True)
+class After:
+    """The last card of the page before: its sort value and public id."""
+
+    value: datetime | date
+    public_id: UUID
+
+
+@dataclass(frozen=True)
+class NewDocument:
+    """A document and the file it starts with."""
+
+    owner_id: int
+    source_id: int
+    title: str
+    blob_id: int
+    visibility: str
+    filename: str
+
+
+@dataclass(frozen=True)
+class NewVersion:
+    """One content of a document."""
+
+    blob_id: int
+    filename: str
+    created_by: int
+    number: int
+
+
+def _teams_of(person_id: int) -> Query:
+    return select(TeamMember.team_id).where(TeamMember.person_id == person_id)
+
+
+def _shared_with(person_id: int, *more: ColumnElement[bool]) -> ColumnElement[bool]:
+    return exists().where(
+        Share.document_id == Document.id,
+        or_(Share.person_id == person_id, Share.team_id.in_(_teams_of(person_id))),
+        *more,
+    )
+
+
+def _readable(person_id: int, *columns: Any) -> Query:
+    """The one way documents are selected: through the person's ``doc_reader`` rows."""
+    return (
+        select(*columns)
+        .select_from(DocReader)
+        .join(Document, Document.id == DocReader.document_id)
+        .join(Blob, Blob.id == Document.current_blob_id)
+        .join(Person, Person.id == Document.owner_id)
+        .where(DocReader.person_id == person_id)
+    )
+
+
+def _midnight(day: date) -> datetime:
+    return datetime.combine(day, time(), tzinfo=UTC)
+
+
+def _filtered(person_id: int, wanted: ListFilter) -> list[ColumnElement[bool]]:
+    where: list[ColumnElement[bool]] = [Document.deleted_at.is_(None)]
+    if wanted.scope == "mine":
+        where.append(Document.owner_id == person_id)
+    elif wanted.scope == "shared":
+        where += [Document.owner_id != person_id, _shared_with(person_id)]
+    elif wanted.scope == "family":
+        where.append(Document.visibility.in_(("family", "household")))
+    if wanted.kind:
+        where.append(Blob.kind == wanted.kind)
+    if wanted.tag:
+        where.append(
+            exists()
+            .where(DocumentTag.document_id == Document.id, Tag.name == wanted.tag)
+            .where(Tag.id == DocumentTag.tag_id)
+        )
+    # The document's own date, else the day it was added.
+    undated = Document.doc_date.is_(None)
+    if wanted.date_from:
+        where.append(
+            or_(
+                Document.doc_date >= wanted.date_from,
+                and_(undated, Document.added_at >= _midnight(wanted.date_from)),
+            )
+        )
+    if wanted.date_to:
+        where.append(
+            or_(
+                Document.doc_date <= wanted.date_to,
+                and_(undated, Document.added_at < _midnight(wanted.date_to + timedelta(days=1))),
+            )
+        )
+    return where
+
+
+def list_statement(person_id: int, wanted: ListFilter, after: After | None, limit: int) -> Query:
+    """Keyset page of cards: Q-list-mine, Q-list-all or Q-list-date by scope and sort."""
+    key = _DATE_SORT if wanted.sort == "date" else Document.added_at
+    statement = _readable(person_id, *_CARD).where(*_filtered(person_id, wanted))
+    if after is not None:
+        last = select(Document.id).where(Document.public_id == after.public_id).scalar_subquery()
+        # Typed, so that PostgreSQL compares a date with a date and not with text.
+        kind = Date() if wanted.sort == "date" else DateTime(timezone=True)
+        value = literal(after.value, kind)
+        statement = statement.where(tuple_(key, Document.id) < tuple_(value, last))
+    return statement.order_by(key.desc(), Document.id.desc()).limit(limit)
+
+
+def one_statement(
+    person_id: int, public_id: UUID, *, include_deleted: bool = False, lock: bool = False
+) -> Query:
+    """One document the person may read (``uq_document_public_id``, ``pk_doc_reader``)."""
+    editable = _shared_with(person_id, Share.permission == "edit").label("shared_edit")
+    statement = _readable(person_id, *_CARD, editable).where(Document.public_id == public_id)
+    if not include_deleted:
+        statement = statement.where(Document.deleted_at.is_(None))
+    return statement.with_for_update(of=Document) if lock else statement
+
+
+async def list_page(
+    session: AsyncSession, person_id: int, wanted: ListFilter, after: After | None, limit: int
+) -> list[Row[Any]]:
+    """The cards of one page."""
+    statement = list_statement(person_id, wanted, after, limit)
+    return list((await session.execute(statement)).all())
+
+
+async def get(
+    session: AsyncSession,
+    person_id: int,
+    public_id: UUID,
+    *,
+    include_deleted: bool = False,
+    lock: bool = False,
+) -> Row[Any] | None:
+    """The document, or nothing when it is not there or not this person's to read."""
+    statement = one_statement(person_id, public_id, include_deleted=include_deleted, lock=lock)
+    return (await session.execute(statement)).first()
+
+
+def versions_statement(document_id: int, before: int | None, limit: int) -> Query:
+    """Q-versions: newest first (``uq_document_version_document_id_version_no``)."""
+    statement = (
+        select(
+            DocumentVersion.public_id,
+            DocumentVersion.version_no,
+            DocumentVersion.filename,
+            DocumentVersion.created_at,
+            DocumentVersion.blob_id,
+            Blob.size_bytes,
+            Blob.kind,
+        )
+        .join(Blob, Blob.id == DocumentVersion.blob_id)
+        .where(DocumentVersion.document_id == document_id)
+    )
+    if before is not None:
+        statement = statement.where(DocumentVersion.version_no < before)
+    return statement.order_by(DocumentVersion.version_no.desc()).limit(limit)
+
+
+async def versions(
+    session: AsyncSession, document_id: int, before: int | None, limit: int
+) -> list[Row[Any]]:
+    """One page of a document's versions."""
+    return list((await session.execute(versions_statement(document_id, before, limit))).all())
+
+
+def filename_statement(document_id: int, blob_id: int) -> Query:
+    """The name the current content was uploaded with."""
+    return (
+        select(DocumentVersion.filename)
+        .where(DocumentVersion.document_id == document_id, DocumentVersion.blob_id == blob_id)
+        .order_by(DocumentVersion.version_no.desc())
+        .limit(1)
+    )
+
+
+async def filename(session: AsyncSession, document_id: int, blob_id: int) -> str | None:
+    """The file name of one content of the document."""
+    return (await session.execute(filename_statement(document_id, blob_id))).scalar()
+
+
+def stages_statement(blob_id: int) -> Query:
+    """The stages of one blob (``uq_processing_run_blob_id_stage``)."""
+    return (
+        select(ProcessingRun.stage, ProcessingRun.state, ProcessingRun.error_code)
+        .where(ProcessingRun.blob_id == blob_id)
+        .order_by(ProcessingRun.id)
+    )
+
+
+async def stages(session: AsyncSession, blob_id: int) -> list[Row[Any]]:
+    """What the pipeline did with the content."""
+    return list((await session.execute(stages_statement(blob_id))).all())
+
+
+def blob_statement(sha256: bytes) -> Query:
+    """Q-dedupe (``uq_blob_sha256``); the lock makes two uploads of one file take turns."""
+    return select(Blob.id, Blob.state).where(Blob.sha256 == sha256).with_for_update()
+
+
+async def ensure_blob(session: AsyncSession, sha256: bytes, size_bytes: int) -> Row[Any]:
+    """The blob of this content, made when it is new; locked until commit."""
+    found = (await session.execute(blob_statement(sha256))).first()
+    if found is not None:
+        return found
+    try:
+        async with session.begin_nested():
+            await session.execute(insert(Blob).values(sha256=sha256, size_bytes=size_bytes))
+    except IntegrityError:
+        pass  # Another upload of the same file won the insert.
+    return (await session.execute(blob_statement(sha256))).one()
+
+
+def held_statement(owner_id: int, blob_id: int) -> Query:
+    """The owner's document with this content (``ix_document_current_blob_id``)."""
+    return (
+        select(Document.public_id)
+        .where(
+            Document.current_blob_id == blob_id,
+            Document.owner_id == owner_id,
+            Document.deleted_at.is_(None),
+        )
+        .limit(1)
+    )
+
+
+async def held_by(session: AsyncSession, owner_id: int, blob_id: int) -> UUID | None:
+    """The document by which this person already holds this content."""
+    return (await session.execute(held_statement(owner_id, blob_id))).scalar()
+
+
+async def upload_source_id(session: AsyncSession) -> int:
+    """The seeded source of uploads (``uq_source_kind_name``)."""
+    statement = select(Source.id).where(Source.kind == "upload", Source.name == "Uploads")
+    return int((await session.execute(statement)).scalar_one())
+
+
+async def create(session: AsyncSession, new: NewDocument) -> tuple[int, UUID]:
+    """A document with its first version; the caller recomputes the readers."""
+    statement = (
+        insert(Document)
+        .values(
+            owner_id=new.owner_id,
+            source_id=new.source_id,
+            title=new.title,
+            current_blob_id=new.blob_id,
+            visibility=new.visibility,
+        )
+        .returning(Document.id, Document.public_id)
+    )
+    document_id, public_id = (await session.execute(statement)).one()
+    first = NewVersion(new.blob_id, new.filename, new.owner_id, 1)
+    await add_version(session, document_id, first)
+    return document_id, public_id
+
+
+async def next_version_no(session: AsyncSession, document_id: int) -> int:
+    """The number after the newest version; the caller holds the document's lock."""
+    statement = select(func.max(DocumentVersion.version_no)).where(
+        DocumentVersion.document_id == document_id
+    )
+    return int((await session.execute(statement)).scalar() or 0) + 1
+
+
+async def add_version(session: AsyncSession, document_id: int, version: NewVersion) -> None:
+    """Record one content of the document."""
+    await session.execute(
+        insert(DocumentVersion).values(
+            document_id=document_id,
+            blob_id=version.blob_id,
+            version_no=version.number,
+            filename=version.filename,
+            created_by=version.created_by,
+        )
+    )
+
+
+async def change(session: AsyncSession, document_id: int, **values: object) -> None:
+    """Change a document; every change a reader of the feed must see bumps ``revision``."""
+    await session.execute(
+        update(Document)
+        .where(Document.id == document_id)
+        .values(
+            revision=Document.revision + 1,
+            updated_at=func.current_timestamp(),
+            **values,
+        )
+    )
+
+
+async def discard(session: AsyncSession, document_id: int, blob_id: int) -> None:
+    """Take back an upload that could not be queued: the document, then an unused blob."""
+    await session.execute(delete(Document).where(Document.id == document_id))
+    await session.execute(
+        delete(Blob).where(
+            Blob.id == blob_id,
+            Blob.state == "new",
+            ~exists().where(Document.current_blob_id == blob_id),
+            ~exists().where(DocumentVersion.blob_id == blob_id),
+        )
+    )

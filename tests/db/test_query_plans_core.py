@@ -1,0 +1,153 @@
+"""The core queries use their indexes at the planned size (the db tier).
+
+The statements are the repositories' own; EXPLAIN gets the SQL and parameters exactly as they
+would be sent. Seeded at the plan's size: 50 000 documents (plan section 9).
+
+Provenance: ``explain`` adapted from OpenSuite's tests/db/test_query_plans.py (commit b724b6f).
+"""
+
+from __future__ import annotations
+
+import datetime
+import uuid
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from pg_database import migrated_database
+from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy.pool import NullPool
+
+from openpapers.repos import documents, links, pages, people, shares
+from openpapers.repos.documents import After, ListFilter
+
+pytestmark = [pytest.mark.db, pytest.mark.timeout(600)]
+
+DOCUMENTS = 50_000
+LARGE = {"document", "doc_reader", "blob", "document_version", "page", "share", "share_link"}
+
+SEED = f"""
+INSERT INTO person (subject, display_name, role)
+SELECT 'local:p' || n, 'p' || n, 'member' FROM generate_series(1, 8) n;
+INSERT INTO team_member (team_id, person_id) SELECT 1, id FROM person;
+INSERT INTO blob (sha256, size_bytes, state)
+SELECT sha256(n::text::bytea), 1000, 'ready' FROM generate_series(1, {DOCUMENTS}) n;
+INSERT INTO document (owner_id, source_id, title, current_blob_id, visibility, doc_date, added_at)
+SELECT 1 + b.id % 8, 1, 'd' || b.id, b.id,
+       CASE WHEN b.id % 4 = 0 THEN 'family' ELSE 'private' END,
+       CASE WHEN b.id % 3 = 0 THEN NULL ELSE DATE '2020-01-01' + (b.id % 2000)::int END,
+       now() - (b.id || ' minutes')::interval
+  FROM blob b;
+INSERT INTO document_version (document_id, blob_id, version_no, filename, created_by)
+SELECT id, current_blob_id, 1, 'd.pdf', owner_id FROM document;
+INSERT INTO page (blob_id, page_no, width_pt, height_pt)
+SELECT b.id, n, 595, 842 FROM blob b, generate_series(1, 5) n;
+INSERT INTO share (document_id, person_id, permission)
+SELECT id, 1 + owner_id % 8, 'view' FROM document WHERE id % 10 = 0;
+INSERT INTO share_link (document_id, token_sha256, expires_at, created_by)
+SELECT id, sha256(id::text::bytea), now() + interval '7 days', owner_id
+  FROM document WHERE id % 5 = 0;
+"""
+
+
+@pytest.fixture(scope="module")
+def engine() -> Iterator[Engine]:
+    with migrated_database() as url:
+        made = create_engine(url, poolclass=NullPool)
+        with made.begin() as connection:
+            connection.exec_driver_sql(SEED)
+            for statement in shares.reader_statements(
+                list(connection.execute(text("SELECT id FROM document")).scalars())
+            ):
+                connection.execute(statement)
+        with made.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.exec_driver_sql("ANALYZE")
+        yield made
+        made.dispose()
+
+
+def explain(engine: Engine, statement: Any) -> list[dict[str, Any]]:
+    """Every node of the statement's plan."""
+    plans: list[Any] = []
+
+    def capture(_c: Any, cursor: Any, sql: str, parameters: Any, _x: Any, _m: bool) -> None:
+        cursor.execute("EXPLAIN (FORMAT JSON) " + sql, parameters)
+        plans.append(cursor.fetchone()[0][0]["Plan"])
+
+    with engine.connect() as connection:
+        event.listen(connection, "before_cursor_execute", capture)
+        connection.execute(statement)
+        connection.rollback()
+
+    nodes, waiting = [], [plans[0]]
+    while waiting:
+        node = waiting.pop()
+        nodes.append(node)
+        waiting.extend(node.get("Plans", ()))
+    return nodes
+
+
+def assert_served_by(nodes: list[dict[str, Any]], *indexes: str) -> None:
+    used = {node.get("Index Name") for node in nodes}
+    scanned = {n["Relation Name"] for n in nodes if n["Node Type"].endswith("Seq Scan")}
+    assert used & set(indexes), f"none of {indexes} is used; indexes in the plan: {used}"
+    assert not scanned & LARGE, f"sequential scan of {scanned & LARGE}"
+
+
+def one(engine: Engine, sql: str) -> Any:
+    with engine.connect() as connection:
+        return connection.execute(text(sql)).scalar_one()
+
+
+@pytest.mark.parametrize(
+    ("wanted", "index"),
+    [
+        (ListFilter(scope="mine"), "ix_document_owner_id_added_at_id"),
+        (ListFilter(), "ix_document_added_at_id"),
+        (ListFilter(sort="date"), "ix_document_date_sort"),
+    ],
+)
+def test_a_page_of_the_library_walks_its_order(
+    engine: Engine, wanted: ListFilter, index: str
+) -> None:
+    last = uuid.UUID(str(one(engine, "SELECT public_id FROM document WHERE id = 100")))
+    value = (
+        datetime.date(2022, 1, 1) if wanted.sort == "date" else datetime.datetime.now(datetime.UTC)
+    )
+
+    for after in (None, After(value, last)):
+        assert_served_by(explain(engine, documents.list_statement(1, wanted, after, 21)), index)
+
+
+def test_one_document_is_found_by_its_public_id(engine: Engine) -> None:
+    public_id = uuid.UUID(str(one(engine, "SELECT public_id FROM document WHERE id = 8")))
+
+    nodes = explain(engine, documents.one_statement(1, public_id))
+
+    assert_served_by(nodes, "uq_document_public_id")
+    assert_served_by(nodes, "pk_doc_reader", "ix_doc_reader_document_id")
+
+
+@pytest.mark.parametrize(
+    ("statement", "index"),
+    [
+        (documents.versions_statement(100, None, 21), "uq_document_version_document_id_version_no"),
+        (documents.filename_statement(100, 100), "uq_document_version_document_id_version_no"),
+        (documents.held_statement(1, 100), "ix_document_current_blob_id"),
+        (documents.blob_statement(b"x" * 32), "uq_blob_sha256"),
+        (pages.list_statement(100, 0, 100), "uq_page_blob_id_page_no"),
+        (pages.one_statement(100, 2), "uq_page_blob_id_page_no"),
+        (shares.list_statement(100), "uq_share_document_id_person_id_team_id"),
+        (links.revoke_statement(100), "ix_share_link_document_id"),
+        (shares.reader_statements([100])[0], "ix_doc_reader_document_id"),
+    ],
+)
+def test_a_lookup_uses_its_index(engine: Engine, statement: Any, index: str) -> None:
+    assert_served_by(explain(engine, statement), index)
+
+
+def test_the_people_queries_read_only_the_household(engine: Engine) -> None:
+    for statement in (people.by_subject_statement("local:p1"), people.active_statement()):
+        nodes = explain(engine, statement)
+
+        assert {n.get("Relation Name") for n in nodes} - {None} == {"person"}

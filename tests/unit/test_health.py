@@ -13,6 +13,7 @@ from openpapers.main import create_app
 from openpapers.settings import Settings
 
 
+# The real resources: nothing connects until a route needs it.
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
     with TestClient(create_app(Settings(store_dir=tmp_path))) as started:
@@ -29,11 +30,10 @@ def test_healthz_answers_ok(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("GET", "/readyz"),
-        ("GET", "/v1/me"),
-        ("GET", "/v1/documents"),
-        ("POST", "/v1/uploads"),
-        ("GET", "/v1/documents/01890000-0000-7000-8000-000000000000/file"),
+        ("GET", "/v1/status"),
+        ("POST", "/v1/session/gate"),
+        ("GET", "/v1/documents/01890000-0000-7000-8000-000000000000/email"),
+        ("GET", "/v1/links"),
         ("GET", "/v1/search"),
         ("POST", "/v1/ask"),
     ],

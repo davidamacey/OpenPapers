@@ -16,34 +16,34 @@ Who may call a route is described on the [security page](../architecture/securit
 | GET | `/healthz` | The process is up. | none |
 | GET | `/readyz` | 503 until the database, Redis and the store answer. | none |
 | POST | `/v1/ask` | Ask | none |
-| GET | `/v1/documents` | List documents | none |
-| GET | `/v1/documents/{document_id}` | Get document | none |
-| PATCH | `/v1/documents/{document_id}` | Change document | none |
-| DELETE | `/v1/documents/{document_id}` | Delete document | none |
+| GET | `/v1/documents` | What the person may read, newest first. | `cursor` (optional), `limit` (optional), `scope` (optional), `sort` (optional), `tag` (optional), `kind` (optional), `from` (optional), `to` (optional) |
+| GET | `/v1/documents/{document_id}` | One document. | none |
+| PATCH | `/v1/documents/{document_id}` | Change the title, date, visibility or sensitive mark. | none |
+| DELETE | `/v1/documents/{document_id}` | Move a document to the trash. | none |
 | GET | `/v1/documents/{document_id}/email` | Get email | none |
-| GET | `/v1/documents/{document_id}/events` | Document events | none |
-| GET | `/v1/documents/{document_id}/file` | Get file | none |
+| GET | `/v1/documents/{document_id}/events` | The processing stages as they change, as server-sent ``state`` events. | none |
+| GET | `/v1/documents/{document_id}/file` | The original or the view PDF, with Range. | `variant` (optional) |
 | POST | `/v1/documents/{document_id}/links` | Create link | none |
-| GET | `/v1/documents/{document_id}/pages` | List pages | none |
-| GET | `/v1/documents/{document_id}/pages/{page_no}/image` | Get page image | none |
-| POST | `/v1/documents/{document_id}/reprocess` | Reprocess document | none |
-| POST | `/v1/documents/{document_id}/restore` | Restore document | none |
-| GET | `/v1/documents/{document_id}/shares` | List shares | none |
-| POST | `/v1/documents/{document_id}/shares` | Add share | none |
-| DELETE | `/v1/documents/{document_id}/shares` | Remove share | none |
-| GET | `/v1/documents/{document_id}/versions` | List versions | none |
-| POST | `/v1/documents/{document_id}/versions` | Add version | none |
+| GET | `/v1/documents/{document_id}/pages` | Page sizes, text source and OCR state. | `cursor` (optional), `limit` (optional) |
+| GET | `/v1/documents/{document_id}/pages/{page_no}/image` | One page as a JPEG. | `size` (optional) |
+| POST | `/v1/documents/{document_id}/reprocess` | Run the processing again. | none |
+| POST | `/v1/documents/{document_id}/restore` | Take a document out of the trash. | none |
+| GET | `/v1/documents/{document_id}/shares` | Who the document is shared with. | none |
+| POST | `/v1/documents/{document_id}/shares` | Share with a person or a team. | none |
+| DELETE | `/v1/documents/{document_id}/shares` | Take back the share of one person or team. | `person_id` (optional), `team` (optional) |
+| GET | `/v1/documents/{document_id}/versions` | The contents the document has held. | `cursor` (optional), `limit` (optional) |
+| POST | `/v1/documents/{document_id}/versions` | A new content for the document. | none |
 | GET | `/v1/links` | List links | none |
 | DELETE | `/v1/links/{link_id}` | Revoke link | none |
-| GET | `/v1/me` | Me | none |
+| GET | `/v1/me` | The signed-in person. | none |
 | GET | `/v1/public/links/{token}/document` | Get linked document | none |
 | GET | `/v1/public/links/{token}/file` | Get linked file | none |
 | POST | `/v1/public/links/{token}/open` | Open link | none |
 | GET | `/v1/public/links/{token}/pages/{page_no}/image` | Get linked page image | none |
 | GET | `/v1/search` | Search | none |
 | GET | `/v1/service/whoami` | Whoami | none |
-| POST | `/v1/session` | Sign in | none |
-| DELETE | `/v1/session` | Sign out | none |
+| POST | `/v1/session` | Exchange a name and password for a session token. | none |
+| DELETE | `/v1/session` | End the session. | none |
 | POST | `/v1/session/gate` | Sign in from gate | none |
 | GET | `/v1/sources` | List sources | none |
 | POST | `/v1/sources` | Add source | none |
@@ -62,4 +62,4 @@ Who may call a route is described on the [security page](../architecture/securit
 | POST | `/v1/tags` | Add tag | none |
 | PATCH | `/v1/tags/{tag_id}` | Change tag | none |
 | DELETE | `/v1/tags/{tag_id}` | Delete tag | none |
-| POST | `/v1/uploads` | Upload | none |
+| POST | `/v1/uploads` | Add one file; ``keep_both`` adds bytes the person already holds. | `visibility` (optional), `keep_both` (optional) |
