@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
-    DateTime,
+    Date,
     Integer,
     Row,
     and_,
@@ -160,9 +160,10 @@ def years_statement(person_id: int) -> Query:
         dated = [day > literal_column("'0001-01-01'")]
         undated: list[Any] = [Document.doc_date.is_(None)]
         if year is not None:
-            start = func.make_date(year, 1, 1)
+            # PostgreSQL turns the date into the session's midnight to compare with added_at.
+            start = func.make_date(year, 1, 1, type_=Date)
             dated.append(day < start)
-            undated.append(Document.added_at < cast(start, DateTime(timezone=True)))
+            undated.append(Document.added_at < start)
         return func.greatest(
             newest(Document.doc_date, day, *dated),
             newest(Document.added_at, Document.added_at, *undated),
