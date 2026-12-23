@@ -1,0 +1,23 @@
+# Third-party notices
+
+Python, npm and Rust dependencies keep their own licences; they are pinned in
+`backend/requirements.txt`, `frontend/package-lock.json` and `engine/Cargo.lock`, and the Rust ones
+are checked against `engine/deny.toml`.
+
+## PDFium
+
+PDF files are read with [PDFium](https://pdfium.googlesource.com/pdfium/) through
+[pdfium-render](https://github.com/ajrcarey/pdfium-render) (MIT or Apache-2.0). The PDFium library
+is the build of [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) (packaging
+MIT, Benoit Blanchon), downloaded by `scripts/fetch_pdfium.sh` and not stored in this repository.
+That download carries the licence texts of PDFium and of what it includes (abseil, agg23, dragonbox,
+fast_float, FreeType, HarfBuzz, highway, ICU, Little CMS, libjpeg-turbo, OpenJPEG, libpng,
+llvm-libc, simdutf, zlib) in its `licenses/` folder; an image that ships the library ships that
+folder with it.
+
+## Test documents
+
+`tests/fixtures/docs/` is written by `scripts/make_fixtures.py`; every person, address and company in
+it is invented. The files `tests/corpus/govdocs1.tsv` names come from
+[GovDocs1](https://digitalcorpora.org/corpora/file-corpora/files/) (Digital Corpora) and are not in
+this repository.
