@@ -32,7 +32,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from openpapers.db.models import EMBEDDING_DIM, Document
-from openpapers.repos import shares
+from openpapers.pipeline.maintenance import INDEX_SIZING
+from openpapers.repos import shares, vector_index
 from openpapers.repos.search import SqlSearchRepo
 from openpapers.schemas.search import SearchParams
 from openpapers.services.search import SearchService
@@ -217,6 +218,25 @@ class Ranking:
     mrr: float
 
 
+def settle(url: str) -> None:
+    """What a running installation has done by the time it holds this much: autovacuum, and the
+    vector index built again for its rows by the maintenance task (without it every nearest search
+    reads the whole table)."""
+    autocommit = create_engine(url, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+    with autocommit.connect() as connection:
+        connection.exec_driver_sql("VACUUM (ANALYZE)")
+    autocommit.dispose()
+
+    async def resize() -> None:
+        engine = create_async_engine(url, poolclass=NullPool)
+        try:
+            print(await vector_index.resize(engine, INDEX_SIZING), flush=True)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(resize())
+
+
 def score_ranks(ranks: Sequence[int | None]) -> Ranking:
     """From the rank of each question's gold page, counted from 1; None when it was not found."""
     if not ranks:
@@ -275,6 +295,7 @@ def main() -> None:
         with engine.begin() as connection:
             seed(connection, chunks=given.chunks, documents=given.documents, words=words)
         engine.dispose()
+        settle(given.url)
     chooser = random.SystemRandom()
     queries = [" ".join(chooser.sample(words, 2)) for _ in range(given.queries)]
     taken = asyncio.run(latencies(given.url, queries))
