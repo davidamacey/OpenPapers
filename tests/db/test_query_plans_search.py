@@ -45,8 +45,10 @@ def engine() -> Iterator[Engine]:
         made.dispose()
 
 
-def explain(engine: Engine, statement: Query) -> list[dict[str, Any]]:
-    """Every node of the statement's plan."""
+def explain(
+    engine: Engine, statement: Query, settings: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """Every node of the statement's plan, under the settings the repository runs it with."""
     plans: list[Any] = []
 
     def capture(_c: Any, cursor: Any, sql: str, parameters: Any, _x: Any, _m: bool) -> None:
@@ -54,7 +56,7 @@ def explain(engine: Engine, statement: Query) -> list[dict[str, Any]]:
         plans.append(cursor.fetchone()[0][0]["Plan"])
 
     with engine.connect() as connection:
-        connection.execute(text("SELECT set_config('vchordrq.prefilter', 'on', true)"))
+        connection.execute(search.set_local(settings or search.NEAREST_SETTINGS))
         event.listen(connection, "before_cursor_execute", capture)
         connection.execute(statement)
 
@@ -77,29 +79,37 @@ def _reads(nodes: list[dict[str, Any]]) -> tuple[set[str], set[str]]:
     return scanned & GUARDED, {n["Index Name"] for n in nodes if "Index Name" in n}
 
 
+def _ranked_by_bm25(nodes: list[dict[str, Any]]) -> bool:
+    """Whether the BM25 index itself gives the order (Block-Max WAND), not a sort of every match."""
+    return any(n.get("Index Name") == "ix_chunk_bm25" and n.get("Order By") for n in nodes)
+
+
 @pytest.mark.parametrize("for_ask", [False, True])
 def test_q_lex_reads_the_word_index(engine: Engine, for_ask: bool) -> None:
     reading = search.Reading(_person(engine), SearchFilters(), for_ask)
     statement = search.lexical_statement(reading, "word17 word23", 200)
 
-    scanned, used = _reads(explain(engine, statement))
+    nodes = explain(engine, statement, search.LEXICAL_SETTINGS)
+    scanned, used = _reads(nodes)
 
     assert not scanned
-    assert "ix_chunk_search" in used
+    assert "ix_chunk_bm25" in used
+    assert _ranked_by_bm25(nodes)
 
 
 @pytest.mark.parametrize("for_ask", [False, True])
 def test_q_lex_reads_a_common_word_by_the_word_index(engine: Engine, for_ask: bool) -> None:
-    # One seeded word is in about 7 % of the chunks, as a common English word is. Asked for its
-    # newest matches, the planner walked pk_chunk backward and tested most of the table.
+    # One seeded word is in about 7 % of the chunks, as a common English word is. PostgreSQL's
+    # own word index visited every match before ranking; the BM25 index ranks the top k.
     reading = search.Reading(_person(engine), SearchFilters(), for_ask)
     statement = search.lexical_statement(reading, "word17", 200)
 
-    nodes = explain(engine, statement)
+    nodes = explain(engine, statement, search.LEXICAL_SETTINGS)
     scanned, used = _reads(nodes)
 
     assert not scanned
-    assert "ix_chunk_search" in used
+    assert "ix_chunk_bm25" in used
+    assert _ranked_by_bm25(nodes)
     assert not [
         n
         for n in nodes
@@ -145,10 +155,29 @@ def test_a_person_never_gets_a_chunk_outside_doc_reader(engine: Engine) -> None:
             ).scalars()
         )
         reading = search.Reading(person, SearchFilters())
-        for statement in (
-            search.lexical_statement(reading, "word17", 200),
-            search.nearest_statement(reading, [0.1] * EMBEDDING_DIM, MODEL, 200),
+        for statement, settings in (
+            (search.lexical_statement(reading, "word17", 200), search.LEXICAL_SETTINGS),
+            (
+                search.nearest_statement(reading, [0.1] * EMBEDDING_DIM, MODEL, 200),
+                search.NEAREST_SETTINGS,
+            ),
         ):
+            connection.execute(search.set_local(settings))
             found = [row.document_id for row in connection.execute(statement)]
             assert found
             assert set(found) <= readable
+
+
+def test_q_lex_fills_its_limit_when_the_person_reads_a_part_of_the_documents(
+    engine: Engine,
+) -> None:
+    # The joins to doc_reader filter after the ranked scan; the index's batch grows until the
+    # limit is filled. The first person reads about a third of the documents.
+    with engine.connect() as connection:
+        connection.execute(search.set_local(search.LEXICAL_SETTINGS))
+        reading = search.Reading(_person(engine), SearchFilters())
+        rows = connection.execute(search.lexical_statement(reading, "word17", 200)).all()
+
+    found = [(row.chunk_id, row.document_id) for row in rows]
+    assert len(found) == 200
+    assert len(set(found)) == 200
