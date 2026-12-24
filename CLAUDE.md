@@ -8,7 +8,9 @@ This repo will be public: no LAN addresses, host names, domains, e-mails, person
 or anybody's own documents in a tracked file (`scripts/hooks/public_repo_scan.py` checks a part of
 that). The owner's values live in the git-ignored `.env`, `secrets/` and `config/*.yaml`.
 
-State: skeleton (phase 0). Only `/healthz` answers; every `/v1` route answers 503 `not_ready`.
+State: 0.1.0 released 2026-12-24 (`CHANGELOG.md`). Docs site: GitHub Pages from `docs-site/`, published by
+`.github/workflows/docs.yml` on a push to `main`. Cross-app plans live in the private open-suite repo
+(`docs/plans/suite-engines.md`, `shared-search.md`).
 
 ## Layout
 
