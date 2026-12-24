@@ -354,7 +354,9 @@ def search_sql(harness: Harness, client: TestClient, headers: dict[str, str]) ->
         client.get("/v1/search?q=boiler", headers=headers)
     finally:
         event.remove(harness.engine, "before_cursor_execute", keep)
-    return "\n".join(statement for statement in sent if "websearch_to_tsquery" in statement)
+    # Word search: BM25 for plain words, the word index for operators.
+    words = ("to_bm25query", "websearch_to_tsquery")
+    return "\n".join(s for s in sent if any(w in s for w in words))
 
 
 def test_search_of_a_program_leaves_out_what_may_not_leave(
