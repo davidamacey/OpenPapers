@@ -47,7 +47,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-models="${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}"
+models="${OPENPAPERS_MODELS_DIR:-$root/models}"
 if [[ ! -d "$models/bge-small-en-v1.5" ]]; then
     echo "e2e: no embedding weights in $models: run scripts/fetch_embed_model.sh" >&2
     exit 1

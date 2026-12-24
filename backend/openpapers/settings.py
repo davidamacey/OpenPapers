@@ -96,7 +96,7 @@ class Settings(BaseSettings):
     facts_llm: bool = False
     embed_model: str = "BAAI/bge-small-en-v1.5"
     embed_revision: str = ""
-    models_dir: Path = Path("/mnt/nas/ai/models/opensuite")
+    models_dir: Path = Path("/models")
     search_candidates: int = Field(default=200, ge=1, le=1000)
     rrf_k: int = Field(default=60, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)

@@ -6,7 +6,7 @@
 #   scripts/fetch_embed_model.sh
 #
 # Files land in $OPENPAPERS_MODELS_DIR/bge-small-en-v1.5/<commit>/ (default folder:
-# /mnt/nas/ai/models/opensuite, which must exist) and their sha256 sums in <commit>.sha256 beside
+# ./models in the checkout, which must exist) and their sha256 sums in <commit>.sha256 beside
 # it. Each file is compared with the hash Hugging Face publishes for that commit: the sha256 of an
 # LFS file, else the git blob id. A file already there and correct is not fetched again. Nothing
 # downloads when a container starts.
@@ -23,7 +23,8 @@ FILES=(
     "tokenizer_config.json git 75305659f7795d4549f0e23688b52fa20a32f925"
 )
 
-models_dir="${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+models_dir="${OPENPAPERS_MODELS_DIR:-$root/models}"
 model_dir="$models_dir/bge-small-en-v1.5"
 dest="$model_dir/$REVISION"
 

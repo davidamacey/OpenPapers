@@ -42,7 +42,7 @@ stack=(docker compose --env-file /dev/null -f docker-compose.yaml -f docker-comp
 
 case "${1:-}" in
     up)
-        models="${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}"
+        models="${OPENPAPERS_MODELS_DIR:-$root/models}"
         if [[ ! -d "$models/bge-small-en-v1.5" ]]; then
             echo "demo: no embedding weights in $models: run scripts/fetch_embed_model.sh" >&2
             exit 1

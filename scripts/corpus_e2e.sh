@@ -10,7 +10,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-corpus="${OPENPAPERS_CORPUS_DIR:-/mnt/nas/ai/datasets/documents/govdocs1}"
+corpus="${OPENPAPERS_CORPUS_DIR:-$root/data/govdocs1}"
 if [[ ! -d "$corpus/files" ]]; then
     echo "corpus_e2e: no corpus in $corpus" >&2
     exit 1
