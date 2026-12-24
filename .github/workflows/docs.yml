@@ -1,13 +1,7 @@
 # Provenance: copied from OpenSuite's .github/workflows/docs.yml (commit 4752f1a).
-# Builds docs-site/ on a pull request or a push to main or int/** that touches it: the docs-site-build
-# hook does not build in CI, so this workflow is the check there. Publishing to GitHub Pages
-# is off until the owner switches it on: the deploy job needs the repository variable
-# DOCS_DEPLOY set to "true".
-#
-# One-time owner setup (nothing here does it): Settings > Pages > Source "GitHub Actions";
-# Settings > Secrets and variables > Actions > Variables > DOCS_DEPLOY = true; then run this
-# workflow by hand (Actions > docs > Run workflow, branch main). The site is built for the url and
-# baseUrl in docs-site/site.config.ts: change them if the repository is renamed or moved.
+# Builds docs-site/ on a pull request that touches it and publishes to GitHub Pages on a push to main.
+# The site is built for the url and baseUrl in docs-site/site.config.ts: change them if the
+# repository is renamed or moved. Pages must have Source "GitHub Actions" (Settings > Pages).
 #
 # Actions are pinned by full commit SHA with the tag in a comment. Whether the reference pages match
 # the code is the docs-reference-current hook's job (ci.yml).
@@ -15,9 +9,7 @@ name: docs
 
 on:
   push:
-    # The branches work lands on, no tags (path filters are not applied to a tag push). A pull
-    # request runs on its own trigger, so a branch push is not built twice.
-    branches: [main, "int/**"]
+    branches: [main]
     paths:
       - "docs-site/**"
       - ".github/workflows/docs.yml"
@@ -62,10 +54,8 @@ jobs:
           path: docs-site/build
 
   deploy:
-    # Only a push to (or a manual run on) main may publish, and only once the owner allows it.
-    if: >-
-      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-      && vars.DOCS_DEPLOY == 'true'
+    # Only a push to (or a manual run on) main may publish. A pull request stops after `build`.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

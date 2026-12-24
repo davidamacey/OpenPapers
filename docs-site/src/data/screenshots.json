@@ -1,0 +1,5 @@
+[
+  {"name": "library.png", "alt": "The Library page: document cards with page thumbnails, filters by owner, tag, year and type", "caption": "Library"},
+  {"name": "search.png", "alt": "Search results: each hit beside a crop of its page with the matching place marked", "caption": "Search: each hit at its place on the page"},
+  {"name": "viewer.png", "alt": "A document open in the viewer with the passage marked, and the details panel beside it", "caption": "Viewer and details"}
+]
