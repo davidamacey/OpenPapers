@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Fixed
+
+- OCR through OpenProcessor reaches it on its own port (8000) inside the Docker network by default; 4603
+  is only its host port.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

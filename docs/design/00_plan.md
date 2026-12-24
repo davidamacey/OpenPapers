@@ -81,7 +81,7 @@ Indexing the family's `/mnt/nas/documents` is in no phase: it is a later step th
 - **OpenProcessor** (`b13e967287`): `POST /ocr/predict` (PP-OCRv6; multipart `image`; `min_det_score`,
   `min_rec_score`) → `regions[]{text, box (quad, pixels), box_normalized, det_score, rec_score}`, `full_text`,
   `image{width,height}`; route class `inference` needs a key with scope `inference` (`src/domain/access.py`
-  `CLASS_SCOPES`). Running instance API on `openprocessor-api:4603` via Hearth's overlay (`opensuite-portal-v1.md` §2.3).
+  `CLASS_SCOPES`). Running instance API on `openprocessor-api:8000` (4603 is only its host port) via Hearth's overlay (`opensuite-portal-v1.md` §2.3).
   Rust workspace pattern: `native/` (toolchain 1.100.0, edition 2024, exact pins, `deny.toml` with the AGPL-compatible
   allow list, `[licenses.private] ignore = true`). It already pins `lopdf 0.47.0`.
 - **GPU lease** (`open-suite/tools/gpu-lease/gpu_lease.py`): `status --json` shows leases and reservations;
@@ -698,7 +698,7 @@ tables or headings; scans by Tesseract).
 `GATE_SECRET_FILE`, `SIGNOUT_URL`, `SESSION_MAX_AGE_S` (2592000), `MAX_UPLOAD_MB` (512), `MAX_PAGES` (3000),
 `WORKER_CPUS` (6), `ENGINE_TIMEOUT_S` (300), `ENGINE_MEMORY_MB` (2048), `GOTENBERG_URL` (<http://gotenberg:3000>),
 `DOCLING_URL` (<http://docling:5001>, empty = no layout), `DOCLING_TIMEOUT_S` (900), `TIKA_URL` (<http://tika:9998>,
-empty = off), `OCR_ENGINE` (`tesseract`|`openprocessor`), `OPENPROCESSOR_URL` (<http://openprocessor-api:4603>),
+empty = off), `OCR_ENGINE` (`tesseract`|`openprocessor`), `OPENPROCESSOR_URL` (<http://openprocessor-api:8000>),
 `OCR_MAX_WAIT_H` (12), `GPU_LEASE_STATUS_CMD` (empty = no check), `EMBED_MODEL` (BAAI/bge-small-en-v1.5),
 `EMBED_REVISION`, `MODELS_DIR` (/mnt/nas/ai/models/opensuite, read-only, shared with OpenSuite), `SEARCH_CANDIDATES`
 (200), `RRF_K` (60), `PAGE_SIZE` (20), `LLM_MODEL` (claude-haiku-5-5), `LLM_TIMEOUT_S` (120),
