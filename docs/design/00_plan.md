@@ -186,7 +186,7 @@ Rejected alternatives:
 | Engine as a PyO3 extension in the worker | a PDFium crash would kill the Celery worker; no memory cap per document |
 | Pure-Rust PDF (hayro 0.10 renderer, pdf_oxide 0.3.78 text) | young; hayro has no text API and its authors warn about hostile files; pdf_oxide depends on crates with open RustSec notices (chrono, ttf-parser) [r2]. Kept as the fallback behind a `PdfBackend` trait if PDFium ever must go |
 | mupdf bindings (AGPL-3.0) | licence-compatible, but a C build plus deny exceptions for no gain over PDFium |
-| Tantivy for full text | a second index to keep in step with permissions and deletes; Postgres is transactional and permission filters are joins [r3]. `pg_textsearch` 1.6.1 (BM25, PostgreSQL licence) is the step up if measured ranking is weak [e9] |
+| Tantivy for full text | a second index to keep in step with permissions and deletes; Postgres is transactional and permission filters are joins [r3]. `pg_textsearch` 1.6.1 (BM25, PostgreSQL licence) ranks Q-lex since `0006_chunk_bm25`: PostgreSQL's own word search visited every match of a common word before ranking (p95 4 s, worst 20.8 s at 2 M chunks), Block-Max WAND does not [e9] |
 | Docling's own chunk endpoint | returns `doc_items` and page numbers but **no boxes** [e5]; chunking in our worker from the stored JSON keeps boxes and lets us re-chunk without re-converting |
 | Unstructured 0.27.40 | duplicates Docling, telemetry on by default, weaker tables in the vendor's own numbers [e7] |
 | xberg 1.5.5 (MIT, formerly kreuzberg) as the whole pipeline | promising; internals UNVERIFIED. Evaluated in the phase-0 spike (§11.5); adopted only if it beats the plan on the same fixtures |
@@ -295,7 +295,8 @@ Backups: the store is on the NAS RAID; `pg_dump` nightly to `store/../backups/` 
 ## 9. Data model (Postgres 18 + VectorChord; migration `0001_initial`, naming convention + `op.f()`)
 
 **PostgreSQL with VectorChord, exactly as the other apps:** PostgreSQL 18 from OpenSuite's `docker/postgres` image
-(pgvector 0.8.7 + VectorChord 1.5.0, base by digest, package by checksum, `shared_preload_libraries=vchord`); vectors
+(pgvector 0.8.7 + VectorChord 1.5.0, base by digest, package by checksum, `shared_preload_libraries=vchord`), plus
+pg_textsearch 1.6.1 (release package by checksum, preloaded too: `vchord,pg_textsearch`) for word search; vectors
 indexed with `vchordrq (embedding vector_cosine_ops)`; schema changes only through Alembic; every list paged by cursor
 (keyset, bounded page size, never `OFFSET`); every query names its index and has a plan test.
 
@@ -321,7 +322,7 @@ one processing run, one set of chunks, and each sees only their own document.
 | `document_version` | `public_id`, `document_id`, `blob_id`, `version_no`, `filename`, `created_by`, `created_at` | unique (`document_id`,`version_no`) (Q-versions); (`blob_id`) |
 | `library_file` | `source_id`, `rel_path`, `size_bytes`, `mtime`, `blob_id`, `document_id`, `seen_scan` int | unique (`source_id`,`rel_path`) (Q-scan-diff); (`document_id`) |
 | `page` | `blob_id`, `page_no`, `width_pt`, `height_pt`, `rotation`, `text_source` (`pdf`,`ocr`,`none`), `ocr_state` (`not_needed`,`pending`,`done`,`failed`), `phash` bigint | unique (`blob_id`,`page_no`) (Q-pages, keyset on `page_no`); partial (`id`) WHERE `ocr_state='pending'` (Q-ocr-queue) |
-| `chunk` | `public_id`, `blob_id`, `recipe`, `ordinal`, `kind` (`text`,`table`,`caption`,`email_header`,`title`), `heading` (section path), `page_from`, `page_to`, `elements` jsonb (`[{text, page, box:[x0,y0,x1,y1]}]`, top-left origin, 0-1), `text`, `token_count`, `needs_embedding`, `search` tsvector GENERATED STORED (`setweight(heading,'A') \|\| setweight(text,'B')`, config `english`) | unique (`blob_id`,`recipe`,`ordinal`) (Q-replace-chunks); GIN (`search`) (Q-lex); partial (`id`) WHERE `needs_embedding` (Q-embed) |
+| `chunk` | `public_id`, `blob_id`, `recipe`, `ordinal`, `kind` (`text`,`table`,`caption`,`email_header`,`title`), `heading` (section path), `page_from`, `page_to`, `elements` jsonb (`[{text, page, box:[x0,y0,x1,y1]}]`, top-left origin, 0-1), `text`, `token_count`, `needs_embedding`, `search` tsvector GENERATED STORED (`setweight(heading,'A') \|\| setweight(text,'B')`, config `english`) | unique (`blob_id`,`recipe`,`ordinal`) (Q-replace-chunks); GIN (`search`) (Q-dup-naming); `bm25 ((heading \|\| ' ') \|\| text)` `text_config=english` (Q-lex, `0006`); partial (`id`) WHERE `needs_embedding` (Q-embed) |
 | `chunk_embedding` | `chunk_id` PK/FK cascade, `model_id`, `embedding vector(384)` | `vchordrq (embedding vector_cosine_ops)` (Q-vec) |
 | `embed_model` | `name`, `revision`, `dim` | unique `name` |
 | `doc_reader` | `document_id`, `person_id` | PK (`person_id`,`document_id`) (Q-access, every search and list); (`document_id`) (Q-reexpand) |
@@ -466,9 +467,15 @@ chunk.
 
 ### 12.2 Candidates (repository `repos/search.py`, each query with a plan test)
 
-- **Q-lex:** `websearch_to_tsquery('english', :q)` (quoted phrases work), `ts_rank_cd(search, q, 32)`, joined
-  `chunk → document (current_blob_id = chunk.blob_id, deleted_at IS NULL) → doc_reader (person_id = :me)`, filters
-  (tag, kind, owner, date, document), `LIMIT 200`.
+- **Q-lex:** BM25 top k from `ix_chunk_bm25` (pg_textsearch): `WHERE (heading || ' ' || text) @@
+  websearch_to_tsquery('english', :q)` (quoted phrases, `or` and `-word` work, as before) `ORDER BY (heading || ' ' ||
+  text) <@> to_bm25query(:q, 'ix_chunk_bm25')`, joined `chunk → document (current_blob_id = chunk.blob_id, deleted_at
+  IS NULL) → doc_reader (person_id = :me)`, filters (tag, kind, owner, date, document), `LIMIT 200` (+100 rows so
+  score ties at the cut are ordered by id). Heading and text are one BM25 field (no field weights in BM25; the
+  heading's former weight A is gone). The joins filter after the ranked scan; the index doubles its batch until the
+  limit is filled, so a person who reads 1 % of the documents still gets 200 rows, bounded by the matches and the
+  2 s statement limit. Run with `plan_cache_mode=force_custom_plan` (pg_textsearch resolves its index and pushes
+  the word filter into the ranked scan only for constant queries) and `default_text_search_config=english`.
 - **Q-vec:** query vector (cached in Redis 1 h by hash), `ORDER BY embedding <=> :v LIMIT 200`, same joins and filters;
   VectorChord prefilter and probes per its 1.5 docs (as OpenSuite's lane read them).
 - Statement timeout 2 s.

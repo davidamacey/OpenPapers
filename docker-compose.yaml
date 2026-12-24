@@ -48,7 +48,7 @@ services:
     command:
       - postgres
       - -c
-      - shared_preload_libraries=vchord
+      - shared_preload_libraries=vchord,pg_textsearch
       - -c
       - shared_buffers=1GB
       - -c

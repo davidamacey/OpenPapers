@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Provenance: copied from OpenSuite's docker/postgres/Dockerfile (commit 4752f1a), itself from
-# OpenAudio's; only the labels and this header differ. Keep them in step when a base image or
-# VectorChord is bumped.
+# OpenAudio's; the labels, this header and the pg_textsearch stage (OpenPapers' own) differ. Keep
+# them in step when a base image or VectorChord is bumped.
 #
 # The pgvector project's PostgreSQL 18 image plus VectorChord (`vchordrq` indexes on the chunk
 # embeddings). VectorChord is the maintained fork https://github.com/pgsty/vchord; its docs install
@@ -10,8 +10,14 @@
 #
 # The .deb depends on the distribution's postgresql-18-pgvector, which this base does not register (it
 # builds pgvector from source), so only the library and extension files are unpacked and copied.
-# vchord must be preloaded (`-c shared_preload_libraries=vchord`, set by the compose files); the
-# sample configuration is edited too, so a plain `docker run` preloads it.
+#
+# pg_textsearch (BM25 ranking for word search, Q-lex) is Timescale's https://github.com/timescale/pg_textsearch,
+# PostgreSQL licence. Its release zip for PostgreSQL 18 on amd64 holds one .deb that depends only on
+# postgresql-18; the library and extension files are unpacked the same way. Install and preload:
+# https://github.com/timescale/pg_textsearch/blob/v1.6.1/README.md ("Installation", "Getting Started").
+#
+# Both libraries must be preloaded (`-c shared_preload_libraries=vchord,pg_textsearch`, set by the
+# compose files); the sample configuration is edited too, so a plain `docker run` preloads them.
 # No USER line: the entrypoint starts as root to own the data folder and then drops to postgres with gosu.
 ARG BASE=pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
 
@@ -23,6 +29,21 @@ RUN mkdir /out \
     && dpkg-deb -x /tmp/vchord.deb /out \
     && test -f /out/usr/lib/postgresql/18/lib/vchord.so \
     && test -f /out/usr/share/postgresql/18/extension/vchord.control
+
+FROM ${BASE} AS textsearch
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ADD --checksum=sha256:752454dbdd822042320ed8476d40b1607ef5ec8b3c38dcb869828eee603a4994 \
+    https://github.com/timescale/pg_textsearch/releases/download/v1.6.1/pg-textsearch-v1.6.1-pg18-amd64.zip /tmp/textsearch.zip
+# unzip lives in this stage only, never in the image, so its version is left to the base.
+# hadolint ignore=DL3008
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && unzip -j /tmp/textsearch.zip pg-textsearch-postgresql-18_1.6.1-1_amd64.deb -d /tmp \
+    && mkdir /out \
+    && dpkg-deb -x /tmp/pg-textsearch-postgresql-18_1.6.1-1_amd64.deb /out \
+    && test -f /out/usr/lib/postgresql/18/lib/pg_textsearch.so \
+    && test -f /out/usr/share/postgresql/18/extension/pg_textsearch--1.6.1.sql
 
 # The base ships a gosu built with an old Go toolchain that fails the CVE gate (CVE-2025-68121). Rebuild
 # the pinned release tag with a current Go, using the flags of gosu's own Dockerfile.
@@ -50,13 +71,20 @@ RUN dpkg-query -W -f='${Package} ${Version}\n' | awk '$2 ~ /pgdg/ {print $1}' | 
 COPY --from=gosu /out/gosu /usr/local/bin/gosu
 COPY --from=vchord /out/usr/lib/postgresql/18/lib/ /usr/lib/postgresql/18/lib/
 COPY --from=vchord /out/usr/share/postgresql/18/extension/ /usr/share/postgresql/18/extension/
-RUN sed -i "s/^#shared_preload_libraries = ''/shared_preload_libraries = 'vchord'/" \
+COPY --from=textsearch /out/usr/lib/postgresql/18/lib/ /usr/lib/postgresql/18/lib/
+COPY --from=textsearch /out/usr/share/postgresql/18/extension/ /usr/share/postgresql/18/extension/
+# The PostgreSQL licence asks for its notice in every copy; the .deb carries none.
+ADD --chmod=644 --checksum=sha256:d33de21a123ce25b41722a5d10750984cb9c844c4d9b01add9e1b31f3ff452e5 \
+    https://raw.githubusercontent.com/timescale/pg_textsearch/v1.6.1/LICENSE /usr/share/doc/pg_textsearch/LICENSE
+ADD --chmod=644 --checksum=sha256:ff70cf4336c579957368a71c6b6b66ee8954011deef2b3d2c7a11f931080851d \
+    https://raw.githubusercontent.com/timescale/pg_textsearch/v1.6.1/NOTICE /usr/share/doc/pg_textsearch/NOTICE
+RUN sed -i "s/^#shared_preload_libraries = ''/shared_preload_libraries = 'vchord,pg_textsearch'/" \
         /usr/share/postgresql/postgresql.conf.sample \
-    && grep -q "^shared_preload_libraries = 'vchord'" /usr/share/postgresql/postgresql.conf.sample
+    && grep -q "^shared_preload_libraries = 'vchord,pg_textsearch'" /usr/share/postgresql/postgresql.conf.sample
 # scripts/release/build_push.sh passes the release's version.
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="openpapers-postgres" \
-      org.opencontainers.image.description="PostgreSQL 18 with pgvector 0.8.7 and VectorChord 1.5.0" \
+      org.opencontainers.image.description="PostgreSQL 18 with pgvector 0.8.7, VectorChord 1.5.0 and pg_textsearch 1.6.1" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.source="https://github.com/davidamacey/OpenPapers" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"

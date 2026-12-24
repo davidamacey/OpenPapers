@@ -9,7 +9,7 @@ The tables are those of plan section 9, named here with only the columns these q
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
@@ -23,18 +23,21 @@ from sqlalchemy import (
     Float,
     Integer,
     Row,
+    Text,
     and_,
     bindparam,
     case,
     cast,
     func,
     literal,
+    literal_column,
     select,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import (
+    BM25_INDEX,
     EMBEDDING_DIM,
     Blob,
     Chunk,
@@ -53,13 +56,22 @@ from .documents import ListFilter, library_filters, may_leave, tagged_sensitive
 # Control characters around a match in a headline; they are turned into ranges, never sent.
 MARK_START, MARK_STOP = "\x02", "\x03"
 _HEADLINE = f'StartSel="{MARK_START}", StopSel="{MARK_STOP}", MaxWords=35, MinWords=15'
-# Matches of a word that are ranked: the newest. Ranking reads every match's tsvector, so a
-# common word is bounded; the value measured in OpenSuite's index reader.
-RANK_WINDOW = 10_000
-# Memory of the lexical statement. At PostgreSQL's 4 MB default the bitmap of a common word's
-# matches goes lossy and every row of a lossy page is checked again: 2.3 s for 130 000 matches at
-# 2 M chunks, 0.6 s at 64 MB (https://www.postgresql.org/docs/18/runtime-config-resource.html).
-LEXICAL_WORK_MEM = "64MB"
+# Rows of the ranked scan kept beyond the limit, so that rows tied in score at the cut are all
+# there to be ordered by id: the BM25 index orders by score alone. Ties wider than this (one text in
+# more chunks than this) may cut differently from one run to the next.
+TIE_ROOM = 100
+# Settings of the lexical transaction. pg_textsearch resolves its index and pushes the word filter
+# into the ranked scan only for constant queries: a prepared statement's generic plan keeps the
+# words as a parameter and falls back to filtering and sorting every match, so every execution is
+# planned with its values. ``text @@ tsquery`` parses the text with the default configuration,
+# which must be the index's (README "Boolean Filtering").
+LEXICAL_SETTINGS = {
+    "plan_cache_mode": "force_custom_plan",
+    "default_text_search_config": "pg_catalog.english",
+}
+# The permission join is selective: VectorChord filters before it reranks
+# (https://vchord.pgsty.com/docs/vchord/usage/filtering/).
+NEAREST_SETTINGS = {"vchordrq.prefilter": "on"}
 
 
 @dataclass(frozen=True)
@@ -179,39 +191,50 @@ def _words(q: str) -> ColumnElement[Any]:
     return func.websearch_to_tsquery("english", q)
 
 
-def lexical_statement(reading: Reading, q: str, limit: int, *, window: int = RANK_WINDOW) -> Query:
-    """Q-lex: ``ix_chunk_search`` (GIN), ``pk_doc_reader``, ``ix_document_current_blob_id``.
+# Above ``||``, so the indexed expression is printed in parentheses before ``<@>`` and ``@@``.
+_BM25_PRECEDENCE = 100
 
-    The matches are a MATERIALIZED CTE, a fence the planner does not look through. Without it, for
-    the newest matches of a common word it walked ``pk_chunk`` backward and tested most of the
-    table, or read every chunk of the readable documents: 8 to 11 s at 2 M chunks.
+
+def _bm25_text() -> ColumnElement[str]:
+    """The indexed expression of ``ix_chunk_bm25``, as the index holds it."""
+    return Chunk.heading.concat(literal_column("' '", Text)).concat(Chunk.text)
+
+
+def lexical_statement(reading: Reading, q: str, limit: int) -> Query:
+    """Q-lex: ``ix_chunk_bm25`` (pg_textsearch BM25), ``ix_document_current_blob_id``,
+    ``pk_doc_reader``.
+
+    The chunks that match the words (``@@``, as web search reads them) come from the BM25 index
+    best first, and the joins to the documents the person may read filter them as they come. The
+    index scores in batches and doubles the batch while rows are asked for, so a person who reads
+    few of the documents still gets ``limit`` rows; at worst every match is scored once more per
+    doubling (pg_textsearch README, "Pre-filtering and Post-filtering"). Run with
+    ``LEXICAL_SETTINGS``.
     """
-    found = select(Chunk.id, Chunk.blob_id).where(Chunk.search.bool_op("@@")(_words(q)))
-    if reading.for_ask:
-        found = found.where(Chunk.kind != "title")
-    matched = found.cte("matched").prefix_with("MATERIALIZED")
-    readable = (
-        select(matched.c.id, Document.id.label("document_id"))
-        .select_from(matched)
-        .join(
-            Document,
-            and_(Document.current_blob_id == matched.c.blob_id, Document.deleted_at.is_(None)),
-        )
-        .join(DocReader, _reader(reading.person_id))
-        .join(Blob, Blob.id == Document.current_blob_id)
-        .where(*_document_clauses(reading))
+    body = _bm25_text()
+    # The index by name, as SQL text: a bound name would leave the query unresolved at planning.
+    index = literal_column(f"'{BM25_INDEX}'", Text)
+    score = body.op("<@>", precedence=_BM25_PRECEDENCE, return_type=Float)(
+        func.to_bm25query(q, index)
     )
-    newest = readable.order_by(matched.c.id.desc()).limit(window).subquery("newest")
-    rank = func.ts_rank_cd(Chunk.search, _words(q), 32).label("rank")
+    clauses = _document_clauses(reading)
+    if reading.for_ask:
+        clauses.append(Chunk.kind != "title")
+    ranked = _readable(
+        select(
+            Chunk.id.label("id"), Document.id.label("document_id"), score.label("score")
+        ).select_from(Chunk),
+        reading.person_id,
+    )
+    # Ordered by the score alone, so the index gives the order and the limit stops the scan.
     best = (
-        select(newest.c.id, newest.c.document_id, rank)
-        .select_from(newest)
-        .join(Chunk, Chunk.id == newest.c.id)
-        .order_by(rank.desc(), newest.c.id, newest.c.document_id)
-        .limit(limit)
+        ranked.where(body.bool_op("@@", precedence=_BM25_PRECEDENCE)(_words(q)), *clauses)
+        .order_by(score)
+        .limit(limit + TIE_ROOM)
         .subquery("best")
     )
     # Joined to doc_reader again: no statement that describes a document stands without it.
+    # BM25 scores are negative, the best lowest.
     return (
         _candidate_columns()
         .select_from(best)
@@ -220,7 +243,8 @@ def lexical_statement(reading: Reading, q: str, limit: int, *, window: int = RAN
         .join(DocReader, _reader(reading.person_id))
         .join(Blob, Blob.id == Document.current_blob_id)
         .join(Person, Person.id == Document.owner_id)
-        .order_by(best.c.rank.desc(), best.c.id, best.c.document_id)
+        .order_by(best.c.score, best.c.id, best.c.document_id)
+        .limit(limit)
     )
 
 
@@ -292,6 +316,11 @@ def tags_statement(person_id: int, document_ids: Sequence[int]) -> Query:
     )
 
 
+def set_local(settings: Mapping[str, str]) -> Query:
+    """One statement that sets each setting until the transaction ends."""
+    return select(*(func.set_config(name, value, True) for name, value in settings.items()))
+
+
 def _candidate(row: Row[Any]) -> Candidate:
     return Candidate(**row._asdict())
 
@@ -307,19 +336,12 @@ class SqlSearchRepo:
         self._outward = outward
 
     async def _rows(
-        self, statement: Query, *, prefilter: bool = False, work_mem: str | None = None
+        self, statement: Query, *, settings: Mapping[str, str] | None = None
     ) -> Sequence[Row[Any]]:
         try:
-            if work_mem:
+            if settings:
                 # Until the transaction ends.
-                await self._session.execute(select(func.set_config("work_mem", work_mem, True)))
-            if prefilter:
-                # The permission join is selective: VectorChord filters before it reranks
-                # (https://vchord.pgsty.com/docs/vchord/usage/filtering/). Ends with the
-                # transaction.
-                await self._session.execute(
-                    select(func.set_config("vchordrq.prefilter", "on", True))
-                )
+                await self._session.execute(set_local(settings))
             return (await self._session.execute(statement)).all()
         finally:
             # Reads only: the connection goes back to the pool.
@@ -328,7 +350,7 @@ class SqlSearchRepo:
     async def lexical(self, reading: Reading, q: str, limit: int) -> list[Candidate]:
         """Full-text matches, best first."""
         statement = lexical_statement(replace(reading, outward=self._outward), q, limit)
-        return [_candidate(row) for row in await self._rows(statement, work_mem=LEXICAL_WORK_MEM)]
+        return [_candidate(row) for row in await self._rows(statement, settings=LEXICAL_SETTINGS)]
 
     async def nearest(
         self, reading: Reading, vector: Sequence[float], model: str, limit: int
@@ -336,7 +358,7 @@ class SqlSearchRepo:
         """The chunks whose vectors are closest, closest first."""
         reading = replace(reading, outward=self._outward)
         statement = nearest_statement(reading, vector, model, limit)
-        return [_candidate(row) for row in await self._rows(statement, prefilter=True)]
+        return [_candidate(row) for row in await self._rows(statement, settings=NEAREST_SETTINGS)]
 
     async def details(
         self, person_id: int, q: str, pairs: Sequence[tuple[int, int]], *, for_ask: bool
