@@ -89,6 +89,25 @@ def test_q_lex_reads_the_word_index(engine: Engine, for_ask: bool) -> None:
 
 
 @pytest.mark.parametrize("for_ask", [False, True])
+def test_q_lex_reads_a_common_word_by_the_word_index(engine: Engine, for_ask: bool) -> None:
+    # One seeded word is in about 7 % of the chunks, as a common English word is. Asked for its
+    # newest matches, the planner walked pk_chunk backward and tested most of the table.
+    reading = search.Reading(_person(engine), SearchFilters(), for_ask)
+    statement = search.lexical_statement(reading, "word17", 200)
+
+    nodes = explain(engine, statement)
+    scanned, used = _reads(nodes)
+
+    assert not scanned
+    assert "ix_chunk_search" in used
+    assert not [
+        n
+        for n in nodes
+        if n.get("Relation Name") == "chunk" and n.get("Scan Direction") == "Backward"
+    ]
+
+
+@pytest.mark.parametrize("for_ask", [False, True])
 def test_q_vec_reads_the_vector_index(engine: Engine, for_ask: bool) -> None:
     reading = search.Reading(_person(engine), SearchFilters(), for_ask)
     statement = search.nearest_statement(reading, [0.1] * EMBEDDING_DIM, MODEL, 200)
