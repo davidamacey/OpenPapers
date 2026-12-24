@@ -39,7 +39,8 @@ def upgrade() -> None:
     op.create_index(
         op.f("ix_chunk_bm25"),
         "chunk",
-        [sa.text(BM25_EXPRESSION)],
+        # An expression in an index's column list stands in its own parentheses.
+        [sa.text(f"({BM25_EXPRESSION})")],
         postgresql_using="bm25",
         postgresql_with={"text_config": "english"},
     )

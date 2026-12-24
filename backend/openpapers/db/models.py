@@ -404,7 +404,7 @@ class Chunk(Base):
         Index("ix_chunk_search", "search", postgresql_using="gin"),
         Index(
             BM25_INDEX,
-            text(BM25_EXPRESSION),
+            text(f"({BM25_EXPRESSION})"),
             postgresql_using="bm25",
             postgresql_with={"text_config": "english"},
         ),
