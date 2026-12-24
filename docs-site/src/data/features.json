@@ -1,0 +1,8 @@
+[
+  {"title": "One library for the household", "desc": "Upload, scan to a folder, index library folders in place or file e-mail over IMAP. Each document has an owner and says who may read it."},
+  {"title": "A viewer that shows the place", "desc": "Pages, spreadsheets, e-mail and images in the browser, with the passage a search or an answer came from marked on the page."},
+  {"title": "Search by words and by meaning", "desc": "BM25 word search and local embeddings, merged by rank, filtered by tag, year, type and owner. Word search over two million passages answers in about 150 ms."},
+  {"title": "Ask, with citations", "desc": "Answers quote the page and the rectangle they came from. Documents tagged sensitive are never sent, and never whole documents."},
+  {"title": "Reads what you have", "desc": "PDF, Office, web pages, e-mail, spreadsheets and scans: a Rust engine, Docling layout, OCR with Tesseract or OpenProcessor on the GPU."},
+  {"title": "Share and tidy", "desc": "Share with people or the household, links for somebody outside with expiry and passphrase, versions, duplicates, tags and a trash."}
+]

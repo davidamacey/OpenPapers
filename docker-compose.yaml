@@ -146,17 +146,17 @@ services:
         read_only: true
         bind: { create_host_path: false }
       - type: bind
-        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}
+        source: ${OPENPAPERS_STORE_DIR:-./store}
         target: /store
         read_only: true
         bind: { create_host_path: false }
       # Uploads in flight: the only part of the store the API writes.
       - type: bind
-        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}/staging
+        source: ${OPENPAPERS_STORE_DIR:-./store}/staging
         target: /store/staging
         bind: { create_host_path: false }
       - type: bind
-        source: ${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}
+        source: ${OPENPAPERS_MODELS_DIR:-./models}
         target: /models
         read_only: true
         bind: { create_host_path: false }
@@ -197,16 +197,16 @@ services:
         read_only: true
         bind: { create_host_path: false }
       - type: bind
-        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}
+        source: ${OPENPAPERS_STORE_DIR:-./store}
         target: /store
         bind: { create_host_path: false }
       # The nightly database dumps (pipeline/backup.py): `backups/` beside the store.
       - type: bind
-        source: ${OPENPAPERS_STORE_DIR:-/mnt/nas/appdata/openpapers/store}/../backups
+        source: ${OPENPAPERS_STORE_DIR:-./store}/../backups
         target: /backups
         bind: { create_host_path: false }
       - type: bind
-        source: ${OPENPAPERS_MODELS_DIR:-/mnt/nas/ai/models/opensuite}
+        source: ${OPENPAPERS_MODELS_DIR:-./models}
         target: /models
         read_only: true
         bind: { create_host_path: false }

@@ -21,11 +21,11 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 
 | Variable | Default | Type | Meaning |
 | --- | --- | --- | --- |
-| `OPENPAPERS_STORE_DIR` | `/mnt/nas/appdata/openpapers/store` | path | Host folder of the document store (originals and derived files). It, its staging/ folder and a backups/ folder beside it (the nightly database dumps) must exist. In the containers it is /store. |
+| `OPENPAPERS_STORE_DIR` | `./store` | path | Host folder of the document store (originals and derived files). It, its staging/ folder and a backups/ folder beside it (the nightly database dumps) must exist. In the containers it is /store. |
 | `OPENPAPERS_LIBRARIES_CONFIG` | `config/libraries.yaml` | path | File that lists the folders indexed in place. |
 | `OPENPAPERS_MAIL_CONFIG` | `config/mail.yaml` | path | File that lists the mail folders read over IMAP. |
 | `OPENPAPERS_DATA_DIR` | empty | text | Host folder for the Postgres data. Empty: the Docker named volume openpapers_pgdata. |
-| `OPENPAPERS_MODELS_DIR` | `/mnt/nas/ai/models/opensuite` | path | Host folder with the embedding weights, mounted read-only. OpenSuite uses the same folder. |
+| `OPENPAPERS_MODELS_DIR` | `./models` | path | Host folder with the embedding weights, mounted read-only. OpenSuite uses the same folder. |
 | `OPENPAPERS_SECRETS_DIR` | `./secrets` | text | Host folder with the secret files, mounted read-only. |
 | `OPENPAPERS_UID` | `1000` | whole number | User and group the backend containers run as: the owner of the secret files (`id -u`, `id -g`). |
 | `OPENPAPERS_GID` | `1000` | whole number | User and group the backend containers run as: the owner of the secret files (`id -u`, `id -g`). |
@@ -69,7 +69,7 @@ default. Secrets are files (see [secrets](../getting-started/secrets.md)).
 | `OPENPAPERS_DOCLING_TIMEOUT_S` | `900` | whole number | Seconds Docling may take for one document. |
 | `OPENPAPERS_TIKA_URL` | `http://tika:9998` | text | Address of Tika, for formats nothing else reads. Empty: off. |
 | `OPENPAPERS_OCR_ENGINE` | `tesseract` | `tesseract` or `openprocessor` | Who reads scans: tesseract (in the worker, CPU) or openprocessor. |
-| `OPENPAPERS_OPENPROCESSOR_URL` | `http://openprocessor-api:4603` | text | Address of OpenProcessor, used with OPENPAPERS_OCR_ENGINE=openprocessor. Its key (scope inference only) is the secret file op_inference_key. |
+| `OPENPAPERS_OPENPROCESSOR_URL` | `http://openprocessor-api:8000` | text | Address of OpenProcessor, used with OPENPAPERS_OCR_ENGINE=openprocessor. Its key (scope inference only) is the secret file op_inference_key. |
 | `OPENPAPERS_OPENPROCESSOR_GPUS` | `1,2` | comma-separated list | The cards OpenProcessor runs OCR on, as `gpu_lease.py status` numbers them (a comma list). OCR waits only while every one is reserved. Not card 0 by default: Docling and Glimmer hold it. |
 | `OPENPAPERS_OCR_MAX_WAIT_H` | `12` | number | Hours a scan waits for a reserved graphics card before Tesseract reads it. |
 | `OPENPAPERS_GPU_LEASE_STATUS_CMD` | empty | text | Command that prints the GPU reservations as JSON. Empty: no check. With OpenSuite's gpu-lease tool, leave it empty and add compose/gpu-lease.yaml, which sets it and mounts the two folders below. |

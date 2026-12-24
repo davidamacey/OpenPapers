@@ -4,25 +4,26 @@ Store, view, share, search and ask about your household documents on your own se
 files, scans and photos become something you can search by meaning and ask about, with every answer
 pointing at the page and place it came from.
 
-**State: in development, no release yet.** Upload, processing, viewing, search, Ask and sharing are
-the first phase. The design and the phases are in [`docs/design/00_plan.md`](docs/design/00_plan.md).
+**State: 0.1.0, an early release.** Documentation: <https://davidamacey.github.io/OpenPapers/>.
+The design and the phases are in [`docs/design/00_plan.md`](docs/design/00_plan.md); what changed and
+the known limits are in [`CHANGELOG.md`](CHANGELOG.md).
 
 Documents stay on your server. Only pressing Ask sends anything out: the question and up to ten short
 passages the asker may read, to Anthropic, never from a document tagged `sensitive`.
 
 ## Start
 
-You need Docker with Compose. Docling and Tika are expected on an existing Docker network (the one
-Hearth uses); without it, add `-f docker-compose.yaml -f compose/extractors.yaml` to every
-`docker compose` command.
+You need Docker with Compose. Docling and Tika are expected on Hearth's Docker network
+(`OPENPAPERS_HEARTH_NETWORK`). Without Hearth, create that network once, empty, and add
+`-f docker-compose.yaml -f compose/extractors.yaml` to every `docker compose` command, as below.
 
 ```bash
 cp .env.example .env                       # then edit it
 scripts/make_secrets.sh                    # random secrets, never printed
-scripts/fetch_embed_model.sh               # the model folder must exist
-mkdir -p "<your store folder>/staging"     # the folder OPENPAPERS_STORE_DIR names
-mkdir -p "<your store folder>/../backups"  # the nightly database dumps go here
-docker compose up -d --build
+mkdir -p models store/staging backups      # the default folders; .env may name others
+scripts/fetch_embed_model.sh               # the pinned embedding model, checked by hash
+docker network create run_openwebui_oi_net # only without Hearth
+docker compose -f docker-compose.yaml -f compose/extractors.yaml up -d --build
 ```
 
 Then make an account and open `http://127.0.0.1:5873`:

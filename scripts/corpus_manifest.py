@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "tests/corpus/govdocs1.tsv"
-DEFAULT_CORPUS = Path("/mnt/nas/ai/datasets/documents/govdocs1")
+DEFAULT_CORPUS = ROOT / "data/govdocs1"
 
 
 class CorpusError(Exception):

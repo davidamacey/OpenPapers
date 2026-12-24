@@ -7,9 +7,8 @@ sidebar_position: 2
 ```bash
 cp .env.example .env                       # then edit it
 scripts/make_secrets.sh                    # random secrets, never printed
-scripts/fetch_embed_model.sh               # the model folder must exist
-mkdir -p "<your store folder>/staging"     # the folder OPENPAPERS_STORE_DIR names
-mkdir -p "<your store folder>/../backups"  # the nightly database dumps go here
+mkdir -p models store/staging backups      # the default folders; .env may name others
+scripts/fetch_embed_model.sh               # the pinned embedding model, checked by hash
 docker compose up -d --build
 ```
 
@@ -21,9 +20,11 @@ The page is on port 5873 and the API on port 5874, both on `127.0.0.1` only unle
 ## Without Hearth
 
 Docling, for headings and tables, and Tika are expected on the Docker network that
-`OPENPAPERS_HEARTH_NETWORK` names. A server without that network runs its own on the processor:
+`OPENPAPERS_HEARTH_NETWORK` names (default `run_openwebui_oi_net`, Hearth's). A server without Hearth
+creates that network once, empty, and runs its own Docling and Tika on the processor:
 
 ```bash
+docker network create run_openwebui_oi_net
 docker compose -f docker-compose.yaml -f compose/extractors.yaml up -d --build
 ```
 

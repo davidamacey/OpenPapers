@@ -1,5 +1,4 @@
 ---
-slug: /
 sidebar_position: 1
 ---
 
@@ -9,8 +8,10 @@ OpenPapers is a place on your own server to store, view, share, search and ask a
 documents. Every document is processed so that a search or an answer can point at the page and the
 paragraph it came from.
 
-**State: in development.** There is no release yet. Indexing folders in place, mail import and
-sign-in through a gate are planned, not built.
+**State: 0.1.0, an early release** for one household on a trusted network. Uploads, library
+folders indexed in place, a scanner folder, mail over IMAP, sharing, search, Ask and sign-in through
+a gate work; the known limits are in the
+[changelog](https://github.com/davidamacey/OpenPapers/blob/main/CHANGELOG.md).
 
 - [Install it](getting-started/install.md)
 - [Upload](using/upload.md), [search](using/search.md) and [ask](using/ask.md)

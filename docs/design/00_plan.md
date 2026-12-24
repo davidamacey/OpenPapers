@@ -24,7 +24,7 @@ Hub user `opendocs` are taken (§25 [n1]-[n5]).
 | # | Question | Decision |
 | --- | --- | --- |
 | D1 | Name | **OpenPapers**. A proper trademark search before the repo is published (near names: openpaper.ai, a French document-management company) |
-| D2 | Documents used to build and test | **No personal documents.** Dev, e2e and bench use the public, non-personal **GovDocs1** sample (§22.2). Indexing the family's `/mnt/nas/documents` is a **later, owner-chosen step after v1 works**: chosen sub-folders, **in place, read-only** (no copy), with an include list of document types (pdf, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, txt, md, eml, msg, jpg, png, tif, heic). That folder is large and mixed (code, e-books and old web files sit beside the documents), so the whole tree is never imported |
+| D2 | Documents used to build and test | **No personal documents.** Dev, e2e and bench use the public, non-personal **GovDocs1** sample (§22.2). Indexing the family's `<nas>/documents` is a **later, owner-chosen step after v1 works**: chosen sub-folders, **in place, read-only** (no copy), with an include list of document types (pdf, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, txt, md, eml, msg, jpg, png, tif, heic). That folder is large and mixed (code, e-books and old web files sit beside the documents), so the whole tree is never imported |
 | D3 | Default visibility of a new document | `private` (owner only), with a one-tap "Share with Family" |
 | D4 | OCR engine for scans | OpenProcessor's PP-OCRv6 over its API through an OCRmyPDF plugin (phase 2); Tesseract inside OCRmyPDF on the CPU as the fallback when OpenProcessor's card is reserved or down (and in phase 1) |
 | D5 | OpenProcessor key for OCR | One key with only the `inference` scope, expiry one year, made by an OpenProcessor admin for this app; never a service key (`service-access.md` §1) |
@@ -60,7 +60,7 @@ Each line is done only when its step of §22.3 passes on the real stack.
 | speed (later) | Faster queueing and ingest; a documents Rust engine in the manner of OpenTranscribe's and OpenProcessor's engines, reusing OpenProcessor's release work (owner, 2026-12-23: after the app, the suite layer and the integrations work) | the §11.4 targets met or beaten at corpus scale |
 | 4 (later) | Collabora editing, annotations and redaction (EmbedPDF trial), learned classifier, searchable-PDF export, phone scanning, remote access | |
 
-Indexing the family's `/mnt/nas/documents` is in no phase: it is a later step the owner chooses, after v1 works (D2).
+Indexing the family's `<nas>/documents` is in no phase: it is a later step the owner chooses, after v1 works (D2).
 
 ## 2. What exists and is reused (read 2026-12-23)
 
@@ -70,7 +70,7 @@ Indexing the family's `/mnt/nas/documents` is in no phase: it is a later step th
   (hooks, unit, db, images, e2e, live); CI `ci.yml` (checks, images + Trivy, db, compose, audit), `docs.yml`,
   `docs-links.yml`; Docusaurus `docs-site/`; public-repo scan hook. Ask: `backend/opensuite/portal/ask/anthropic_llm.py`
   (Anthropic SDK, streaming, `claude-haiku-5-5` default, timeouts). Embeddings: `fastembed` with `bge-small-en-v1.5`
-  read-only from `/mnt/nas/ai/models/opensuite/`. Design tokens `frontend/src/app.css` already define `--docs: #c4bcff`.
+  read-only from `<nas>/ai/models/opensuite/`. Design tokens `frontend/src/app.css` already define `--docs: #c4bcff`.
   Producer contract: `backend/opensuite/portal/producers/{base,models,registry}.py`; a pending lane
   `lane/ring-producer` adds migration `0003_ring_detector_producer` (the pattern for a new producer).
 - **Hearth** (`run_openwebui`, `354d501`): `docling` (docling-serve-cu13 v1.43.0, GPU 0, one worker,
@@ -81,7 +81,7 @@ Indexing the family's `/mnt/nas/documents` is in no phase: it is a later step th
 - **OpenProcessor** (`b13e967287`): `POST /ocr/predict` (PP-OCRv6; multipart `image`; `min_det_score`,
   `min_rec_score`) → `regions[]{text, box (quad, pixels), box_normalized, det_score, rec_score}`, `full_text`,
   `image{width,height}`; route class `inference` needs a key with scope `inference` (`src/domain/access.py`
-  `CLASS_SCOPES`). Running instance API on `openprocessor-api:4603` via Hearth's overlay (`opensuite-portal-v1.md` §2.3).
+  `CLASS_SCOPES`). Running instance API on `openprocessor-api:8000` (4603 is only its host port) via Hearth's overlay (`opensuite-portal-v1.md` §2.3).
   Rust workspace pattern: `native/` (toolchain 1.100.0, edition 2024, exact pins, `deny.toml` with the AGPL-compatible
   allow list, `[licenses.private] ignore = true`). It already pins `lopdf 0.47.0`.
 - **GPU lease** (`open-suite/tools/gpu-lease/gpu_lease.py`): `status --json` shows leases and reservations;
@@ -90,11 +90,11 @@ Indexing the family's `/mnt/nas/documents` is in no phase: it is a later step th
 - **Sign-in** (`home-network-sign-in.md`, revised 2026-12-23): Traefik + Authelia gate that hands each app
   `Remote-User`, `Remote-Groups`, `Remote-Email` and `Remote-Name`; apps trust them wherever they can, and only together
   with a per-app gate secret (`X-Gate-Secret`); Family and Kids groups. OpenPapers is not yet in its app table (§24).
-- **Test corpus:** GovDocs1 sample at `/mnt/nas/ai/datasets/documents/govdocs1/` (§22.2).
+- **Test corpus:** GovDocs1 sample at `<nas>/ai/datasets/documents/govdocs1/` (§22.2).
 - **Service access** (`service-access.md`): service principal + scoped expiring token + `X-Suite-On-Behalf-Of` +
   grants + who-am-I. OpenPapers implements it natively from the start (§15.3).
 - **Disk** (2026-12-23): `/mnt/nvm` 89 % used, 203 GB free (over the 85 % cleanup line; under 250 GB free means
-  `cargo clean` after every build). `/mnt/nas` 34 TB free. Docker's data root is not on `/mnt/nvm` (owner). Nothing of
+  `cargo clean` after every build). `<nas>` 34 TB free. Docker's data root is not on `/mnt/nvm` (owner). Nothing of
   OpenPapers's data goes to `/mnt/nvm`.
 - **Already present, not used:** `run_nextcloud` (Nextcloud AIO compose) and `run_stirlingpdf` (Stirling-PDF compose,
   `latest` tag). Neither is part of this design (§4).
@@ -270,8 +270,8 @@ All services use OpenSuite's hardening anchor (`read_only`, `tmpfs /tmp`, `cap_d
 json-file 10m × 3, non-root `user`). Every bind mount uses `bind: {create_host_path: false}` so a missing NAS path
 fails instead of creating an empty folder on `/`.
 
-**Store** (`OPENPAPERS_STORE_DIR`, required; **[R]** `/mnt/nas/appdata/openpapers/store`, beside
-`/mnt/nas/appdata/hearth`):
+**Store** (`OPENPAPERS_STORE_DIR`, required; **[R]** `<nas>/appdata/openpapers/store`, beside
+`<nas>/appdata/hearth`):
 
 ```text
 store/
@@ -698,9 +698,9 @@ tables or headings; scans by Tesseract).
 `GATE_SECRET_FILE`, `SIGNOUT_URL`, `SESSION_MAX_AGE_S` (2592000), `MAX_UPLOAD_MB` (512), `MAX_PAGES` (3000),
 `WORKER_CPUS` (6), `ENGINE_TIMEOUT_S` (300), `ENGINE_MEMORY_MB` (2048), `GOTENBERG_URL` (<http://gotenberg:3000>),
 `DOCLING_URL` (<http://docling:5001>, empty = no layout), `DOCLING_TIMEOUT_S` (900), `TIKA_URL` (<http://tika:9998>,
-empty = off), `OCR_ENGINE` (`tesseract`|`openprocessor`), `OPENPROCESSOR_URL` (<http://openprocessor-api:4603>),
+empty = off), `OCR_ENGINE` (`tesseract`|`openprocessor`), `OPENPROCESSOR_URL` (<http://openprocessor-api:8000>),
 `OCR_MAX_WAIT_H` (12), `GPU_LEASE_STATUS_CMD` (empty = no check), `EMBED_MODEL` (BAAI/bge-small-en-v1.5),
-`EMBED_REVISION`, `MODELS_DIR` (/mnt/nas/ai/models/opensuite, read-only, shared with OpenSuite), `SEARCH_CANDIDATES`
+`EMBED_REVISION`, `MODELS_DIR` (<nas>/ai/models/opensuite, read-only, shared with OpenSuite), `SEARCH_CANDIDATES`
 (200), `RRF_K` (60), `PAGE_SIZE` (20), `LLM_MODEL` (claude-haiku-5-5), `LLM_TIMEOUT_S` (120),
 `LLM_FIRST_TOKEN_TIMEOUT_S` (30), `ASK_MAX_CHUNKS` (10), `ASK_CONCURRENCY` (2), `SCAN_INTERVAL_S` (900),
 `BACKFILL_DOCS_PER_HOUR` (600), `LINK_MAX_DAYS` (90), `LOG_LEVEL`. `.env.example` lists every one with a comment
@@ -751,7 +751,7 @@ hostile set (truncated PDF, encrypted PDF, zip bomb, 10 k-page PDF made by repet
 over the fixtures with the gold (document, page) each, used by the bench to report recall@5/@10 and MRR (the
 first-experiment method of `research-rag.md`).
 
-**GovDocs1, the dev, e2e and bench corpus (D2).** `/mnt/nas/ai/datasets/documents/govdocs1/`: `files/` unpacked from
+**GovDocs1, the dev, e2e and bench corpus (D2).** `<nas>/ai/datasets/documents/govdocs1/`: `files/` unpacked from
 Digital Corpora threads 000 and 001, about 2,000 mixed PDF, DOC, XLS, PPT, TXT and HTML files (1,957 in
 `files/000` and `files/001` on 2026-12-23), public-domain US government works, with `zips.sha256` and `README.md` there. Read-only, never copied into the repo. Tests name their files in a committed list
 (`tests/corpus/govdocs1.tsv`: name, sha256) so runs repeat; CI, which has no NAS, uses the synthetic fixtures. They are

@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     docling_timeout_s: int = Field(default=900, ge=1)
     tika_url: str = "http://tika:9998"
     ocr_engine: Literal["tesseract", "openprocessor"] = "tesseract"
-    openprocessor_url: str = "http://openprocessor-api:4603"
+    openprocessor_url: str = "http://openprocessor-api:8000"
     op_inference_key: SecretStr | None = None
     # The cards OpenProcessor runs OCR on, as ``gpu_lease.py status`` numbers them (a comma list).
     # Not card 0 by default: Docling and Glimmer hold it.
@@ -96,7 +96,7 @@ class Settings(BaseSettings):
     facts_llm: bool = False
     embed_model: str = "BAAI/bge-small-en-v1.5"
     embed_revision: str = ""
-    models_dir: Path = Path("/mnt/nas/ai/models/opensuite")
+    models_dir: Path = Path("/models")
     search_candidates: int = Field(default=200, ge=1, le=1000)
     rrf_k: int = Field(default=60, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)

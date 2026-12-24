@@ -1,11 +1,14 @@
-// Provenance: copied from OpenSuite's docs-site/docusaurus.config.ts (commit 4752f1a).
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
 import {siteConfig} from './site.config';
 
-// This runs in Node.js. Project-specific values come from site.config.ts.
+// This runs in Node.js - don't use client-side code here.
+//
+// Every project-specific value (title, repo, URLs, nav/footer, sibling
+// links) is read from `site.config.ts`, not hardcoded here.
+
 const config: Config = {
   title: siteConfig.title,
   tagline: siteConfig.tagline,
@@ -15,6 +18,8 @@ const config: Config = {
     v4: true,
   },
 
+  // Mermaid diagrams: enabled for both markdown code fences and the
+  // dedicated /architecture page (via the `<Mermaid>` theme component).
   markdown: {
     mermaid: true,
     hooks: {
@@ -29,9 +34,14 @@ const config: Config = {
   organizationName: siteConfig.organizationName,
   projectName: siteConfig.projectName,
 
-  // A broken internal link or heading anchor fails the build.
+  // Fail the build on any broken internal link or heading anchor rather
+  // than shipping a dead link. Keep this `throw` in any cloned sibling site.
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
+
+  customFields: {
+    githubRepo: siteConfig.githubRepo,
+  },
 
   i18n: {
     defaultLocale: 'en',
@@ -43,8 +53,6 @@ const config: Config = {
       'classic',
       {
         docs: {
-          // The documentation is the whole site: its introduction is the front page.
-          routeBasePath: '/',
           sidebarPath: './sidebars.ts',
           editUrl: siteConfig.editUrlBase,
         },
@@ -57,16 +65,30 @@ const config: Config = {
   ],
 
   themeConfig: {
+    image: siteConfig.favicon,
     colorMode: {
       defaultMode: 'dark',
       respectPrefersColorScheme: false,
+      disableSwitch: false,
+    },
+    announcementBar: {
+      id: siteConfig.announcementBar.id,
+      content: siteConfig.announcementBar.content,
+      backgroundColor: siteConfig.announcementBar.backgroundColor,
+      textColor: siteConfig.announcementBar.textColor,
+      isCloseable: true,
     },
     navbar: {
-      title: siteConfig.title,
-      items: [{href: siteConfig.githubRepo, position: 'right', label: 'GitHub'}],
+      title: siteConfig.navbar.title,
+      logo: {
+        alt: `${siteConfig.title} Logo`,
+        src: siteConfig.logo,
+      },
+      items: siteConfig.navbar.items,
     },
     footer: {
       style: 'dark',
+      links: siteConfig.footerLinkGroups,
       copyright: `Copyright © ${new Date().getFullYear()} ${siteConfig.copyrightHolder}. ${siteConfig.title} is open source under the ${siteConfig.license} License.`,
     },
     prism: {

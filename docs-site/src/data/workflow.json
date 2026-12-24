@@ -1,0 +1,7 @@
+[
+  {"step": "Add documents", "route": "Upload, Sources", "desc": "Drop files, point at library folders, a scanner folder or a mailbox. Each file is stored once by its hash."},
+  {"step": "Processing", "route": "Status", "desc": "The engine reads text and geometry, Docling finds headings and tables, OCR reads scans, passages are embedded."},
+  {"step": "Find", "route": "Library, Search", "desc": "Browse with filters, or search words and meaning; each hit opens at its page with the place marked."},
+  {"step": "Ask", "route": "Ask", "desc": "Ask a question and get an answer that cites the pages it read."},
+  {"step": "Share", "route": "Viewer", "desc": "Give the household or one person access, or make a link for somebody outside."}
+]

@@ -24,8 +24,12 @@ secrets/
 docs-site/build/
 docs-site/.docusaurus/
 
-# The document store when it is kept in the checkout for development.
-/store/
+# Default host folders in the checkout (the store, its backups, model weights, the GovDocs1 sample);
+# each may be a link to a folder elsewhere.
+/store
+/backups
+/models
+/data
 
 # Rust build output when CARGO_TARGET_DIR is not set.
 engine/target/
