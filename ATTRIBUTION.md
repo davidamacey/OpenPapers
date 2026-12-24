@@ -24,6 +24,13 @@ modified (3-clause) BSD licence and the zlib licence: this software is based in 
 the Independent JPEG Group. The `openpapers-api` image holds `LICENSE.md` and `README.ijg` of those
 sources in `/usr/share/doc/openpapers/licenses/libjpeg-turbo/`.
 
+## pg_textsearch
+
+The `openpapers-postgres` image ranks word search with
+[pg_textsearch](https://github.com/timescale/pg_textsearch) 1.6.1, copyright 2025-2026 Timescale,
+Inc. d/b/a Tiger Data, under the PostgreSQL License. The image installs the project's release build
+and holds its `LICENSE` and `NOTICE` in `/usr/share/doc/pg_textsearch/`.
+
 ## Test documents
 
 `tests/fixtures/docs/` is written by `scripts/make_fixtures.py`; every person, address and company in
