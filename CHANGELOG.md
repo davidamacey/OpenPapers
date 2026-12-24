@@ -5,8 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Added
 
+- The web app takes the shell, design tokens and look of the suite's apps (OpenAudio,
+  OpenSpeakers): a sidebar, a dense library grid, search hits beside their page crop, and an
+  inspector panel next to the viewer. A test holds the source to the design rules.
 - A demo stack with the public GovDocs1 sample (`scripts/demo.sh`), on Hearth's Docling and Tika,
   that can be opened from the local network; loading it is the end-to-end check on real files.
 - OCR through OpenProcessor waits only while every card it may use is reserved
@@ -43,3 +48,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   of them first; quoted phrases, `-word` and `or` still match exactly, through PostgreSQL's word
   index. Heading and text are ranked as one field. The upgrade (`0006_chunk_bm25`) builds the index
   once; the database must be started from the new image first.
+
+### Fixed
+
+- A web page that starts with blank lines is read as HTML, not plain text.
+- The library asks for a card's thumbnail only once the document is ready.
+- Search's type filters use the library's names (PDF, not Pdf).
+- The demo replaces token files left by an earlier demo.
+- The test wave's benchmark step migrates and seeds its database, settles it as a running one
+  would be (vacuum, the vector index built for its rows) and finds the backend's modules.
+
+### Known limits
+
+Measured at two million passages on a 2014 Xeon under shared load: a whole search takes p95
+640 ms against the 300 ms target (word search alone about 150 ms; vector search about 430 ms), and
+storing a file runs at 130 MB/s against 400 MB/s (software SHA-256 on a CPU without SHA
+instructions). Embeddings run on the CPU. Images are built for amd64 only.
+
+[Unreleased]: https://github.com/davidamacey/OpenPapers/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/davidamacey/OpenPapers/releases/tag/v0.1.0
