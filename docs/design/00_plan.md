@@ -467,15 +467,22 @@ chunk.
 
 ### 12.2 Candidates (repository `repos/search.py`, each query with a plan test)
 
-- **Q-lex:** BM25 top k from `ix_chunk_bm25` (pg_textsearch): `WHERE (heading || ' ' || text) @@
-  websearch_to_tsquery('english', :q)` (quoted phrases, `or` and `-word` work, as before) `ORDER BY (heading || ' ' ||
-  text) <@> to_bm25query(:q, 'ix_chunk_bm25')`, joined `chunk → document (current_blob_id = chunk.blob_id, deleted_at
-  IS NULL) → doc_reader (person_id = :me)`, filters (tag, kind, owner, date, document), `LIMIT 200` (+100 rows so
-  score ties at the cut are ordered by id). Heading and text are one BM25 field (no field weights in BM25; the
-  heading's former weight A is gone). The joins filter after the ranked scan; the index doubles its batch until the
-  limit is filled, so a person who reads 1 % of the documents still gets 200 rows, bounded by the matches and the
-  2 s statement limit. Run with `plan_cache_mode=force_custom_plan` (pg_textsearch resolves its index and pushes
-  the word filter into the ranked scan only for constant queries) and `default_text_search_config=english`.
+- **Q-lex (plain words):** BM25 top k from `ix_chunk_bm25` (pg_textsearch) alone, in a subquery with its own limit:
+  `ORDER BY (heading || ' ' || text) <@> to_bm25query(:q, 'ix_chunk_bm25') LIMIT :reach` (reach 2 000, then 16 000,
+  then 128 000 while fewer than 200 rows are readable and the last widening found more), then joined `→ document
+  (current_blob_id = blob_id, deleted_at IS NULL) → doc_reader (person_id = :me)`, filters (tag, kind, owner, date,
+  document), ordered by (score, chunk id, document id), `LIMIT 200`. Measured at 2 M chunks (2026-12-24): p95 152 ms
+  for one word, 142 ms for two, from up to 20 s with PostgreSQL FTS. What did not work, measured: the word filter
+  `@@` inside the ranked scan parses each chunk's text again (0.4 s for 2 000 chunks); the joins in the same query
+  let the planner start from the readable documents (55 s for two words); a CTE instead of the subquery makes
+  PostgreSQL compute the score again per chunk instead of taking the index's (0.4 s against 9 ms). Plain words
+  match any of the words, those with all of them ranked first. Heading and text are one BM25 field (no field
+  weights in BM25; the heading's former weight A is gone). Run with `plan_cache_mode=force_custom_plan` and
+  `default_text_search_config=english`.
+- **Q-lex-exact (web search operators: a quoted phrase, `-word`, `or`):** the matches of `search @@
+  websearch_to_tsquery('english', :q)` from `ix_chunk_search` (GIN) in a MATERIALIZED CTE, joined to the readable
+  documents, the newest 10 000 ranked by `ts_rank_cd`, `LIMIT 200`, with `work_mem` 64 MB so the bitmap stays exact.
+  77 ms median for a phrase at 2 M chunks.
 - **Q-vec:** query vector (cached in Redis 1 h by hash), `ORDER BY embedding <=> :v LIMIT 200`, same joins and filters;
   VectorChord prefilter and probes per its 1.5 docs (as OpenSuite's lane read them).
 - Statement timeout 2 s.

@@ -38,6 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - Behind the gate, the web joins the gate's own network for OpenPapers, `gate_openpapers`.
 - CI checks the search query plans on 250,000 chunks; the full test round keeps two million.
 - Word search ranks by BM25 with pg_textsearch 1.6.1 (in the `openpapers-postgres` image, preloaded
-  next to VectorChord): a common word no longer reads every chunk it is in. Heading and text are
-  ranked as one field. The upgrade (`0006_chunk_bm25`) builds the index once; the database must be
-  started from the new image first.
+  next to VectorChord): a common word no longer reads every chunk it is in (p95 about 150 ms at two
+  million chunks, from up to 20 s). Plain words return the passages with any of them, those with all
+  of them first; quoted phrases, `-word` and `or` still match exactly, through PostgreSQL's word
+  index. Heading and text are ranked as one field. The upgrade (`0006_chunk_bm25`) builds the index
+  once; the database must be started from the new image first.

@@ -9,6 +9,7 @@ The tables are those of plan section 9, named here with only the columns these q
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -56,10 +57,24 @@ from .documents import ListFilter, library_filters, may_leave, tagged_sensitive
 # Control characters around a match in a headline; they are turned into ranges, never sent.
 MARK_START, MARK_STOP = "\x02", "\x03"
 _HEADLINE = f'StartSel="{MARK_START}", StopSel="{MARK_STOP}", MaxWords=35, MinWords=15'
-# Rows of the ranked scan kept beyond the limit, so that rows tied in score at the cut are all
-# there to be ordered by id: the BM25 index orders by score alone. Ties wider than this (one text in
-# more chunks than this) may cut differently from one run to the next.
-TIE_ROOM = 100
+# How many of the best-scored chunks the BM25 index is asked for before the permission join: first
+# REACH_START, then REACH_GROWTH times more while fewer than the limit are readable and the last
+# widening found more, up to REACH_MAX. Asked through the joins instead, the planner guessed two
+# words' matches at a few dozen and read every chunk of the readable documents (55 s at 2 M chunks).
+REACH_START = 2_000
+REACH_GROWTH = 8
+REACH_MAX = 128_000
+# Web search's operators: a quoted phrase, a word left out, ``or``. Plain words are ranked by BM25
+# alone, the chunks with all of them first. Operators need the words' own match, which BM25 cannot
+# give: each chunk's check costs about 0.2 ms, so those queries take the word index instead.
+_OPERATORS = re.compile(r'["\-]|\bor\b', re.IGNORECASE)
+# Matches of an operator query that are ranked: the newest. Ranking reads every match's tsvector,
+# so a common word is bounded; the value measured in OpenSuite's index reader.
+RANK_WINDOW = 10_000
+# At PostgreSQL's 4 MB default the bitmap of a common word's matches goes lossy and every row of a
+# lossy page is checked again: 2.3 s for 130 000 matches at 2 M chunks, 0.6 s at 64 MB
+# (https://www.postgresql.org/docs/18/runtime-config-resource.html).
+EXACT_SETTINGS = {"work_mem": "64MB"}
 # Settings of the lexical transaction. pg_textsearch resolves its index and pushes the word filter
 # into the ranked scan only for constant queries: a prepared statement's generic plan keeps the
 # words as a parameter and falls back to filtering and sorting every match, so every execution is
@@ -200,16 +215,31 @@ def _bm25_text() -> ColumnElement[str]:
     return Chunk.heading.concat(literal_column("' '", Text)).concat(Chunk.text)
 
 
-def lexical_statement(reading: Reading, q: str, limit: int) -> Query:
-    """Q-lex: ``ix_chunk_bm25`` (pg_textsearch BM25), ``ix_document_current_blob_id``,
-    ``pk_doc_reader``.
+def next_reach(found: int, limit: int, reach: int, before: int) -> int | None:
+    """How many chunks to ask the index for next, or None when the rows ``found`` are final.
 
-    The chunks that match the words (``@@``, as web search reads them) come from the BM25 index
-    best first, and the joins to the documents the person may read filter them as they come. The
-    index scores in batches and doubles the batch while rows are asked for, so a person who reads
-    few of the documents still gets ``limit`` rows; at worst every match is scored once more per
-    doubling (pg_textsearch README, "Pre-filtering and Post-filtering"). Run with
-    ``LEXICAL_SETTINGS``.
+    ``before`` is what the reach before this one found: no more after widening means the index
+    has nothing more the person may read.
+    """
+    if found >= limit or found <= before or reach >= REACH_MAX:
+        return None
+    return min(reach * REACH_GROWTH, REACH_MAX)
+
+
+def has_operators(q: str) -> bool:
+    """Whether the words use web search's operators, which BM25's ranking does not express."""
+    return bool(_OPERATORS.search(q))
+
+
+def lexical_statement(reading: Reading, q: str, limit: int, *, reach: int = REACH_START) -> Query:
+    """Q-lex: ``ix_chunk_bm25`` (pg_textsearch BM25), then ``pk_blob``,
+    ``ix_document_current_blob_id`` and ``pk_doc_reader``. For plain words.
+
+    The ``reach`` best-scored chunks come from the BM25 index alone, in a subquery with its own
+    limit that the planner does not join into, so that the ordered scan serves them and the score
+    is the index's own (pg_textsearch README, "Top-k queries"). In a CTE the score was computed
+    again for every chunk, parsing its text: 0.4 s for 2 000 chunks against 9 ms. The documents
+    the person may read filter them after. Run with ``LEXICAL_SETTINGS``.
     """
     body = _bm25_text()
     # The index by name, as SQL text: a bound name would leave the query unresolved at planning.
@@ -217,24 +247,27 @@ def lexical_statement(reading: Reading, q: str, limit: int) -> Query:
     score = body.op("<@>", precedence=_BM25_PRECEDENCE, return_type=Float)(
         func.to_bm25query(q, index)
     )
-    clauses = _document_clauses(reading)
+    scoring = select(Chunk.id.label("id"), Chunk.blob_id, score.label("score"))
     if reading.for_ask:
-        clauses.append(Chunk.kind != "title")
-    ranked = _readable(
-        select(
-            Chunk.id.label("id"), Document.id.label("document_id"), score.label("score")
-        ).select_from(Chunk),
-        reading.person_id,
-    )
+        scoring = scoring.where(Chunk.kind != "title")
     # Ordered by the score alone, so the index gives the order and the limit stops the scan.
+    top = scoring.order_by(score).limit(reach).subquery("top")
     best = (
-        ranked.where(body.bool_op("@@", precedence=_BM25_PRECEDENCE)(_words(q)), *clauses)
-        .order_by(score)
-        .limit(limit + TIE_ROOM)
+        select(top.c.id, Document.id.label("document_id"), top.c.score)
+        .select_from(top)
+        .join(
+            Document,
+            and_(Document.current_blob_id == top.c.blob_id, Document.deleted_at.is_(None)),
+        )
+        .join(DocReader, _reader(reading.person_id))
+        .join(Blob, Blob.id == Document.current_blob_id)
+        .where(*_document_clauses(reading))
+        # BM25 scores are negative, the best lowest; ties by id, so the order is the same each time.
+        .order_by(top.c.score, top.c.id, Document.id)
+        .limit(limit)
         .subquery("best")
     )
     # Joined to doc_reader again: no statement that describes a document stands without it.
-    # BM25 scores are negative, the best lowest.
     return (
         _candidate_columns()
         .select_from(best)
@@ -244,7 +277,53 @@ def lexical_statement(reading: Reading, q: str, limit: int) -> Query:
         .join(Blob, Blob.id == Document.current_blob_id)
         .join(Person, Person.id == Document.owner_id)
         .order_by(best.c.score, best.c.id, best.c.document_id)
+    )
+
+
+def exact_statement(reading: Reading, q: str, limit: int, *, window: int = RANK_WINDOW) -> Query:
+    """Q-lex-exact: ``ix_chunk_search`` (GIN), ``pk_doc_reader``, ``ix_document_current_blob_id``.
+    For words with web search's operators (phrases, ``-word``, ``or``).
+
+    The matches are a MATERIALIZED CTE, a fence the planner does not look through. Without it, for
+    the newest matches of a common word it walked ``pk_chunk`` backward and tested most of the
+    table, or read every chunk of the readable documents: 8 to 11 s at 2 M chunks. Run with
+    ``EXACT_SETTINGS``.
+    """
+    found = select(Chunk.id, Chunk.blob_id).where(Chunk.search.bool_op("@@")(_words(q)))
+    if reading.for_ask:
+        found = found.where(Chunk.kind != "title")
+    matched = found.cte("matched").prefix_with("MATERIALIZED")
+    readable = (
+        select(matched.c.id, Document.id.label("document_id"))
+        .select_from(matched)
+        .join(
+            Document,
+            and_(Document.current_blob_id == matched.c.blob_id, Document.deleted_at.is_(None)),
+        )
+        .join(DocReader, _reader(reading.person_id))
+        .join(Blob, Blob.id == Document.current_blob_id)
+        .where(*_document_clauses(reading))
+    )
+    newest = readable.order_by(matched.c.id.desc()).limit(window).subquery("newest")
+    rank = func.ts_rank_cd(Chunk.search, _words(q), 32).label("rank")
+    best = (
+        select(newest.c.id, newest.c.document_id, rank)
+        .select_from(newest)
+        .join(Chunk, Chunk.id == newest.c.id)
+        .order_by(rank.desc(), newest.c.id, newest.c.document_id)
         .limit(limit)
+        .subquery("best")
+    )
+    # Joined to doc_reader again: no statement that describes a document stands without it.
+    return (
+        _candidate_columns()
+        .select_from(best)
+        .join(Chunk, Chunk.id == best.c.id)
+        .join(Document, Document.id == best.c.document_id)
+        .join(DocReader, _reader(reading.person_id))
+        .join(Blob, Blob.id == Document.current_blob_id)
+        .join(Person, Person.id == Document.owner_id)
+        .order_by(best.c.rank.desc(), best.c.id, best.c.document_id)
     )
 
 
@@ -349,8 +428,19 @@ class SqlSearchRepo:
 
     async def lexical(self, reading: Reading, q: str, limit: int) -> list[Candidate]:
         """Full-text matches, best first."""
-        statement = lexical_statement(replace(reading, outward=self._outward), q, limit)
-        return [_candidate(row) for row in await self._rows(statement, settings=LEXICAL_SETTINGS)]
+        reading = replace(reading, outward=self._outward)
+        if has_operators(q):
+            statement = exact_statement(reading, q, limit)
+            return [_candidate(r) for r in await self._rows(statement, settings=EXACT_SETTINGS)]
+        reach: int | None = REACH_START
+        rows: Sequence[Row[Any]] = []
+        # Before the first reach nothing was found, not even none.
+        before = -1
+        while reach is not None:
+            statement = lexical_statement(reading, q, limit, reach=reach)
+            rows = await self._rows(statement, settings=LEXICAL_SETTINGS)
+            reach, before = next_reach(len(rows), limit, reach, before), len(rows)
+        return [_candidate(row) for row in rows]
 
     async def nearest(
         self, reading: Reading, vector: Sequence[float], model: str, limit: int

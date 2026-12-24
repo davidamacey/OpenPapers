@@ -118,6 +118,25 @@ def test_q_lex_reads_a_common_word_by_the_word_index(engine: Engine, for_ask: bo
 
 
 @pytest.mark.parametrize("for_ask", [False, True])
+def test_q_lex_exact_reads_the_word_index_for_operators(engine: Engine, for_ask: bool) -> None:
+    # A phrase or a word left out needs the words' own match, which BM25 does not give; read
+    # through the joins, the newest matches of a common word walked pk_chunk backward (8 to 11 s).
+    reading = search.Reading(_person(engine), SearchFilters(), for_ask)
+    statement = search.exact_statement(reading, '"word17 word23" -word99', 200)
+
+    nodes = explain(engine, statement, search.EXACT_SETTINGS)
+    scanned, used = _reads(nodes)
+
+    assert not scanned
+    assert "ix_chunk_search" in used
+    assert not [
+        n
+        for n in nodes
+        if n.get("Relation Name") == "chunk" and n.get("Scan Direction") == "Backward"
+    ]
+
+
+@pytest.mark.parametrize("for_ask", [False, True])
 def test_q_vec_reads_the_vector_index(engine: Engine, for_ask: bool) -> None:
     reading = search.Reading(_person(engine), SearchFilters(), for_ask)
     statement = search.nearest_statement(reading, [0.1] * EMBEDDING_DIM, MODEL, 200)
@@ -157,6 +176,7 @@ def test_a_person_never_gets_a_chunk_outside_doc_reader(engine: Engine) -> None:
         reading = search.Reading(person, SearchFilters())
         for statement, settings in (
             (search.lexical_statement(reading, "word17", 200), search.LEXICAL_SETTINGS),
+            (search.exact_statement(reading, "word17 -word99", 200), search.EXACT_SETTINGS),
             (
                 search.nearest_statement(reading, [0.1] * EMBEDDING_DIM, MODEL, 200),
                 search.NEAREST_SETTINGS,
@@ -171,8 +191,8 @@ def test_a_person_never_gets_a_chunk_outside_doc_reader(engine: Engine) -> None:
 def test_q_lex_fills_its_limit_when_the_person_reads_a_part_of_the_documents(
     engine: Engine,
 ) -> None:
-    # The joins to doc_reader filter after the ranked scan; the index's batch grows until the
-    # limit is filled. The first person reads about a third of the documents.
+    # The joins to doc_reader filter the index's best REACH_START chunks; the first person reads
+    # about a third of the documents, so the first reach is enough.
     with engine.connect() as connection:
         connection.execute(search.set_local(search.LEXICAL_SETTINGS))
         reading = search.Reading(_person(engine), SearchFilters())
