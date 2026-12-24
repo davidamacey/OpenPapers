@@ -83,6 +83,11 @@ SEARCH_EXPRESSION = (
     "setweight(to_tsvector('english', coalesce(heading, '')), 'A')"
     " || setweight(to_tsvector('english', text), 'B')"
 )
+# What the BM25 index of Q-lex holds and what its queries repeat: heading and text as one field
+# (pg_textsearch's multi-column pattern; BM25 has no field weights). Written as PostgreSQL prints
+# it back, so the models compare equal to the migration.
+BM25_EXPRESSION = "(heading || ' ') || text"
+BM25_INDEX = "ix_chunk_bm25"
 # The date a document sorts by under ``sort=date``; undated ones come last.
 DATE_SORT_EXPRESSION = "coalesce(doc_date, '0001-01-01')"
 
@@ -397,6 +402,12 @@ class Chunk(Base):
         _one_of("kind", CHUNK_KINDS, "kind"),
         UniqueConstraint("blob_id", "recipe", "ordinal"),
         Index("ix_chunk_search", "search", postgresql_using="gin"),
+        Index(
+            BM25_INDEX,
+            text(BM25_EXPRESSION),
+            postgresql_using="bm25",
+            postgresql_with={"text_config": "english"},
+        ),
         Index("ix_chunk_needs_embedding", "id", postgresql_where=text("needs_embedding")),
     )
 
