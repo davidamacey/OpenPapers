@@ -6,7 +6,7 @@ sidebar_position: 2
 
 This page is generated from `contracts/openapi.json` by `scripts/docs_reference.py`. Do not edit it.
 
-Every route of the API, version 0.1.0. The wire format is in
+Every route of the API, version 0.1.1. The wire format is in
 `contracts/openapi.json`. The browser only talks to the web server, which passes calls
 on.
 Who may call a route is described on the [security page](../architecture/security.md).

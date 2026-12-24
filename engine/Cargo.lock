@@ -945,7 +945,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "papers_cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "image",
@@ -969,7 +969,7 @@ dependencies = [
 
 [[package]]
 name = "papers_core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "schemars",
@@ -980,7 +980,7 @@ dependencies = [
 
 [[package]]
 name = "papers_image"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "fast_image_resize",
  "image",
@@ -993,7 +993,7 @@ dependencies = [
 
 [[package]]
 name = "papers_mail"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "mail-parser",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "papers_pdf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "papers_core",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "papers_scan"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ignore",
  "papers_core",
@@ -1031,7 +1031,7 @@ dependencies = [
 
 [[package]]
 name = "papers_sheet"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "calamine",
  "papers_core",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "papers_sniff"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cfb 0.14.0",
  "file-format",
@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "papers_store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "papers_core",
  "sha2",

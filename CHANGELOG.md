@@ -5,10 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
+The first images on Docker Hub (`davidamacey/openpapers-api`, `-web`, `-postgres`, `-gotenberg`).
+
 ### Fixed
 
 - OCR through OpenProcessor reaches it on its own port (8000) inside the Docker network by default; 4603
   is only its host port.
+- A new install works without Hearth: the install guide creates the Docker network the stack joins,
+  and the host folders default to `./store`, `./backups` and `./models` in the checkout.
+
+### Added
+
+- The documentation site, published to GitHub Pages, with the landing page of the other Open* sites.
 
 ## [0.1.0] - 2026-12-24
 
@@ -70,5 +80,6 @@ Measured at two million passages on a 2014 Xeon under shared load: a whole searc
 storing a file runs at 130 MB/s against 400 MB/s (software SHA-256 on a CPU without SHA
 instructions). Embeddings run on the CPU. Images are built for amd64 only.
 
-[Unreleased]: https://github.com/davidamacey/OpenPapers/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/davidamacey/OpenPapers/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/davidamacey/OpenPapers/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/davidamacey/OpenPapers/releases/tag/v0.1.0

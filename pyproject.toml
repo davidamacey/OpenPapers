@@ -1,7 +1,7 @@
 # Tool configuration copied from OpenSuite's pyproject.toml (commit b724b6f).
 [project]
 name = "openpapers"
-version = "0.1.0"
+version = "0.1.1"
 description = "A home server's family documents: store, view, share, search and ask"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
