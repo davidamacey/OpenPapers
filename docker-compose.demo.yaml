@@ -1,0 +1,20 @@
+# A demo stack to look at OpenPapers with the public GovDocs1 sample (scripts/demo.sh), over
+# docker-compose.yaml (Hearth's Docling and Tika): its own project, data, store and secrets, so the
+# household's install is not touched. Web on port 5878 (loopback unless OPENPAPERS_DEMO_LISTEN says
+# otherwise), API on 127.0.0.1:5879.
+name: openpapers-demo
+
+services:
+  api:
+    ports: !override ["127.0.0.1:5879:8000"]
+  web:
+    # To open it from other computers: OPENPAPERS_DEMO_LISTEN=0.0.0.0 and OPENPAPERS_DEMO_HOST=<the
+    # server's LAN address>. ORIGIN is the address the browser opens; signing in is refused from any
+    # other.
+    ports: !override ["${OPENPAPERS_DEMO_LISTEN:-127.0.0.1}:5878:3000"]
+    environment:
+      ORIGIN: http://${OPENPAPERS_DEMO_HOST:-127.0.0.1}:5878
+
+volumes:
+  openpapers_pgdata:
+    name: openpapers_demo_pgdata

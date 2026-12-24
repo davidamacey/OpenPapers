@@ -1,7 +1,15 @@
 # The api image's build context is the repository root: nothing goes in unless named here.
 *
+!ATTRIBUTION.md
+!LICENSE
+!NOTICE
 !backend/requirements.txt
 !backend/alembic.ini
 !backend/openpapers/
+!engine/
+!scripts/fetch_pdfium.sh
+!scripts/add_person.py
+!scripts/make_service_token.py
+engine/target/
 **/__pycache__
 **/*.pyc

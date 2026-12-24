@@ -53,7 +53,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask */
+        /**
+         * Ask
+         * @description The answer as server-sent events: citations, delta, cite, done or error.
+         */
         post: operations["ask"];
         delete?: never;
         options?: never;
@@ -68,7 +71,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List documents */
+        /**
+         * List Documents
+         * @description What the person may read, newest first.
+         */
         get: operations["list_documents"];
         put?: never;
         post?: never;
@@ -85,16 +91,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get document */
+        /**
+         * Get Document
+         * @description One document.
+         */
         get: operations["get_document"];
         put?: never;
         post?: never;
-        /** Delete document */
+        /**
+         * Delete Document
+         * @description Move a document to the trash.
+         */
         delete: operations["delete_document"];
         options?: never;
         head?: never;
-        /** Change document */
+        /**
+         * Change Document
+         * @description Change the title, date, visibility or sensitive mark.
+         */
         patch: operations["change_document"];
+        trace?: never;
+    };
+    "/v1/documents/{document_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Activity
+         * @description Who did what to the document; for who manages it.
+         */
+        get: operations["list_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/documents/{document_id}/email": {
@@ -104,7 +139,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get email */
+        /**
+         * Get Email
+         * @description An e-mail's headers, sanitised body and attachments.
+         */
         get: operations["get_email"];
         put?: never;
         post?: never;
@@ -121,7 +159,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Document events */
+        /**
+         * Document Events
+         * @description The processing stages as they change, as server-sent ``state`` events.
+         */
         get: operations["document_events"];
         put?: never;
         post?: never;
@@ -138,7 +179,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get file */
+        /**
+         * Get File
+         * @description The original or the view PDF, with Range.
+         */
         get: operations["get_file"];
         put?: never;
         post?: never;
@@ -157,7 +201,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create link */
+        /**
+         * Create Link
+         * @description A new share link; its token is shown once.
+         */
         post: operations["create_link"];
         delete?: never;
         options?: never;
@@ -172,7 +219,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List pages */
+        /**
+         * List Pages
+         * @description Page sizes, text source and OCR state.
+         */
         get: operations["list_pages"];
         put?: never;
         post?: never;
@@ -189,7 +239,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get page image */
+        /**
+         * Get Page Image
+         * @description One page as a JPEG.
+         */
         get: operations["get_page_image"];
         put?: never;
         post?: never;
@@ -208,7 +261,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reprocess document */
+        /**
+         * Reprocess Document
+         * @description Run the processing again.
+         */
         post: operations["reprocess_document"];
         delete?: never;
         options?: never;
@@ -225,7 +281,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore document */
+        /**
+         * Restore Document
+         * @description Take a document out of the trash.
+         */
         post: operations["restore_document"];
         delete?: never;
         options?: never;
@@ -240,13 +299,86 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List shares */
+        /**
+         * List Shares
+         * @description Who the document is shared with.
+         */
         get: operations["list_shares"];
         put?: never;
-        /** Add share */
+        /**
+         * Add Share
+         * @description Share with a person or a team.
+         */
         post: operations["add_share"];
-        /** Remove share */
+        /**
+         * Remove Share
+         * @description Take back the share of one person or team.
+         */
         delete: operations["remove_share"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{document_id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sheet
+         * @description A spreadsheet's cells, sheet by sheet, within the viewer's bounds.
+         */
+        get: operations["get_sheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{document_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Document Tags
+         * @description A document's tags.
+         */
+        get: operations["list_document_tags"];
+        /**
+         * Set Document Tags
+         * @description Replace a document's tags.
+         */
+        put: operations["set_document_tags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{document_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Page Text
+         * @description The words of at most 3 pages, at most 12,000 characters.
+         */
+        get: operations["get_page_text"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -259,11 +391,121 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List versions */
+        /**
+         * List Versions
+         * @description The contents the document has held.
+         */
         get: operations["list_versions"];
         put?: never;
-        /** Add version */
+        /**
+         * Add Version
+         * @description A new content for the document.
+         */
         post: operations["add_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Duplicates
+         * @description Pairs of which the person reads both documents.
+         */
+        get: operations["list_duplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duplicates/{pair_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Duplicate
+         * @description Keep both.
+         */
+        post: operations["dismiss_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duplicates/{pair_id}/make-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Version
+         * @description Make the newer document a version of the older one.
+         */
+        post: operations["make_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/household-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Household Settings
+         * @description What the household has set.
+         */
+        get: operations["read_household_settings"];
+        /**
+         * Change Household Settings
+         * @description Set whether the purge of the trash deletes originals. Admins only.
+         */
+        put: operations["change_household_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Library Years
+         * @description The years that hold documents the person may read.
+         */
+        get: operations["list_library_years"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -277,7 +519,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List links */
+        /**
+         * List Links
+         * @description The links the person made, newest first.
+         */
         get: operations["list_links"];
         put?: never;
         post?: never;
@@ -297,7 +542,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Revoke link */
+        /**
+         * Revoke Link
+         * @description End a link.
+         */
         delete: operations["revoke_link"];
         options?: never;
         head?: never;
@@ -311,7 +559,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /**
+         * Me
+         * @description The signed-in person.
+         */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -328,7 +579,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get linked document */
+        /**
+         * Get Linked Document
+         * @description The document behind an opened link.
+         */
         get: operations["get_linked_document"];
         put?: never;
         post?: never;
@@ -345,7 +599,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get linked file */
+        /**
+         * Get Linked File
+         * @description The file, when the link allows a download; with Range.
+         */
         get: operations["get_linked_file"];
         put?: never;
         post?: never;
@@ -364,7 +621,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open link */
+        /**
+         * Open Link
+         * @description Open a link, with its passphrase when it has one. Limited per client.
+         */
         post: operations["open_link"];
         delete?: never;
         options?: never;
@@ -379,7 +639,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get linked page image */
+        /**
+         * Get Linked Page Image
+         * @description One page as a JPEG.
+         */
         get: operations["get_linked_page_image"];
         put?: never;
         post?: never;
@@ -396,7 +659,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search */
+        /**
+         * Search
+         * @description Pages that match, best first.
+         */
         get: operations["search"];
         put?: never;
         post?: never;
@@ -413,7 +679,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whoami */
+        /**
+         * Whoami
+         * @description The program, its scopes and whom it may act for.
+         */
         get: operations["whoami"];
         put?: never;
         post?: never;
@@ -432,9 +701,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in */
+        /**
+         * Sign In
+         * @description Exchange a name and password for a session token.
+         */
         post: operations["sign_in"];
-        /** Sign out */
+        /**
+         * Sign Out
+         * @description End the session.
+         */
         delete: operations["sign_out"];
         options?: never;
         head?: never;
@@ -450,7 +725,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in from gate */
+        /**
+         * Sign In From Gate
+         * @description Exchange what the gate says about a visitor for a session token.
+         */
         post: operations["sign_in_from_gate"];
         delete?: never;
         options?: never;
@@ -465,10 +743,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List sources */
+        /**
+         * List Sources
+         * @description Every folder and mailbox.
+         */
         get: operations["list_sources"];
         put?: never;
-        /** Add source */
+        /**
+         * Add Source
+         * @description Add a folder below the mounted places.
+         */
         post: operations["add_source"];
         delete?: never;
         options?: never;
@@ -489,7 +773,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change source */
+        /**
+         * Change Source
+         * @description Switch a source on or off, or change the visibility of what it brings.
+         */
         patch: operations["change_source"];
         trace?: never;
     };
@@ -502,7 +789,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Scan source */
+        /**
+         * Scan Source
+         * @description Ask the worker to scan or poll now.
+         */
         post: operations["scan_source"];
         delete?: never;
         options?: never;
@@ -517,7 +807,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Pipeline status */
+        /**
+         * Pipeline Status
+         * @description What the pipeline is doing: counts and error codes.
+         */
         get: operations["pipeline_status"];
         put?: never;
         post?: never;
@@ -534,7 +827,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List suite assets */
+        /**
+         * List Suite Assets
+         * @description The household's documents, oldest change first.
+         */
         get: operations["list_suite_assets"];
         put?: never;
         post?: never;
@@ -551,7 +847,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get suite asset */
+        /**
+         * Get Suite Asset
+         * @description One document with its passages.
+         */
         get: operations["get_suite_asset"];
         put?: never;
         post?: never;
@@ -568,7 +867,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get suite thumbnail */
+        /**
+         * Get Suite Thumbnail
+         * @description The first page as a small JPEG.
+         */
         get: operations["get_suite_thumbnail"];
         put?: never;
         post?: never;
@@ -585,7 +887,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List suite deleted */
+        /**
+         * List Suite Deleted
+         * @description Documents to forget, oldest change first.
+         */
         get: operations["list_suite_deleted"];
         put?: never;
         post?: never;
@@ -602,10 +907,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List tag rules */
+        /**
+         * List Tag Rules
+         * @description Every rule.
+         */
         get: operations["list_tag_rules"];
         put?: never;
-        /** Add tag rule */
+        /**
+         * Add Tag Rule
+         * @description Make a rule (admins).
+         */
         post: operations["add_tag_rule"];
         delete?: never;
         options?: never;
@@ -623,11 +934,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete tag rule */
+        /**
+         * Delete Tag Rule
+         * @description Remove a rule (admins).
+         */
         delete: operations["delete_tag_rule"];
         options?: never;
         head?: never;
-        /** Change tag rule */
+        /**
+         * Change Tag Rule
+         * @description Change a rule (admins).
+         */
         patch: operations["change_tag_rule"];
         trace?: never;
     };
@@ -638,10 +955,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List tags */
+        /**
+         * List Tags
+         * @description Every tag.
+         */
         get: operations["list_tags"];
         put?: never;
-        /** Add tag */
+        /**
+         * Add Tag
+         * @description Make a tag.
+         */
         post: operations["add_tag"];
         delete?: never;
         options?: never;
@@ -659,11 +982,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete tag */
+        /**
+         * Delete Tag
+         * @description Remove a tag from everything (admins).
+         */
         delete: operations["delete_tag"];
         options?: never;
         head?: never;
-        /** Change tag */
+        /**
+         * Change Tag
+         * @description Rename or recolour a tag (admins).
+         */
         patch: operations["change_tag"];
         trace?: never;
     };
@@ -676,7 +1005,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload */
+        /**
+         * Upload
+         * @description Add one file; ``keep_both`` adds bytes the person already holds, ``tag`` tags it.
+         */
         post: operations["upload"];
         delete?: never;
         options?: never;
@@ -689,17 +1021,563 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * Activity
+         * @description One thing that was done to the document.
+         */
+        Activity: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "view" | "download" | "share" | "unshare" | "link_create" | "link_open" | "link_revoke" | "delete" | "restore" | "ask_cited";
+            actor: components["schemas"]["PersonRef"] | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Refused */
+            refused: boolean;
+            /** Via Link */
+            via_link: boolean;
+            /** Visibility */
+            visibility: ("private" | "family" | "household") | null;
+        };
+        /**
+         * ActivityList
+         * @description What was done to the document, newest first.
+         */
+        ActivityList: {
+            /** Items */
+            items: components["schemas"]["Activity"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * AskIn
+         * @description A question, and what to look in.
+         */
+        AskIn: {
+            filters?: components["schemas"]["SearchFilters"];
+            /** Q */
+            q: string;
+        };
+        /**
+         * Attachment
+         * @description An attached file: a document of its own.
+         */
+        Attachment: {
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mime */
+            mime: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /**
+         * CitationsEvent
+         * @description The passages offered, before the answer starts.
+         */
+        CitationsEvent: {
+            /** Citations */
+            citations: components["schemas"]["Offered"][];
+        };
+        /**
+         * CiteEvent
+         * @description The answer cites passage ``n``: the regions on one page of its document.
+         */
+        CiteEvent: {
+            /** Boxes */
+            boxes: [
+                number,
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Document
+             * Format: uuid
+             */
+            document: string;
+            /** N */
+            n: number;
+            /** Page */
+            page: number;
+        };
+        /**
+         * DeletedPage
+         * @description Removals, oldest change first.
+         */
+        DeletedPage: {
+            /** Items */
+            items: components["schemas"]["DeletedRef"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * DeletedRef
+         * @description A document to forget: deleted, trashed, marked sensitive or no longer the household's.
+         */
+        DeletedRef: {
+            /**
+             * External Id
+             * Format: uuid
+             */
+            external_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * DeltaEvent
+         * @description More of the answer's text.
+         */
+        DeltaEvent: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * Document
+         * @description One document with everything its page shows.
+         */
+        Document: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Manage */
+            can_manage: boolean;
+            /** Doc Date */
+            doc_date: string | null;
+            /** Filename */
+            filename: string;
+            /** Has Sheet */
+            has_sheet: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image" | "office" | "email" | "text" | "other";
+            /** Mime */
+            mime: string;
+            /** Mine */
+            mine: boolean;
+            owner: components["schemas"]["PersonRef"];
+            /** Page Count */
+            page_count: number | null;
+            /** Revision */
+            revision: number;
+            /** Sensitive */
+            sensitive: boolean;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "processing" | "ready" | "failed";
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "family" | "household";
+        };
+        /**
+         * DocumentCard
+         * @description One document in the library.
+         */
+        DocumentCard: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Doc Date */
+            doc_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image" | "office" | "email" | "text" | "other";
+            /** Mine */
+            mine: boolean;
+            owner: components["schemas"]["PersonRef"];
+            /** Page Count */
+            page_count: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "processing" | "ready" | "failed";
+            /** Title */
+            title: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "family" | "household";
+        };
+        /**
+         * DocumentChange
+         * @description What may be changed; a field left out stays. ``doc_date: null`` removes the date.
+         */
+        DocumentChange: {
+            /** Doc Date */
+            doc_date?: string | null;
+            /** Sensitive */
+            sensitive?: boolean | null;
+            /** Title */
+            title?: string | null;
+            /** Visibility */
+            visibility?: ("private" | "family" | "household") | null;
+        };
+        /**
+         * DocumentEvent
+         * @description The data of one server-sent ``state`` event.
+         */
+        DocumentEvent: {
+            /** Stages */
+            stages: components["schemas"]["StageInfo"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "processing" | "ready" | "failed";
+        };
+        /**
+         * DocumentList
+         * @description A page of the library.
+         */
+        DocumentList: {
+            /** Items */
+            items: components["schemas"]["DocumentCard"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * DocumentRef
+         * @description The document a hit or a citation is in.
+         */
+        DocumentRef: {
+            /** Doc Date */
+            doc_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image" | "office" | "email" | "text" | "other";
+            owner: components["schemas"]["PersonRef"];
+            /** Title */
+            title: string;
+        };
+        /**
+         * DocumentTagsIn
+         * @description The tags a document is to have, instead of those it has.
+         */
+        DocumentTagsIn: {
+            /** Tag Ids */
+            tag_ids: string[];
+        };
+        /**
+         * DoneEvent
+         * @description The answer is complete.
+         */
+        DoneEvent: Record<string, never>;
+        /**
+         * Duplicate
+         * @description Two documents that look alike.
+         */
+        Duplicate: {
+            /** Can Resolve */
+            can_resolve: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "duplicate" | "version" | "related";
+            newer: components["schemas"]["PairSide"];
+            older: components["schemas"]["PairSide"];
+            /** Score */
+            score: number;
+        };
+        /**
+         * DuplicateBody
+         * @description This person already holds these bytes; ``keep_both`` uploads them again.
+         */
+        DuplicateBody: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "not_ready" | "bad_request" | "signin_required" | "signin_failed" | "rate_limited" | "not_found" | "forbidden" | "too_large" | "duplicate" | "busy" | "on_behalf_of_required" | "on_behalf_of_invalid" | "on_behalf_of_not_allowed" | "on_behalf_of_read_only";
+            document?: components["schemas"]["Document"] | null;
+            /** Message */
+            message: string;
+        };
+        /**
+         * DuplicateList
+         * @description A page of pairs, newest found first.
+         */
+        DuplicateList: {
+            /** Items */
+            items: components["schemas"]["Duplicate"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * Email
+         * @description An e-mail. ``body_html`` is sanitised; ``body_text`` is the same body without markup.
+         */
+        Email: {
+            /** Attachments */
+            attachments: components["schemas"]["Attachment"][];
+            /** Body Html */
+            body_html: string | null;
+            /** Body Text */
+            body_text: string;
+            /** Headers */
+            headers: components["schemas"]["Header"][];
+        };
+        /**
          * ErrorBody
          * @description What every refused request answers.
          */
         ErrorBody: {
             /**
              * Code
-             * @constant
+             * @enum {string}
              */
-            code: "not_ready";
+            code: "not_ready" | "bad_request" | "signin_required" | "signin_failed" | "rate_limited" | "not_found" | "forbidden" | "too_large" | "duplicate" | "busy" | "on_behalf_of_required" | "on_behalf_of_invalid" | "on_behalf_of_not_allowed" | "on_behalf_of_read_only";
             /** Message */
             message: string;
+        };
+        /**
+         * ErrorEvent
+         * @description The stream ends without a complete answer.
+         */
+        ErrorEvent: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "llm_unavailable" | "ask_disabled" | "no_results" | "not_ready";
+        };
+        /**
+         * FacetValue
+         * @description One value and how many matching documents have it.
+         */
+        FacetValue: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * Facets
+         * @description Counts over the documents among the candidates.
+         */
+        Facets: {
+            /** Kind */
+            kind: components["schemas"]["FacetValue"][];
+            /** Owner */
+            owner: components["schemas"]["FacetValue"][];
+            /** Tag */
+            tag: components["schemas"]["FacetValue"][];
+            /** Year */
+            year: components["schemas"]["FacetValue"][];
+        };
+        /**
+         * Failure
+         * @description Failed runs of one stage with one code.
+         */
+        Failure: {
+            /** Count */
+            count: number;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "store" | "analyze" | "convert" | "ocr" | "layout" | "chunk" | "embed" | "classify";
+        };
+        /**
+         * FeedAsset
+         * @description One document with its passages.
+         */
+        FeedAsset: {
+            /** Captured At */
+            captured_at: string | null;
+            /** Content Sha256 */
+            content_sha256: string;
+            /**
+             * External Id
+             * Format: uuid
+             */
+            external_id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "document";
+            link: components["schemas"]["FeedLink"];
+            /** Title */
+            title: string;
+            /** Tracks */
+            tracks: components["schemas"]["FeedTrack"][];
+        };
+        /**
+         * FeedItem
+         * @description One passage, with where it is on its first page.
+         */
+        FeedItem: {
+            /** Label */
+            label: string | null;
+            /**
+             * Origin
+             * @constant
+             */
+            origin: "model";
+            /** Page */
+            page: number;
+            /** Region */
+            region: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Text */
+            text: string;
+        };
+        /**
+         * FeedLink
+         * @description Where the document opens in the app: ``?page=<n>&region=<x0,y0,x1,y1>`` shows a passage.
+         */
+        FeedLink: {
+            /** Page Path */
+            page_path: string;
+        };
+        /**
+         * FeedPage
+         * @description Documents, oldest change first.
+         */
+        FeedPage: {
+            /** Items */
+            items: components["schemas"]["FeedRef"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * FeedRef
+         * @description A document that is in the feed; ``fingerprint`` changes when it does.
+         */
+        FeedRef: {
+            /**
+             * External Id
+             * Format: uuid
+             */
+            external_id: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "document";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * FeedTrack
+         * @description The passages of one kind.
+         */
+        FeedTrack: {
+            /** Items */
+            items: components["schemas"]["FeedItem"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "table" | "ocr" | "email";
+            /** Model */
+            model: string;
+        };
+        /**
+         * GrantedPerson
+         * @description A person the program may act for.
+         */
+        GrantedPerson: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * GuestDocument
+         * @description The document behind a link.
+         */
+        GuestDocument: {
+            /** Allow Download */
+            allow_download: boolean;
+            pages: components["schemas"]["PageList"];
+            /** Title */
+            title: string;
+        };
+        /**
+         * Header
+         * @description One header line, ready to show.
+         */
+        Header: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
         };
         /**
          * Health
@@ -712,6 +1590,728 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * HouseholdSettings
+         * @description The household's settings, as read and as written.
+         */
+        HouseholdSettings: {
+            /**
+             * Purge Originals
+             * @description Whether the purge of the trash also deletes the stored original files.
+             */
+            purge_originals: boolean;
+        };
+        /**
+         * Link
+         * @description One link as its maker sees it.
+         */
+        Link: {
+            /** Allow Download */
+            allow_download: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Uses */
+            max_uses: number | null;
+            /** Passphrase */
+            passphrase: boolean;
+            /** Title */
+            title: string;
+            /** Uses */
+            uses: number;
+        };
+        /**
+         * LinkCreated
+         * @description A new link. The token is in this answer only: the server keeps its hash.
+         */
+        LinkCreated: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * LinkIn
+         * @description A new link. It always ends.
+         */
+        LinkIn: {
+            /**
+             * Allow Download
+             * @default false
+             */
+            allow_download: boolean;
+            /**
+             * Expires In Days
+             * @default 7
+             */
+            expires_in_days: number;
+            /** Max Uses */
+            max_uses?: number | null;
+            /** Passphrase */
+            passphrase?: string | null;
+        };
+        /**
+         * LinkList
+         * @description The links a person made, newest first.
+         */
+        LinkList: {
+            /** Items */
+            items: components["schemas"]["Link"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * LinkOpenIn
+         * @description What a guest types to open a link.
+         */
+        LinkOpenIn: {
+            /** Passphrase */
+            passphrase?: string | null;
+        };
+        /**
+         * LinkSession
+         * @description What the web keeps in the guest's cookie.
+         */
+        LinkSession: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * Me
+         * @description The signed-in person.
+         */
+        Me: {
+            /** Ask Enabled */
+            ask_enabled: boolean;
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "member" | "child";
+        };
+        /**
+         * Offered
+         * @description A passage that was given to the model, under its number.
+         */
+        Offered: {
+            /**
+             * Chunk
+             * Format: uuid
+             */
+            chunk: string;
+            document: components["schemas"]["DocumentRef"];
+            /** N */
+            n: number;
+            /** Page */
+            page: number;
+        };
+        /**
+         * PageInfo
+         * @description One page's size and text.
+         */
+        PageInfo: {
+            /** Height Pt */
+            height_pt: number;
+            /**
+             * Ocr State
+             * @enum {string}
+             */
+            ocr_state: "not_needed" | "pending" | "done" | "failed";
+            /** Page No */
+            page_no: number;
+            /** Rotation */
+            rotation: number;
+            /**
+             * Text Source
+             * @enum {string}
+             */
+            text_source: "pdf" | "ocr" | "none";
+            /** Width Pt */
+            width_pt: number;
+        };
+        /**
+         * PageList
+         * @description Pages in order.
+         */
+        PageList: {
+            /** Items */
+            items: components["schemas"]["PageInfo"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * PageText
+         * @description The words of a few pages; a page without any has no item.
+         */
+        PageText: {
+            /** Items */
+            items: components["schemas"]["PageTextItem"][];
+        };
+        /**
+         * PageTextItem
+         * @description The words of one page, in reading order.
+         */
+        PageTextItem: {
+            /** Page No */
+            page_no: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * PairSide
+         * @description One document of a pair.
+         */
+        PairSide: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Doc Date */
+            doc_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * PersonRef
+         * @description A person as others see them.
+         */
+        PersonRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * PrincipalRef
+         * @description The program.
+         */
+        PrincipalRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * SearchFilters
+         * @description What narrows a search or a question.
+         */
+        SearchFilters: {
+            /** Document */
+            document?: string | null;
+            /** From */
+            from?: string | null;
+            /** Kind */
+            kind?: ("pdf" | "image" | "office" | "email" | "text" | "other") | null;
+            /** Owner */
+            owner?: string | null;
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope: "mine" | "shared" | "family" | "all";
+            /** Tag */
+            tag?: string | null;
+            /** To */
+            to?: string | null;
+        };
+        /**
+         * SearchHit
+         * @description One page of one document that matches.
+         */
+        SearchHit: {
+            /** Boxes */
+            boxes: [
+                number,
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Chunk
+             * Format: uuid
+             */
+            chunk: string;
+            document: components["schemas"]["DocumentRef"];
+            /** Marks */
+            marks: [
+                number,
+                number
+            ][];
+            /** Page */
+            page: number;
+            /** Score */
+            score: number;
+            /** Snippet */
+            snippet: string;
+        };
+        /**
+         * SearchOut
+         * @description One page of results.
+         */
+        SearchOut: {
+            facets: components["schemas"]["Facets"];
+            /** Hits */
+            hits: components["schemas"]["SearchHit"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * SessionIn
+         * @description A local account's name and password.
+         */
+        SessionIn: {
+            /** Login */
+            login: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
+        /**
+         * SessionOut
+         * @description The token the web keeps in its cookie.
+         */
+        SessionOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * Share
+         * @description One grantee: a person or a team.
+         */
+        Share: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Permission
+             * @enum {string}
+             */
+            permission: "view" | "edit";
+            person: components["schemas"]["PersonRef"] | null;
+            /** Team */
+            team: ("family" | "kids") | null;
+        };
+        /**
+         * ShareIn
+         * @description Share with exactly one person or one team.
+         */
+        ShareIn: {
+            /**
+             * Permission
+             * @default view
+             * @enum {string}
+             */
+            permission: "view" | "edit";
+            /** Person Id */
+            person_id?: string | null;
+            /** Team */
+            team?: ("family" | "kids") | null;
+        };
+        /**
+         * ShareList
+         * @description A document's shares, and the household to share with.
+         */
+        ShareList: {
+            /** Items */
+            items: components["schemas"]["Share"][];
+            /** People */
+            people: components["schemas"]["PersonRef"][];
+        };
+        /**
+         * Sheet
+         * @description One sheet of a workbook, cut to what the viewer draws.
+         */
+        Sheet: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: string[][];
+            /** Total Columns */
+            total_columns: number;
+            /** Total Rows */
+            total_rows: number;
+        };
+        /**
+         * SheetGrid
+         * @description The content of `sheet.json`: a workbook's sheets in order.
+         */
+        SheetGrid: {
+            /** Sheets */
+            sheets: components["schemas"]["Sheet"][];
+        };
+        /**
+         * Source
+         * @description One folder or mailbox.
+         */
+        Source: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "library" | "scanner" | "mail";
+            /** Last Scan At */
+            last_scan_at: string | null;
+            /** Name */
+            name: string;
+            /** Refused */
+            refused: number;
+            /** Root */
+            root: string | null;
+            /** Scan State */
+            scan_state: string | null;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "family" | "household";
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * SourceChange
+         * @description What can be changed; the name ties a source to its declaration.
+         */
+        SourceChange: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Visibility */
+            visibility?: ("private" | "family" | "household") | null;
+        };
+        /**
+         * SourceIn
+         * @description A folder to add. Mailboxes are declared in ``config/mail.yaml``.
+         */
+        SourceIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "library" | "scanner";
+            /** Name */
+            name: string;
+            /** Root */
+            root: string;
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility: "private" | "family" | "household";
+        };
+        /**
+         * SourceList
+         * @description Every source.
+         */
+        SourceList: {
+            /** Items */
+            items: components["schemas"]["Source"][];
+        };
+        /**
+         * StageCount
+         * @description Runs of one stage in one state that are not done.
+         */
+        StageCount: {
+            /** Count */
+            count: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "store" | "analyze" | "convert" | "ocr" | "layout" | "chunk" | "embed" | "classify";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done" | "failed" | "skipped" | "waiting_gpu";
+        };
+        /**
+         * StageInfo
+         * @description One stage of the processing.
+         */
+        StageInfo: {
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "store" | "analyze" | "convert" | "ocr" | "layout" | "chunk" | "embed" | "classify";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done" | "failed" | "skipped" | "waiting_gpu";
+        };
+        /**
+         * Status
+         * @description What the pipeline is doing.
+         */
+        Status: {
+            /** Counts */
+            counts: components["schemas"]["StageCount"][];
+            /** Failures */
+            failures: components["schemas"]["Failure"][];
+            /** Waiting Gpu */
+            waiting_gpu: number;
+        };
+        /**
+         * Tag
+         * @description A label.
+         */
+        Tag: {
+            /** Colour */
+            colour: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TagChange
+         * @description What may be changed; a field left out stays. ``colour: null`` removes the colour.
+         */
+        TagChange: {
+            /** Colour */
+            colour?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * TagIn
+         * @description A new tag.
+         */
+        TagIn: {
+            /** Colour */
+            colour?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TagList
+         * @description Every tag, by name; a household holds few.
+         */
+        TagList: {
+            /** Items */
+            items: components["schemas"]["Tag"][];
+        };
+        /**
+         * TagRule
+         * @description Words that set a tag on the documents that hold them.
+         */
+        TagRule: {
+            /**
+             * Algorithm
+             * @enum {string}
+             */
+            algorithm: "any" | "all" | "exact" | "regex" | "fuzzy";
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Match */
+            match: string;
+            /**
+             * Tag Id
+             * Format: uuid
+             */
+            tag_id: string;
+        };
+        /**
+         * TagRuleChange
+         * @description What may be changed; a field left out stays.
+         */
+        TagRuleChange: {
+            /** Algorithm */
+            algorithm?: ("any" | "all" | "exact" | "regex" | "fuzzy") | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Match */
+            match?: string | null;
+            /** Tag Id */
+            tag_id?: string | null;
+        };
+        /**
+         * TagRuleIn
+         * @description A new rule.
+         */
+        TagRuleIn: {
+            /**
+             * Algorithm
+             * @enum {string}
+             */
+            algorithm: "any" | "all" | "exact" | "regex" | "fuzzy";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Match */
+            match: string;
+            /**
+             * Tag Id
+             * Format: uuid
+             */
+            tag_id: string;
+        };
+        /**
+         * TagRuleList
+         * @description Every rule, in the order made.
+         */
+        TagRuleList: {
+            /** Items */
+            items: components["schemas"]["TagRule"][];
+        };
+        /**
+         * UploadResult
+         * @description An accepted file and how far its processing is.
+         */
+        UploadResult: {
+            document: components["schemas"]["Document"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "processing" | "ready" | "failed";
+        };
+        /**
+         * Version
+         * @description One content the document has held.
+         */
+        Version: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image" | "office" | "email" | "text" | "other";
+            /** Size Bytes */
+            size_bytes: number;
+            /** Version No */
+            version_no: number;
+        };
+        /**
+         * VersionList
+         * @description Versions, newest first.
+         */
+        VersionList: {
+            /** Items */
+            items: components["schemas"]["Version"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * Whoami
+         * @description What a token is and may do.
+         */
+        Whoami: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** People */
+            people: components["schemas"]["GrantedPerson"][];
+            principal: components["schemas"]["PrincipalRef"];
+            /** Scopes */
+            scopes: string[];
+        };
+        /**
+         * YearList
+         * @description The years that hold documents, newest first.
+         */
+        YearList: {
+            /** Years */
+            years: number[];
         };
     };
     responses: never;
@@ -774,7 +2374,62 @@ export interface operations {
     ask: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["CitationsEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["CiteEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_documents: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+                scope?: "mine" | "shared" | "family" | "all" | "trash";
+                sort?: "added" | "date";
+                tag?: string | null;
+                kind?: ("pdf" | "image" | "office" | "email" | "text" | "other") | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -786,7 +2441,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DocumentList"];
                 };
             };
             /** @description Service Unavailable */
@@ -798,28 +2453,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-        };
-    };
-    list_documents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -832,8 +2467,12 @@ export interface operations {
     get_document: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -844,11 +2483,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -861,23 +2509,34 @@ export interface operations {
     delete_document: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -890,8 +2549,61 @@ export interface operations {
     change_document: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_activity: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -902,11 +2614,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ActivityList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -919,8 +2640,12 @@ export interface operations {
     get_email: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -931,11 +2656,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Email"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -948,8 +2682,12 @@ export interface operations {
     document_events: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -960,7 +2698,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": components["schemas"]["DocumentEvent"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_file: {
+        parameters: {
+            query?: {
+                variant?: "original" | "view";
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Service Unavailable */
@@ -972,28 +2754,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-        };
-    };
-    get_file: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1006,23 +2768,40 @@ export interface operations {
     create_link: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LinkCreated"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1034,9 +2813,16 @@ export interface operations {
     };
     list_pages: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1047,7 +2833,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PageList"];
                 };
             };
             /** @description Service Unavailable */
@@ -1059,13 +2845,30 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     get_page_image: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
+            query?: {
+                size?: "thumb" | "page";
+            };
+            header?: {
+                "if-none-match"?: string;
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+                page_no: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1076,11 +2879,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1093,23 +2905,36 @@ export interface operations {
     reprocess_document: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1122,8 +2947,12 @@ export interface operations {
     restore_document: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1134,11 +2963,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1151,8 +2989,12 @@ export interface operations {
     list_shares: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1163,11 +3005,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ShareList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1180,11 +3031,19 @@ export interface operations {
     add_share: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1192,11 +3051,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ShareList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1208,9 +3076,56 @@ export interface operations {
     };
     remove_share: {
         parameters: {
+            query?: {
+                person_id?: string | null;
+                team?: ("family" | "kids") | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_sheet: {
+        parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1221,7 +3136,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SheetGrid"];
                 };
             };
             /** @description Service Unavailable */
@@ -1233,13 +3148,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
-    list_versions: {
+    list_document_tags: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1250,11 +3178,156 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_document_tags: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTagsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_page_text: {
+        parameters: {
+            query?: {
+                first?: number;
+                last?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageText"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_versions: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1267,19 +3340,30 @@ export interface operations {
     add_version: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                document_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UploadResult"];
                 };
             };
             /** @description Service Unavailable */
@@ -1291,12 +3375,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
-    list_links: {
+    list_duplicates: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1308,11 +3406,269 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DuplicateList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_duplicate: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                pair_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    make_version: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                pair_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_household_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdSettings"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_household_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdSettings"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_library_years: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearList"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_links: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkList"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1325,23 +3681,34 @@ export interface operations {
     revoke_link: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                link_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1354,7 +3721,9 @@ export interface operations {
     me: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1366,11 +3735,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Me"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1382,10 +3760,17 @@ export interface operations {
     };
     get_linked_document: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
             header?: never;
-            path?: never;
-            cookie?: never;
+            path: {
+                token: string;
+            };
+            cookie?: {
+                openpapers_link?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -1395,7 +3780,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["GuestDocument"];
                 };
             };
             /** @description Service Unavailable */
@@ -1407,14 +3792,29 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     get_linked_file: {
         parameters: {
-            query?: never;
+            query?: {
+                variant?: "original" | "view";
+            };
             header?: never;
-            path?: never;
-            cookie?: never;
+            path: {
+                token: string;
+            };
+            cookie?: {
+                openpapers_link?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -1424,11 +3824,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1441,11 +3850,19 @@ export interface operations {
     open_link: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                "x-forwarded-for"?: string | null;
+            };
+            path: {
+                token: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkOpenIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1453,11 +3870,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LinkSession"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1469,10 +3895,19 @@ export interface operations {
     };
     get_linked_page_image: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+            query?: {
+                size?: "thumb" | "page";
+            };
+            header?: {
+                "if-none-match"?: string;
+            };
+            path: {
+                page_no: number;
+                token: string;
+            };
+            cookie?: {
+                openpapers_link?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -1482,7 +3917,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Service Unavailable */
@@ -1494,12 +3929,34 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     search: {
         parameters: {
-            query?: never;
-            header?: never;
+            query: {
+                scope?: "mine" | "shared" | "family" | "all";
+                tag?: string | null;
+                kind?: ("pdf" | "image" | "office" | "email" | "text" | "other") | null;
+                owner?: string | null;
+                from?: string | null;
+                to?: string | null;
+                document?: string | null;
+                q: string;
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1511,11 +3968,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1528,7 +3994,9 @@ export interface operations {
     whoami: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1540,11 +4008,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Whoami"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1557,11 +4034,17 @@ export interface operations {
     sign_in: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-forwarded-for"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1569,11 +4052,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1586,23 +4078,32 @@ export interface operations {
     sign_out: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1615,7 +4116,13 @@ export interface operations {
     sign_in_from_gate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-gate-secret"?: string;
+                "remote-user"?: string;
+                "remote-email"?: string;
+                "remote-name"?: string;
+                "remote-groups"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1627,11 +4134,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1644,7 +4160,9 @@ export interface operations {
     list_sources: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1656,11 +4174,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SourceList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1673,23 +4200,38 @@ export interface operations {
     add_source: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Source"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1702,11 +4244,19 @@ export interface operations {
     change_source: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                source_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1714,11 +4264,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Source"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1731,14 +4290,18 @@ export interface operations {
     scan_source: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                source_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1748,6 +4311,15 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1760,7 +4332,9 @@ export interface operations {
     pipeline_status: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1772,7 +4346,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Status"];
                 };
             };
             /** @description Service Unavailable */
@@ -1784,12 +4358,27 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     list_suite_assets: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                updated_since?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1801,11 +4390,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FeedPage"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1818,8 +4416,12 @@ export interface operations {
     get_suite_asset: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                asset_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1830,11 +4432,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FeedAsset"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1847,8 +4458,12 @@ export interface operations {
     get_suite_thumbnail: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                asset_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1859,7 +4474,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Service Unavailable */
@@ -1871,12 +4486,27 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     list_suite_deleted: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                since?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1888,11 +4518,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DeletedPage"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1905,7 +4544,9 @@ export interface operations {
     list_tag_rules: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1917,11 +4558,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagRuleList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1934,11 +4584,17 @@ export interface operations {
     add_tag_rule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRuleIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1946,11 +4602,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagRule"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1963,23 +4628,34 @@ export interface operations {
     delete_tag_rule: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                rule_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1992,11 +4668,19 @@ export interface operations {
     change_tag_rule: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                rule_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRuleChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2004,11 +4688,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagRule"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2021,7 +4714,9 @@ export interface operations {
     list_tags: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2033,11 +4728,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TagList"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2050,11 +4754,17 @@ export interface operations {
     add_tag: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2062,11 +4772,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Tag"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2079,23 +4798,34 @@ export interface operations {
     delete_tag: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                tag_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Service Unavailable */
-            503: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2108,11 +4838,19 @@ export interface operations {
     change_tag: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                tag_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2120,7 +4858,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Tag"];
                 };
             };
             /** @description Service Unavailable */
@@ -2132,28 +4870,68 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-        };
-    };
-    upload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: {
+                visibility?: "private" | "family" | "household";
+                keep_both?: boolean;
+                tag?: string[] | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateBody"];
                 };
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };

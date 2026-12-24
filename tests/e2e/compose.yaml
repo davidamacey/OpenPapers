@@ -1,0 +1,51 @@
+# The fake services of the browser tests, over docker-compose.yaml and docker-compose.e2e.yaml
+# (scripts/e2e.sh). The fakes are the ones the contract tests use, served from the api image: each
+# module of tests/fakes runs as `python -m tests.fakes.<service> --host H --port P`. Relative paths
+# are from the repository root.
+
+x-fake: &fake
+  image: openpapers-api:dev
+  pull_policy: never
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [default]
+  volumes:
+    - type: bind
+      source: ./tests
+      target: /app/tests
+      read_only: true
+      bind: { create_host_path: false }
+  healthcheck:
+    test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 3)"]
+    interval: 5s
+    start_period: 30s
+    start_interval: 1s
+    retries: 5
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 128
+
+services:
+  fake-docling:
+    <<: *fake
+    command: ["python", "-m", "tests.fakes.docling", "--host", "0.0.0.0", "--port", "8000"]
+
+  fake-anthropic:
+    <<: *fake
+    command: ["python", "-m", "tests.fakes.anthropic", "--host", "0.0.0.0", "--port", "8000"]
+
+  api:
+    environment:
+      # The Anthropic SDK reads this itself.
+      ANTHROPIC_BASE_URL: http://fake-anthropic:8000
+    depends_on:
+      fake-anthropic: { condition: service_healthy }
+
+  worker:
+    environment:
+      OPENPAPERS_DOCLING_URL: http://fake-docling:8000
+      OPENPAPERS_TIKA_URL: ""
+    depends_on:
+      fake-docling: { condition: service_healthy }

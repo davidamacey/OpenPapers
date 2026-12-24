@@ -50,13 +50,13 @@ def test_pushes_the_version_and_latest_of_every_image(tmp_path: Path) -> None:
     assert status == 0
     assert pushed(calls) == [
         f"davidamacey/openpapers-{name}:{tag}"
-        for name in ("api", "web", "postgres")
+        for name in ("api", "web", "postgres", "gotenberg")
         for tag in (VERSION, "latest")
     ]
 
 
 def test_pushes_nothing_when_the_last_image_fails_the_gate(tmp_path: Path) -> None:
-    status, calls = run(tmp_path, scan_fails_on=f"davidamacey/openpapers-postgres:{VERSION}")
+    status, calls = run(tmp_path, scan_fails_on=f"davidamacey/openpapers-gotenberg:{VERSION}")
 
     assert status != 0
     assert pushed(calls) == []
@@ -67,4 +67,4 @@ def test_no_push_builds_the_named_version_only(tmp_path: Path) -> None:
 
     assert status == 0
     assert [call for call in calls if "VERSION=9.9.9" in call] == calls
-    assert len(calls) == 3
+    assert len(calls) == 4

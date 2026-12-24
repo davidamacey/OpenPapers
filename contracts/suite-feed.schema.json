@@ -1,0 +1,388 @@
+{
+  "$defs": {
+    "DeletedPage": {
+      "description": "Removals, oldest change first.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DeletedRef"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "DeletedPage",
+      "type": "object"
+    },
+    "DeletedRef": {
+      "description": "A document to forget: deleted, trashed, marked sensitive or no longer the household's.",
+      "properties": {
+        "external_id": {
+          "format": "uuid",
+          "title": "External Id",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "external_id",
+        "updated_at"
+      ],
+      "title": "DeletedRef",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "description": "What every refused request answers.",
+      "properties": {
+        "code": {
+          "enum": [
+            "not_ready",
+            "bad_request",
+            "signin_required",
+            "signin_failed",
+            "rate_limited",
+            "not_found",
+            "forbidden",
+            "too_large",
+            "duplicate",
+            "busy",
+            "on_behalf_of_required",
+            "on_behalf_of_invalid",
+            "on_behalf_of_not_allowed",
+            "on_behalf_of_read_only"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "FeedAsset": {
+      "description": "One document with its passages.",
+      "properties": {
+        "captured_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Captured At"
+        },
+        "content_sha256": {
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "external_id": {
+          "format": "uuid",
+          "title": "External Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "document",
+          "title": "Kind",
+          "type": "string"
+        },
+        "link": {
+          "$ref": "#/$defs/FeedLink"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "tracks": {
+          "items": {
+            "$ref": "#/$defs/FeedTrack"
+          },
+          "title": "Tracks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "external_id",
+        "kind",
+        "title",
+        "captured_at",
+        "link",
+        "content_sha256",
+        "tracks"
+      ],
+      "title": "FeedAsset",
+      "type": "object"
+    },
+    "FeedItem": {
+      "description": "One passage, with where it is on its first page.",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "origin": {
+          "const": "model",
+          "title": "Origin",
+          "type": "string"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "region": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Region",
+          "type": "array"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "label",
+        "page",
+        "region",
+        "origin"
+      ],
+      "title": "FeedItem",
+      "type": "object"
+    },
+    "FeedLink": {
+      "description": "Where the document opens in the app: ``?page=<n>&region=<x0,y0,x1,y1>`` shows a passage.",
+      "properties": {
+        "page_path": {
+          "title": "Page Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page_path"
+      ],
+      "title": "FeedLink",
+      "type": "object"
+    },
+    "FeedPage": {
+      "description": "Documents, oldest change first.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FeedRef"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "FeedPage",
+      "type": "object"
+    },
+    "FeedRef": {
+      "description": "A document that is in the feed; ``fingerprint`` changes when it does.",
+      "properties": {
+        "external_id": {
+          "format": "uuid",
+          "title": "External Id",
+          "type": "string"
+        },
+        "fingerprint": {
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "kind": {
+          "const": "document",
+          "title": "Kind",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "external_id",
+        "kind",
+        "fingerprint",
+        "updated_at"
+      ],
+      "title": "FeedRef",
+      "type": "object"
+    },
+    "FeedTrack": {
+      "description": "The passages of one kind.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FeedItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "table",
+            "ocr",
+            "email"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "model",
+        "items"
+      ],
+      "title": "FeedTrack",
+      "type": "object"
+    },
+    "GrantedPerson": {
+      "description": "A person the program may act for.",
+      "properties": {
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "display_name"
+      ],
+      "title": "GrantedPerson",
+      "type": "object"
+    },
+    "PrincipalRef": {
+      "description": "The program.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "PrincipalRef",
+      "type": "object"
+    },
+    "Whoami": {
+      "description": "What a token is and may do.",
+      "properties": {
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "people": {
+          "items": {
+            "$ref": "#/$defs/GrantedPerson"
+          },
+          "title": "People",
+          "type": "array"
+        },
+        "principal": {
+          "$ref": "#/$defs/PrincipalRef"
+        },
+        "scopes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scopes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "principal",
+        "scopes",
+        "expires_at",
+        "people"
+      ],
+      "title": "Whoami",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The answers of OpenPapers to OpenSuite"
+}

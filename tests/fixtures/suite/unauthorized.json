@@ -1,0 +1,10 @@
+{
+  "provenance": {
+    "producer": "OpenPapers; its own API on synthetic documents (tests/unit/test_suite_fixtures.py). The commit is the one that last changed this file.",
+    "schema": "contracts/suite-feed.schema.json#/$defs/ErrorBody"
+  },
+  "body": {
+    "code": "signin_required",
+    "message": "Please sign in."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "provenance": {
+    "producer": "OpenPapers; its own API on synthetic documents (tests/unit/test_suite_fixtures.py). The commit is the one that last changed this file.",
+    "schema": "contracts/suite-feed.schema.json#/$defs/Whoami"
+  },
+  "body": {
+    "principal": {
+      "id": "00000000-0000-7000-8000-000000000002",
+      "name": "opensuite"
+    },
+    "scopes": [
+      "suite:feed"
+    ],
+    "expires_at": "2099-01-01T00:00:00Z",
+    "people": [
+      {
+        "id": "00000000-0000-7000-8000-000000000001",
+        "display_name": "Ann"
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+# Folders indexed in place (config/libraries.yaml) and the scanner's folder, over
+# docker-compose.yaml:
+#   PAPERS_LIBRARY_DIR=... PAPERS_SCANNER_DIR=... \
+#     docker compose -f docker-compose.yaml -f docker-compose.libraries.yaml up -d
+# Add one bind per library, the same in `api` (it serves the originals) and `worker`. A missing
+# folder is an error: Docker never creates one.
+
+x-library: &library
+  type: bind
+  source: ${PAPERS_LIBRARY_DIR:?the folder to index}
+  target: /libraries/documents
+  read_only: true
+  bind: { create_host_path: false }
+
+x-config: &config
+  type: bind
+  source: ./config
+  target: /app/config
+  read_only: true
+  bind: { create_host_path: false }
+
+services:
+  api:
+    volumes:
+      - *library
+  worker:
+    volumes:
+      - *library
+      - *config
+      # Read-write: taken files move to done/ and failed/ inside it.
+      - type: bind
+        source: ${PAPERS_SCANNER_DIR:?the folder the scanner writes to}
+        target: /scanner/inbox
+        bind: { create_host_path: false }

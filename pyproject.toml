@@ -15,6 +15,10 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PL", "PT"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004"]
+# Open WebUI's tool signatures: it injects __user__ and __event_emitter__ by name. The test's
+# parameters are fixtures and one parametrized case.
+"integrations/openwebui/*_tools.py" = ["PLR0913", "PLR0917"]
+"tests/unit/test_openwebui_tool.py" = ["PLR2004", "PLR0913", "PLR0917"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["openpapers", "conftest"]

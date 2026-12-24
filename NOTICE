@@ -1,5 +1,5 @@
 OpenPapers
 Licensed under the GNU Affero General Public License, version 3 or later (LICENSE).
 
-Background images generated for OpenSuite with OpenAI's image model (Codex CLI), 2026-12-22,
-and reused here (frontend/static/backgrounds/).
+The web app's design tokens, control classes and shell come from OpenAudio, which took them from
+OpenSpeakers and Cropwright (all AGPL-3.0); each copied file names its source.

@@ -1,0 +1,53 @@
+# Docling and Tika for an install without Hearth, on the CPU:
+#   docker compose -f docker-compose.yaml -f compose/extractors.yaml up -d
+# The service names are what OPENPAPERS_DOCLING_URL and OPENPAPERS_TIKA_URL say by default. Both
+# read hostile documents and have no route out: they share an internal network with the worker.
+
+x-extractor: &extractor
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+  networks: [extract]
+
+services:
+  docling:
+    <<: *extractor
+    image: quay.io/docling-project/docling-serve-cpu:v1.43.0@sha256:1e16b2a58b0c54aece1b2fbed1f6fa6c9934d6b35222fd4678dd4f92aaecb731
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5001"]
+      interval: 30s
+      timeout: 5s
+      start_period: 180s
+      start_interval: 5s
+      retries: 3
+    mem_limit: 8g
+    cpus: 4
+    pids_limit: 512
+
+  tika:
+    <<: *extractor
+    image: apache/tika:3.4.0.0@sha256:9f3e5bb9da4229a971a4839416b3204499f20668ee834fa741a6a7504bbea7bf
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9998"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+      retries: 3
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+
+  worker:
+    networks: [default, hearth, convert, extract]
+
+networks:
+  # No Hearth here: the network the other services name stays inside this project.
+  hearth: !override {}
+  extract:
+    internal: true

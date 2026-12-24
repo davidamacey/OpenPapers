@@ -1,0 +1,60 @@
+<!--
+  Provenance: copied from OpenAudio's frontend/src/lib/components/shell/AppSidebar.svelte; the sign
+  out entry is OpenCutRoom's (frontend/src/lib/components/shell/AppSidebar.svelte), here a form.
+-->
+<script lang="ts">
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { currentEntry, NAV } from '#lib/navEntries.ts';
+  import Icon from '../ui/Icon.svelte';
+  import AboutDialog from './AboutDialog.svelte';
+
+  const current = $derived(currentEntry(page.url.pathname));
+  let about = $state(false);
+</script>
+
+<!-- A wrapping row below 768px, a sidebar above it. -->
+<nav
+  class="flex flex-wrap gap-1 border-b border-line bg-surface-1 p-2 md:sticky md:top-0 md:h-dvh md:w-52 md:shrink-0 md:flex-col md:flex-nowrap md:gap-4 md:overflow-y-auto md:border-r md:border-b-0 md:p-3"
+  aria-label="Main"
+>
+  <button
+    type="button"
+    class="flex min-h-11 items-center gap-2 rounded-control px-2 text-title font-semibold hover:bg-surface-2 md:min-h-8"
+    aria-label="About OpenPapers"
+    aria-haspopup="dialog"
+    onclick={() => (about = true)}
+  >
+    <img src="/favicon.svg" alt="" class="size-6" />
+    OpenPapers
+  </button>
+  {#each NAV as group (group.label)}
+    <div class="contents md:block">
+      <p class="mb-1 hidden px-2 text-caption font-medium text-fg-3 md:block">{group.label}</p>
+      {#each group.items as item (item.href)}
+        <a
+          href={resolve(item.href)}
+          aria-current={current === item.href ? 'page' : undefined}
+          class="flex min-h-11 items-center gap-2.5 rounded-control px-2 py-1.5 text-body md:min-h-8 {current ===
+          item.href
+            ? 'bg-accent-soft text-accent-text'
+            : 'text-fg-2 hover:bg-surface-2 hover:text-fg-1'}"
+        >
+          <Icon name={item.icon} />
+          {item.label}
+        </a>
+      {/each}
+    </div>
+  {/each}
+  <form method="POST" action="/signin?/signout" class="contents md:mt-auto md:block">
+    <button
+      class="flex min-h-11 items-center md:w-full gap-2.5 rounded-control px-2 py-1.5 text-body text-fg-2 hover:bg-surface-2 hover:text-fg-1 md:min-h-8"
+    >
+      <Icon name="log-out" />
+      Sign out
+    </button>
+  </form>
+</nav>
+{#if about}
+  <AboutDialog onclose={() => (about = false)} />
+{/if}

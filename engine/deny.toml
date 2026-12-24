@@ -27,6 +27,8 @@ allow = [
 ]
 confidence-threshold = 0.93
 # PDFium and libheif are system libraries loaded at run time (ATTRIBUTION.md), not crates.
+# libjpeg-turbo (IJG, BSD-3-Clause, zlib) is C code that turbojpeg-sys builds into the binary; this
+# check sees only that crate's own licence.
 
 # The workspace's own crates are AGPL and `publish = false`.
 [licenses.private]

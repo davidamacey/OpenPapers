@@ -32,7 +32,12 @@ def required(name: str) -> str:
 def outcome(client: httpx.Client, path: Path) -> str:
     """Upload one file and wait for its end: ``ready``, ``duplicate`` or a refusal's code."""
     with path.open("rb") as handle:
-        answer = client.post("/v1/uploads", files={"file": (path.name, handle)})
+        answer = client.post(
+            "/v1/uploads",
+            files={"file": (path.name, handle)},
+            # The demo shares them with its household (scripts/demo.sh load).
+            params={"visibility": os.environ.get("OPENPAPERS_CORPUS_VISIBILITY", "private")},
+        )
     if answer.status_code == httpx.codes.CONFLICT:
         return "duplicate"
     if answer.status_code != httpx.codes.ACCEPTED:

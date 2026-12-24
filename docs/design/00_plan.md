@@ -56,6 +56,8 @@ Each line is done only when its step of §22.3 passes on the real stack.
 | 1 | Upload, content store on the NAS, processing (PDF, Office, images, scans with Tesseract, plain text), viewer, library, search, Ask with page citations, local sign-in, private/family visibility | upload → processed → viewed → found → asked with citations that open the right page and highlight the region |
 | 2 | Library folders in place (built and proved on GovDocs1), scanner folder, e-mail in (IMAP), share links, audit, versions, trash, duplicates review, tags and rules, dates, OpenProcessor OCR, Tika fallback, spreadsheet grid | the GovDocs1 folder indexed in place; guests get expiring links |
 | 3 | Suite: service access (tokens + on-behalf-of), suite feed, OpenSuite producer, Hearth tool, one sign-in through the gate's trusted headers | the end-to-end suite test (§22.3) passes: upload → process → view → OpenSuite search → Ask with page citations → Hearth tool |
+| 2b | Beyond the others (`01_beyond_the_others.md` §10.2): cited facts, due and renewals, verifiable answers, Ask receipts with masking, packs, briefs, review queue, phone capture (PWA), scoreboard | answers and facts verifiable in one click; the scoreboard of `01` §8 |
+| speed (later) | Faster queueing and ingest; a documents Rust engine in the manner of OpenTranscribe's and OpenProcessor's engines, reusing OpenProcessor's release work (owner, 2026-12-23: after the app, the suite layer and the integrations work) | the §11.4 targets met or beaten at corpus scale |
 | 4 (later) | Collabora editing, annotations and redaction (EmbedPDF trial), learned classifier, searchable-PDF export, phone scanning, remote access | |
 
 Indexing the family's `/mnt/nas/documents` is in no phase: it is a later step the owner chooses, after v1 works (D2).
@@ -111,20 +113,20 @@ Free on 2026-12-23 (`ss -ltn` and every compose file under `/mnt/nvm/repos` chec
 
 Gotenberg, Postgres, Redis and the worker publish nothing. Networks: `default` (project), external
 `${OPENPAPERS_HEARTH_NETWORK:-run_openwebui_oi_net}` for `api` (alias `openpapers-api`, reached by the Hearth tool and
-OpenSuite) and `worker` (reaches `docling`, `tika`, `openprocessor-api`); `homelab_gate` for `web` once the gate is live
+OpenSuite) and `worker` (reaches `docling`, `tika`, `openprocessor-api`); `gate_openpapers` (the gate's per-app internal network) for `web` once the gate is live
 (overlay `docker-compose.gate.yaml`). Gate name: `papers.home.example` (Family only, D9).
 
 ## 4. Prior art: what to take (sources §25 [p*])
 
 | Project (version, licence) | Take | Leave |
 | --- | --- | --- |
-| Paperless-ngx 3.6.3, GPL-3.0 | immutable original + derived archive PDF; SHA-256 checksums; consume folder; IMAP mail rules; matching rules (any/all/exact/regex/fuzzy) then a learned classifier; date detection; duplicates **warned**, not refused; owner/view/edit per object; share links with expiry | Tantivy as a second index; `/share` bundles that stay live after permissions change (we revoke links on every visibility change); LLM tagging that sends whole documents out |
+| Paperless-ngx 3.6.3, GPL-3.0 | immutable original + derived archive PDF; SHA-256 checksums; consume folder; IMAP mail rules; matching rules (any/all/exact/regex/fuzzy) then a learned classifier; date detection; duplicates **warned**, not refused; owner/view/edit per object; share links with expiry | Tantivy as a second index; `/share` bundles that stay live after permissions change (we revoke links on every visibility change); LLM features that send whole documents out (Paperless-ngx 3.x has opt-in LLM suggestions and RAG chat that cites documents, not pages: `01_beyond_the_others.md` [s1] [s2]) |
 | Docspell 0.44.0, AGPL-3.0 | shares as saved queries with a mandatory end date; upload URLs; zip/eml unpacking | no versions, no fine-grained permissions |
 | Papra 26.8.0, AGPL-3.0 | pluggable extractor chain with fallbacks; reprocess endpoint; per-file encryption idea (phase 4) | SQLite FTS only; in-memory queue |
 | Mayan EDMS 4.12.2, **GPL-2.0-only** (not AGPL-compatible: ideas only) | workflow states, redaction, configurable subprocess timeouts | its weight (about 90 internal apps) |
-| Nextcloud 35.0.4, AGPL-3.0 | the sharing model (users, groups, links with password and expiry, file drop); thinned versions | Context Chat ignores access-control rules: **we filter by access inside the query** (§12.3) |
+| Nextcloud 35.0.4, AGPL-3.0 | the sharing model (users, groups, links with password and expiry, file drop); thinned versions | Context Chat keeps per-user access lists but ignores File Access Control rules (`01` [s34] [s36]); our rule stays: **filter by access inside the query** (§12.3) |
 | Stirling-PDF 3.6.2, MIT core + proprietary folders | nothing in v1; later maybe as an unmodified sidecar for PDF tools, MIT parts only | never copy from `app/proprietary`, `engine/`, `saas` |
-| paperless-ai 4.12.0 / paperless-gpt 0.31.0, MIT | Q&A over documents exists and is wanted; vision-LLM OCR as an idea | no built-in auth (paperless-gpt) |
+| paperless-ai 4.12.0 / paperless-gpt 0.31.0, MIT | Q&A over documents exists and is wanted; vision-LLM OCR as an idea | no built-in auth (paperless-gpt); paperless-ai 4.x is now a standalone archive with roles, workflows, an iCal deadline calendar and cited chat without pages (`01` [s24] [s27] [s29]) |
 
 Office editing later [R]: Collabora CODE (MPL-2.0, image `collabora/code` 26.04.7.1.1) over WOPI: OpenPapers becomes
 the WOPI host (CheckFileInfo, GetFile, PutFile as a new version). ONLYOFFICE Docs CE 10.0.0 (AGPL-3.0 with additional
@@ -184,7 +186,7 @@ Rejected alternatives:
 | Engine as a PyO3 extension in the worker | a PDFium crash would kill the Celery worker; no memory cap per document |
 | Pure-Rust PDF (hayro 0.10 renderer, pdf_oxide 0.3.78 text) | young; hayro has no text API and its authors warn about hostile files; pdf_oxide depends on crates with open RustSec notices (chrono, ttf-parser) [r2]. Kept as the fallback behind a `PdfBackend` trait if PDFium ever must go |
 | mupdf bindings (AGPL-3.0) | licence-compatible, but a C build plus deny exceptions for no gain over PDFium |
-| Tantivy for full text | a second index to keep in step with permissions and deletes; Postgres is transactional and permission filters are joins [r3]. `pg_textsearch` 1.6.1 (BM25, PostgreSQL licence) is the step up if measured ranking is weak [e9] |
+| Tantivy for full text | a second index to keep in step with permissions and deletes; Postgres is transactional and permission filters are joins [r3]. `pg_textsearch` 1.6.1 (BM25, PostgreSQL licence) ranks Q-lex since `0006_chunk_bm25`: PostgreSQL's own word search visited every match of a common word before ranking (p95 4 s, worst 20.8 s at 2 M chunks), Block-Max WAND does not [e9] |
 | Docling's own chunk endpoint | returns `doc_items` and page numbers but **no boxes** [e5]; chunking in our worker from the stored JSON keeps boxes and lets us re-chunk without re-converting |
 | Unstructured 0.27.40 | duplicates Docling, telemetry on by default, weaker tables in the vendor's own numbers [e7] |
 | xberg 1.5.5 (MIT, formerly kreuzberg) as the whole pipeline | promising; internals UNVERIFIED. Evaluated in the phase-0 spike (§11.5); adopted only if it beats the plan on the same fixtures |
@@ -234,12 +236,12 @@ store or search engine.
 | `backend/openpapers/` | `main.py`, `settings.py`, `errors.py`, `schemas/` (wire), `db/` (models, session, `migrations/`), `repos/` (all SQL), `services/` (documents, uploads, files, pages, sharing, links, search, ask, people, sources, suite, status), `pipeline/` (`celery_app.py`, `tasks.py`, `stages/{store,analyze,convert,ocr,layout,chunk,embed,classify}.py`, `planner.py`), `clients/` (`engine.py`, `gotenberg.py`, `docling.py`, `tika.py`, `openprocessor.py`, `anthropic_llm.py`, `gpu_lease.py`), `ocr_plugin/` (OCRmyPDF plugin), `auth/` (sessions, local, gate, service tokens, on-behalf-of), `routes/` (one module per area, thin) |
 | `engine/` | Rust workspace: `papers_core`, `papers_store`, `papers_sniff`, `papers_pdf`, `papers_image`, `papers_mail`, `papers_scan`, `papers_cli` (binary `papers-engine`); `Cargo.toml` (exact pins), `Cargo.lock`, `deny.toml`, `clippy.toml`, `rustfmt.toml`, `rust-toolchain.toml` (1.100.0), copied in shape from OpenProcessor `native/` |
 | `contracts/` | `openapi.json` (generated from FastAPI), `engine/*.schema.json` (generated by `papers-engine schema`), `suite-feed.schema.json` |
-| `frontend/` | SvelteKit 3 + Svelte 5 + TS 6, adapter-node; copied from OpenSuite `frontend/` (config, lint, `app.css`, `Backdrop.svelte`, icons) with a provenance header per copied file |
+| `frontend/` | SvelteKit 3 + Svelte 5 + TS 6, adapter-node; config and lint copied from OpenSuite `frontend/`, look and shell from OpenAudio `frontend/` (section 13), with a provenance header per copied file |
 | `integrations/openwebui/openpapers_tools.py` | the Hearth tool (Hearth copies it) |
 | `docker/` | `postgres/Dockerfile` (copied from OpenSuite), `backend/Dockerfile` (multi-stage: Rust build → slim Python runtime with `papers-engine`, `libpdfium.so`, OCRmyPDF, Tesseract, Ghostscript, libheif), `gotenberg/` (config only, image pinned by digest) |
 | `compose/` | `extractors.yaml` (own CPU docling-serve + Tika for installs without Hearth), `docker-compose.gate.yaml` (phase 3) |
 | `config/` | `libraries.example.yaml` (folders indexed in place), `mail.example.yaml`; real copies git-ignored |
-| `scripts/` | `wave.sh`, `db_stack.sh`, `e2e.sh`, `suite_e2e.sh`, `make_secrets.sh`, `fetch_embed_model.sh`, `fetch_pdfium.sh` (pinned, checksummed), `make_fixtures.py`, `bench_search.py`, `bench_engine.sh`, `docs_reference.py`, `scan_images.sh`, `guards/`, `hooks/public_repo_scan.py`, `release/` |
+| `scripts/` | `wave.sh`, `db_stack.sh`, `e2e.sh`, `suite_e2e.sh`, `make_secrets.sh`, `fetch_embed_model.sh`, `fetch_pdfium.sh` (pinned, checksummed), `make_fixtures.py`, `bench_search.py`, `bench_engine.sh`, `docs_reference.py`, `guards/`, `hooks/public_repo_scan.py`, `release/` |
 | `tests/` | `unit/`, `contract/`, `db/`, `e2e/`, `suite/`, `fakes/`, `fixtures/` (generated synthetic documents, no family data), `corpus/` (GovDocs1 file list), `parity/` |
 | `docs/design/` | `00_plan.md` (copy of this file), `spike_results.md` |
 | `docs-site/` | Docusaurus (copied from OpenSuite) |
@@ -281,6 +283,10 @@ store/
   derived/<sha256>/r<recipe>/docling.json.zst    DoclingDocument
 ```
 
+An original is deleted only when an administrator has turned on `household_setting.purge_originals` (off by default;
+decided 2026-12-23): `purge_trash` then removes the stored copy of a content that no document, version or library file
+holds, after the rows' transaction has committed. A file in a mounted library is never deleted, only the store's link.
+
 Derived files are a pure function of `(sha256, recipe)`: deleting `derived/` and reprocessing rebuilds them. Libraries
 indexed in place stay where they are (mounted read-only); only their derived files go to the store. Size estimate:
 about 250 KB per page for image + thumb + geometry; one million pages ≈ 250 GB on the NAS (34 TB free).
@@ -289,7 +295,8 @@ Backups: the store is on the NAS RAID; `pg_dump` nightly to `store/../backups/` 
 ## 9. Data model (Postgres 18 + VectorChord; migration `0001_initial`, naming convention + `op.f()`)
 
 **PostgreSQL with VectorChord, exactly as the other apps:** PostgreSQL 18 from OpenSuite's `docker/postgres` image
-(pgvector 0.8.7 + VectorChord 1.5.0, base by digest, package by checksum, `shared_preload_libraries=vchord`); vectors
+(pgvector 0.8.7 + VectorChord 1.5.0, base by digest, package by checksum, `shared_preload_libraries=vchord`), plus
+pg_textsearch 1.6.1 (release package by checksum, preloaded too: `vchord,pg_textsearch`) for word search; vectors
 indexed with `vchordrq (embedding vector_cosine_ops)`; schema changes only through Alembic; every list paged by cursor
 (keyset, bounded page size, never `OFFSET`); every query names its index and has a plan test.
 
@@ -315,7 +322,7 @@ one processing run, one set of chunks, and each sees only their own document.
 | `document_version` | `public_id`, `document_id`, `blob_id`, `version_no`, `filename`, `created_by`, `created_at` | unique (`document_id`,`version_no`) (Q-versions); (`blob_id`) |
 | `library_file` | `source_id`, `rel_path`, `size_bytes`, `mtime`, `blob_id`, `document_id`, `seen_scan` int | unique (`source_id`,`rel_path`) (Q-scan-diff); (`document_id`) |
 | `page` | `blob_id`, `page_no`, `width_pt`, `height_pt`, `rotation`, `text_source` (`pdf`,`ocr`,`none`), `ocr_state` (`not_needed`,`pending`,`done`,`failed`), `phash` bigint | unique (`blob_id`,`page_no`) (Q-pages, keyset on `page_no`); partial (`id`) WHERE `ocr_state='pending'` (Q-ocr-queue) |
-| `chunk` | `public_id`, `blob_id`, `recipe`, `ordinal`, `kind` (`text`,`table`,`caption`,`email_header`,`title`), `heading` (section path), `page_from`, `page_to`, `elements` jsonb (`[{text, page, box:[x0,y0,x1,y1]}]`, top-left origin, 0-1), `text`, `token_count`, `needs_embedding`, `search` tsvector GENERATED STORED (`setweight(heading,'A') \|\| setweight(text,'B')`, config `english`) | unique (`blob_id`,`recipe`,`ordinal`) (Q-replace-chunks); GIN (`search`) (Q-lex); partial (`id`) WHERE `needs_embedding` (Q-embed) |
+| `chunk` | `public_id`, `blob_id`, `recipe`, `ordinal`, `kind` (`text`,`table`,`caption`,`email_header`,`title`), `heading` (section path), `page_from`, `page_to`, `elements` jsonb (`[{text, page, box:[x0,y0,x1,y1]}]`, top-left origin, 0-1), `text`, `token_count`, `needs_embedding`, `search` tsvector GENERATED STORED (`setweight(heading,'A') \|\| setweight(text,'B')`, config `english`) | unique (`blob_id`,`recipe`,`ordinal`) (Q-replace-chunks); GIN (`search`) (Q-dup-naming); `bm25 ((heading \|\| ' ') \|\| text)` `text_config=english` (Q-lex, `0006`); partial (`id`) WHERE `needs_embedding` (Q-embed) |
 | `chunk_embedding` | `chunk_id` PK/FK cascade, `model_id`, `embedding vector(384)` | `vchordrq (embedding vector_cosine_ops)` (Q-vec) |
 | `embed_model` | `name`, `revision`, `dim` | unique `name` |
 | `doc_reader` | `document_id`, `person_id` | PK (`person_id`,`document_id`) (Q-access, every search and list); (`document_id`) (Q-reexpand) |
@@ -325,6 +332,7 @@ one processing run, one set of chunks, and each sees only their own document.
 | `processing_run` | `blob_id`, `stage` (`store`,`analyze`,`convert`,`ocr`,`layout`,`chunk`,`embed`,`classify`), `state` (`queued`,`running`,`done`,`failed`,`skipped`,`waiting_gpu`), `attempts`, `error_code`, `started_at`, `finished_at` | unique (`blob_id`,`stage`) (Q-stage-upsert); partial (`state`,`stage`) WHERE `state <> 'done'` (Q-status) |
 | `service_principal`, `service_token`, `service_grant` | name; `token_sha256`, `scopes text[]`, `expires_at`, `revoked_at`, `last_used_at`; (`principal_id`,`person_id`) | unique `name`; unique `token_sha256`; PK grant |
 | `audit_event` | `at`, `actor_person_id`, `actor_principal_id`, `action` (`view`,`download`,`share`,`unshare`,`link_create`,`link_open`,`link_revoke`,`delete`,`restore`,`ask_cited`), `document_id`, `detail` jsonb (small, never text or questions) | (`document_id`,`at` DESC) (Q-doc-audit); (`at`) (Q-prune, 400 days) |
+| `household_setting` | one row (`id` = 1): `purge_originals` (false), `updated_at`, `updated_by`; no row means every default | primary key |
 | `mail_account` (phase 2) | `owner_id`, `host`, `port`, `username`, `secret_name` (file), `folder`, `rules` jsonb, `last_uid` | unique (`owner_id`,`host`,`username`,`folder`) |
 
 - **Access** is one table: `doc_reader` holds every (person, document) that may be read. The service recomputes a
@@ -365,6 +373,10 @@ auth errors never retry.
 
 ### 10.3 OCR through OpenProcessor (phase 2, D4/D5)
 
+Checked in `01_beyond_the_others.md` §4: the `inference` scope opens `/ocr/predict`; the route keeps at most 128 lines
+and caps the long side at 1920 px, so pages are tiled; there is no `/ocr/batch`; cold starts need a longer timeout.
+These join lane O2's red-first list.
+
 `backend/openpapers/ocr_plugin/openprocessor.py`: an OCRmyPDF plugin (hook `get_ocr_engine`, engine with
 `supports_generate_ocr()` / `generate_ocr()` returning OCRmyPDF's `OcrElement` tree, per the plugin docs [e8]). Per
 page image it calls `POST /ocr/predict` (key with scope `inference`, `min_det_score` 0.5), turns each region's quad box
@@ -377,7 +389,7 @@ fallback runs. A single uploaded scan is OCRed at once (interactive).
 ### 10.4 Schedules (beat)
 
 `resume_pending` every 60 s (blobs in `new`/`failed` with attempts left); `scan_libraries` every
-`OPENPAPERS_SCAN_INTERVAL_S` (900); `poll_mail` every 300 s (phase 2); `purge_trash` daily (30 days); `prune_audit`
+`OPENPAPERS_SCAN_INTERVAL_S` (900); `poll_mail` every 300 s (phase 2); `purge_trash` daily (30 days; originals only when `purge_originals` is on, §8); `prune_audit`
 daily; `expire_links` hourly; `resize_vector_index` daily (Q-resize, §9); `pg_dump` nightly (phase 2). The library backfill is paced
 (`OPENPAPERS_BACKFILL_DOCS_PER_HOUR`, 600) and runs at idle priority.
 
@@ -407,8 +419,10 @@ daily; `expire_links` hourly; `resize_vector_index` daily (Q-resize, §9); `pg_d
 exit codes `0` ok, `2` bad arguments, `3` input refused (encrypted, too big, bomb: `{"refused": "<code>"}`), `4` limit
 hit (time, memory), `5` internal. Commands: `store --input <path>` → `{sha256, size, mime, kind, existed}`;
 `analyze --sha256 <hex> --recipe <n> [--source view]` → `{pages:[{n, w_pt, h_pt, rotation, has_text, chars}],
-derived:[...], phash}`; `mail --sha256` → `{headers, body_html_path, attachments:[{sha256, filename, mime}]}`;
-`scan --root <dir> --manifest <file>` → NDJSON `{rel_path, size, mtime, sha256|null, change}`; `verify --sha256`;
+derived:[...], phash, minhash}`; `mail --sha256` → `{headers, body_html_path, attachments:[{sha256, filename, mime}]}`;
+`sheet --sha256 <hex> --recipe <n>` → `{derived}` (writes `sheet.json`: `{sheets:[{name, rows, total_rows, total_columns}]}`);
+`scan --root <dir> --manifest <file> [--include pdf,txt]` → NDJSON `{rel_path, size, mtime, sha256|null, change}` (with
+`--include`, other files are neither read nor listed); `verify --sha256`;
 `schema` (prints every output's JSON Schema to `contracts/engine/`); `version`. Python models are generated from the
 schemas (`datamodel-code-generator`, pinned) and a hook checks both are current (`engine-schema-current`).
 
@@ -453,9 +467,22 @@ chunk.
 
 ### 12.2 Candidates (repository `repos/search.py`, each query with a plan test)
 
-- **Q-lex:** `websearch_to_tsquery('english', :q)` (quoted phrases work), `ts_rank_cd(search, q, 32)`, joined
-  `chunk → document (current_blob_id = chunk.blob_id, deleted_at IS NULL) → doc_reader (person_id = :me)`, filters
-  (tag, kind, owner, date, document), `LIMIT 200`.
+- **Q-lex (plain words):** BM25 top k from `ix_chunk_bm25` (pg_textsearch) alone, in a subquery with its own limit:
+  `ORDER BY (heading || ' ' || text) <@> to_bm25query(:q, 'ix_chunk_bm25') LIMIT :reach` (reach 2 000, then 16 000,
+  then 128 000 while fewer than 200 rows are readable and the last widening found more), then joined `→ document
+  (current_blob_id = blob_id, deleted_at IS NULL) → doc_reader (person_id = :me)`, filters (tag, kind, owner, date,
+  document), ordered by (score, chunk id, document id), `LIMIT 200`. Measured at 2 M chunks (2026-12-24): p95 152 ms
+  for one word, 142 ms for two, from up to 20 s with PostgreSQL FTS. What did not work, measured: the word filter
+  `@@` inside the ranked scan parses each chunk's text again (0.4 s for 2 000 chunks); the joins in the same query
+  let the planner start from the readable documents (55 s for two words); a CTE instead of the subquery makes
+  PostgreSQL compute the score again per chunk instead of taking the index's (0.4 s against 9 ms). Plain words
+  match any of the words, those with all of them ranked first. Heading and text are one BM25 field (no field
+  weights in BM25; the heading's former weight A is gone). Run with `plan_cache_mode=force_custom_plan` and
+  `default_text_search_config=english`.
+- **Q-lex-exact (web search operators: a quoted phrase, `-word`, `or`):** the matches of `search @@
+  websearch_to_tsquery('english', :q)` from `ix_chunk_search` (GIN) in a MATERIALIZED CTE, joined to the readable
+  documents, the newest 10 000 ranked by `ts_rank_cd`, `LIMIT 200`, with `work_mem` 64 MB so the bitmap stays exact.
+  77 ms median for a phrase at 2 M chunks.
 - **Q-vec:** query vector (cached in Redis 1 h by hash), `ORDER BY embedding <=> :v LIMIT 200`, same joins and filters;
   VectorChord prefilter and probes per its 1.5 docs (as OpenSuite's lane read them).
 - Statement timeout 2 s.
@@ -494,10 +521,13 @@ The audit log records which documents were cited, never the question.
 
 ## 13. Web UI and viewer (SvelteKit 3, `frontend/`)
 
-**Look and setup are OpenSuite's** (copy with provenance headers, then adapt): `app.css` tokens (dark, `--glass`,
-`--glass-strong`, `--edge`, `--accent`, and `--docs` as this app's accent), `Backdrop.svelte` (time-of-day painted
-background), frosted glass panels with `backdrop-filter: blur(16px)`, Inter via `@fontsource/inter`, `@lucide/svelte`
-icons, `PortalShell`-style header, 430 px one column with ≥ 44 px targets and 1440 px grid, `prefers-reduced-motion`,
+**Look: an app of the suite, like OpenAudio** (changed 2026-12-23; the portal's look with `Backdrop.svelte` and
+glass panels is for the suite's front page only). Tailwind 4 with OpenAudio's `app.css` tokens (surfaces, lines,
+fg-1..3, accent, status colours, radii, the caption..h1 type scale), Inter and JetBrains Mono via
+`@fontsource-variable`, `@lucide/svelte` icons through `ui/Icon.svelte`, OpenAudio's shell (`shell/AppSidebar.svelte`,
+`AboutDialog.svelte`, `navEntries.ts`), `ui/` pieces (PageShell, PageHeader, EmptyState, ErrorState, Tabs,
+Segmented, FilePicker) and `designRules.scan.test.ts`, each copied file with a provenance header. Setup stays
+OpenSuite's: 430 px one column with ≥ 44 px targets and 1440 px grid, `prefers-reduced-motion`,
 same eslint/prettier/svelte-check/knip/vitest config, all API calls server side (`$lib/server/api.ts`), types only from
 `$lib/api/schema.d.ts`. No component library.
 
@@ -542,6 +572,7 @@ chunks. Every page tested at 1440 × 900 and 430 × 932 with screenshots.
 | `GET/POST/PATCH/DELETE /v1/tags`, `/v1/tag-rules` | session | |
 | `GET/POST/PATCH /v1/sources`, `POST /v1/sources/{id}/scan` | admin | |
 | `GET /v1/status` | session | pipeline counts, failures, waiting |
+| `GET /v1/household-settings`, `PUT` | session; `PUT` admin | `{purge_originals}`; everybody reads it because the trash page says what is removed |
 | `GET /v1/suite/assets?updated_since=&cursor=&limit=`, `GET /v1/suite/assets/{id}`, `GET /v1/suite/assets/{id}/thumbnail`, `GET /v1/suite/deleted?since=&cursor=&limit=` | service token, scope `suite:feed` | §16 |
 | `GET /v1/service/whoami` | any live service token | the `service-access.md` §4.4 shape |
 | `GET /metrics` | loopback only | prometheus |
@@ -576,7 +607,7 @@ recomputes `doc_reader` and **revokes the document's open links when visibility 
   refused.
 - "Sign out" goes to the gate's sign-out (`OPENPAPERS_SIGNOUT_URL`). Way back in: `OPENPAPERS_AUTH=local`, then the
   admin's local password on the loopback port.
-- `web` joins `homelab_gate`, binds loopback, and the app refuses to start in `gate` mode when `OPENPAPERS_BIND` is not
+- `web` joins `gate_openpapers`, binds loopback, and the app refuses to start in `gate` mode when `OPENPAPERS_BIND` is not
   loopback. Gate entry: `papers.home.example`, headers + gate secret, Family only (sign-in plan D5; the Kids rules of
   §15.1 apply if the owner later admits them), bypass for `^/s/` (D10). Secrets are files; never read by agents.
 

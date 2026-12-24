@@ -79,6 +79,19 @@ def test_the_rotated_page_is_stored_rotated() -> None:
     document.close()
 
 
+def test_both_rotated_pages_draw_their_text_on_the_page() -> None:
+    document = pdfium.PdfDocument(DOCS / "rotated.pdf")
+
+    for page in document:
+        # Characters and the page box are both in the unrotated page's own space.
+        _, _, width, height = page.get_mediabox()
+        text = page.get_textpage()
+        boxes = [text.get_charbox(n) for n in range(text.count_chars())]
+        assert boxes
+        assert all(0 <= x0 <= x1 <= width and 0 <= y0 <= y1 <= height for x0, y0, x1, y1 in boxes)
+    document.close()
+
+
 def test_the_mail_has_a_picture_an_attachment_and_a_script() -> None:
     message = email.message_from_bytes((DOCS / "mail.eml").read_bytes(), policy=default)
 

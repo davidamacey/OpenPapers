@@ -38,7 +38,7 @@ CONFIGURATION = ROOT / "docs-site/docs/reference/configuration.md"
 API = ROOT / "docs-site/docs/reference/api.md"
 ENV_EXAMPLE = ROOT / ".env.example"
 # The files that read .env.
-COMPOSE_FILES = (ROOT / "docker-compose.yaml",)
+COMPOSE_FILES = (ROOT / "docker-compose.yaml", ROOT / "compose/gpu-lease.yaml")
 CONTRACT = ROOT / "contracts/openapi.json"
 PREFIX = "OPENPAPERS_"
 METHODS = ("get", "post", "put", "patch", "delete")
@@ -124,7 +124,7 @@ def type_name(annotation: Any) -> str:
         return type_name(typing.get_args(annotation)[0])
     if origin is typing.Literal:
         return " or ".join(f"`{value}`" for value in typing.get_args(annotation))
-    if origin is tuple:
+    if origin in (tuple, list):
         return "comma-separated list"
     if origin in (types.UnionType, typing.Union):
         return type_name(typing.get_args(annotation)[0])
@@ -144,7 +144,7 @@ def default_text(field: FieldInfo) -> str:
     value = field.get_default(call_default_factory=True)
     if isinstance(value, bool):
         return str(value).lower()
-    if isinstance(value, tuple):
+    if isinstance(value, (tuple, list)):
         return ",".join(str(item) for item in value)
     if isinstance(value, float) and value.is_integer():
         return str(int(value))

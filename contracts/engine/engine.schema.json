@@ -1,0 +1,644 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EngineContract",
+  "description": "One property per document, so that one schema file holds every type.",
+  "type": "object",
+  "properties": {
+    "analyze": {
+      "description": "`analyze`.",
+      "$ref": "#/$defs/AnalyzeOutput"
+    },
+    "geometry": {
+      "description": "`geometry.json.zst`.",
+      "$ref": "#/$defs/Geometry"
+    },
+    "limit_hit": {
+      "description": "Exit code 4.",
+      "$ref": "#/$defs/LimitHit"
+    },
+    "mail": {
+      "description": "`mail`.",
+      "$ref": "#/$defs/MailOutput"
+    },
+    "refusal": {
+      "description": "Exit code 3.",
+      "$ref": "#/$defs/Refusal"
+    },
+    "scan": {
+      "description": "One line of `scan`.",
+      "$ref": "#/$defs/ScanEntry"
+    },
+    "sheet": {
+      "description": "`sheet`.",
+      "$ref": "#/$defs/SheetOutput"
+    },
+    "sheet_grid": {
+      "description": "`sheet.json`.",
+      "$ref": "#/$defs/SheetGrid"
+    },
+    "store": {
+      "description": "`store`.",
+      "$ref": "#/$defs/StoreOutput"
+    },
+    "verify": {
+      "description": "`verify`.",
+      "$ref": "#/$defs/VerifyOutput"
+    },
+    "version": {
+      "description": "`version`.",
+      "$ref": "#/$defs/VersionOutput"
+    }
+  },
+  "required": [
+    "store",
+    "analyze",
+    "mail",
+    "sheet",
+    "sheet_grid",
+    "scan",
+    "verify",
+    "version",
+    "refusal",
+    "limit_hit",
+    "geometry"
+  ],
+  "$defs": {
+    "AnalyzeOutput": {
+      "description": "`analyze`: the pages and the files written beside them.",
+      "type": "object",
+      "properties": {
+        "derived": {
+          "description": "The files written, relative to the store.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "minhash": {
+          "description": "`MinHash` of the text's word 5-shingles, for finding newer versions; none without text. The\nshare of equal slots of two signatures estimates how alike the texts are.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxItems": 128,
+          "minItems": 128
+        },
+        "pages": {
+          "description": "The pages; empty when the content has none of its own (office, e-mail, text).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageSummary"
+          }
+        },
+        "phash": {
+          "description": "Perceptual hash of the first page, for near-duplicate scans.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      },
+      "required": [
+        "pages",
+        "derived",
+        "phash",
+        "minhash"
+      ]
+    },
+    "Attachment": {
+      "description": "One attached file, already in the store.",
+      "type": "object",
+      "properties": {
+        "filename": {
+          "description": "The name the message gives it, without any folder.",
+          "type": "string"
+        },
+        "mime": {
+          "description": "Media type, decided from the bytes.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the content.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "filename",
+        "mime"
+      ]
+    },
+    "Change": {
+      "description": "How a file of a library differs from the manifest: `new` is not in it, `modified` has another\nsize or modification time, `unchanged` has both as before, `removed` is no longer on disk.",
+      "type": "string",
+      "enum": [
+        "new",
+        "modified",
+        "unchanged",
+        "removed"
+      ]
+    },
+    "Geometry": {
+      "description": "The content of `geometry.json.zst`: zstd-compressed JSON.",
+      "type": "object",
+      "properties": {
+        "pages": {
+          "description": "The pages in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GeometryPage"
+          }
+        }
+      },
+      "required": [
+        "pages"
+      ]
+    },
+    "GeometryPage": {
+      "description": "One page of `geometry.json.zst`.",
+      "type": "object",
+      "properties": {
+        "h_pt": {
+          "description": "Height as displayed, in points.",
+          "type": "number",
+          "format": "float"
+        },
+        "lines": {
+          "description": "The lines.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Line"
+          }
+        },
+        "n": {
+          "description": "Page number, from 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rotation": {
+          "description": "Stored rotation in degrees clockwise.",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "w_pt": {
+          "description": "Width as displayed, in points.",
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "n",
+        "w_pt",
+        "h_pt",
+        "rotation",
+        "lines"
+      ]
+    },
+    "Kind": {
+      "description": "What a blob is, as the database column `blob.kind` stores it: a PDF, a raster image, an office\ndocument (also RTF and `OpenDocument`), an e-mail message, text (also Markdown and HTML) or\nanything else.",
+      "type": "string",
+      "enum": [
+        "pdf",
+        "image",
+        "office",
+        "email",
+        "text",
+        "other"
+      ]
+    },
+    "LimitHit": {
+      "description": "Exit code 4.",
+      "type": "object",
+      "properties": {
+        "limit": {
+          "description": "Which limit.",
+          "$ref": "#/$defs/LimitKind"
+        }
+      },
+      "required": [
+        "limit"
+      ]
+    },
+    "LimitKind": {
+      "description": "Which limit of one call was hit (exit code 4).",
+      "type": "string",
+      "enum": [
+        "time",
+        "memory"
+      ]
+    },
+    "Line": {
+      "description": "One line of `geometry.json.zst`, in reading order.",
+      "type": "object",
+      "properties": {
+        "b": {
+          "description": "The box around the words.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "t": {
+          "description": "The words joined by single spaces.",
+          "type": "string"
+        },
+        "words": {
+          "description": "The words.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Word"
+          }
+        }
+      },
+      "required": [
+        "t",
+        "b",
+        "words"
+      ]
+    },
+    "MailHeaders": {
+      "description": "The header lines of an e-mail.",
+      "type": "object",
+      "properties": {
+        "cc": {
+          "description": "The copy recipients.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "date": {
+          "description": "The date in RFC 3339.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "description": "The sender, as `Name <address>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message_id": {
+          "description": "The `Message-ID` without angle brackets.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "description": "The subject.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "The recipients.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "cc",
+        "subject",
+        "date",
+        "message_id"
+      ]
+    },
+    "MailOutput": {
+      "description": "`mail`: the message taken apart.",
+      "type": "object",
+      "properties": {
+        "attachments": {
+          "description": "The attached files.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          }
+        },
+        "body_html_path": {
+          "description": "The body as HTML, relative to the store; inline images are data URLs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "headers": {
+          "description": "Header lines.",
+          "$ref": "#/$defs/MailHeaders"
+        }
+      },
+      "required": [
+        "headers",
+        "body_html_path",
+        "attachments"
+      ]
+    },
+    "PageSummary": {
+      "description": "One page in the answer of `analyze`.",
+      "type": "object",
+      "properties": {
+        "chars": {
+          "description": "Number of characters other than white space.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "h_pt": {
+          "description": "Height of the page as displayed, in points (pixels for an image).",
+          "type": "number",
+          "format": "float"
+        },
+        "has_text": {
+          "description": "Whether the page has any text.",
+          "type": "boolean"
+        },
+        "n": {
+          "description": "Page number, from 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rotation": {
+          "description": "Stored rotation in degrees clockwise: 0, 90, 180 or 270.",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "w_pt": {
+          "description": "Width of the page as displayed, in points (pixels for an image).",
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "n",
+        "w_pt",
+        "h_pt",
+        "rotation",
+        "has_text",
+        "chars"
+      ]
+    },
+    "Refusal": {
+      "description": "Exit code 3.",
+      "type": "object",
+      "properties": {
+        "refused": {
+          "description": "Why.",
+          "$ref": "#/$defs/RefusalCode"
+        }
+      },
+      "required": [
+        "refused"
+      ]
+    },
+    "RefusalCode": {
+      "description": "Why an input is refused (exit code 3): protected by a password; above the size or pixel limit;\nmore pages than the limit; a container that expands far beyond its size; a file that ends before\nits format says it may; a file that cannot be parsed; an e-mail above the attachment limit;\nmessages attached inside messages deeper than the limit.",
+      "type": "string",
+      "enum": [
+        "encrypted",
+        "too_large",
+        "too_many_pages",
+        "bomb",
+        "truncated",
+        "unreadable",
+        "too_many_attachments",
+        "attachment_depth"
+      ]
+    },
+    "ScanEntry": {
+      "description": "`scan`: one line of NDJSON. With `--include <ext,ext,...>` only files with those extensions are\nread and listed, and only such files of the manifest can be reported as removed.",
+      "type": "object",
+      "properties": {
+        "change": {
+          "description": "What changed.",
+          "$ref": "#/$defs/Change"
+        },
+        "mtime": {
+          "description": "Modification time in whole seconds since 1970 (for a removed file, the manifest's).",
+          "type": "integer",
+          "format": "int64"
+        },
+        "rel_path": {
+          "description": "Path below the scanned folder, `/` separated.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256: computed for new and modified files, the manifest's for unchanged ones, none for\nremoved ones and for files that could not be read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Size in bytes (for a removed file, the manifest's).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "rel_path",
+        "size",
+        "mtime",
+        "sha256",
+        "change"
+      ]
+    },
+    "Sheet": {
+      "description": "One sheet of a workbook, cut to what the viewer draws.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "rows": {
+          "description": "The cells' texts, row by row from the first; a row ends at its last cell with text.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "total_columns": {
+          "description": "Columns the file's sheet has, likewise.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "total_rows": {
+          "description": "Rows the file's sheet has, up to its last cell with text.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "rows",
+        "total_rows",
+        "total_columns"
+      ]
+    },
+    "SheetGrid": {
+      "description": "The content of `sheet.json`: a workbook's sheets in order.",
+      "type": "object",
+      "properties": {
+        "sheets": {
+          "description": "The sheets that hold cells.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sheet"
+          }
+        }
+      },
+      "required": [
+        "sheets"
+      ]
+    },
+    "SheetOutput": {
+      "description": "`sheet`: the grid is written.",
+      "type": "object",
+      "properties": {
+        "derived": {
+          "description": "The files written, relative to the store.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "derived"
+      ]
+    },
+    "StoreOutput": {
+      "description": "`store`: the file is in the store.",
+      "type": "object",
+      "properties": {
+        "existed": {
+          "description": "Whether the store already held this content.",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "Kind of content.",
+          "$ref": "#/$defs/Kind"
+        },
+        "mime": {
+          "description": "Media type, decided from the bytes.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the content, lower-case hex.",
+          "type": "string"
+        },
+        "size": {
+          "description": "Size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sha256",
+        "size",
+        "mime",
+        "kind",
+        "existed"
+      ]
+    },
+    "VerifyOutput": {
+      "description": "`verify`: whether a blob still has the content its name says.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "description": "Whether its content matches its name.",
+          "type": "boolean"
+        },
+        "present": {
+          "description": "Whether the store holds it.",
+          "type": "boolean"
+        },
+        "sha256": {
+          "description": "The blob asked about.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "present",
+        "ok"
+      ]
+    },
+    "VersionOutput": {
+      "description": "`version`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The program.",
+          "type": "string"
+        },
+        "pdfium": {
+          "description": "The `PDFium` build it is made for.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "pdfium"
+      ]
+    },
+    "Word": {
+      "description": "One word of `geometry.json.zst`.",
+      "type": "object",
+      "properties": {
+        "b": {
+          "description": "The box.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "t": {
+          "description": "The text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "t",
+        "b"
+      ]
+    }
+  }
+}

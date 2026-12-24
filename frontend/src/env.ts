@@ -4,5 +4,9 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 const optional = (value: string | undefined) => value;
 
 export const variables = defineEnvVars({
-  OPENPAPERS_API_URL: { schema: optional, description: 'Where the API answers.' }
+  OPENPAPERS_API_URL: { schema: optional, description: 'Where the API answers.' },
+  OPENPAPERS_SIGNOUT_URL: {
+    schema: optional,
+    description: "Behind the gate, where Sign out leads: the gate's own sign-out."
+  }
 });

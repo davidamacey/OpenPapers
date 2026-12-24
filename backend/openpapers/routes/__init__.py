@@ -7,8 +7,11 @@ from fastapi import APIRouter
 from . import (
     ask,
     documents,
+    duplicates,
     files,
+    household,
     links,
+    page_text,
     pages,
     public,
     search,
@@ -22,23 +25,23 @@ from . import (
     uploads,
 )
 
-ROUTERS: tuple[APIRouter, ...] = tuple(
-    module.router
-    for module in (
-        status,
-        session,
-        uploads,
-        documents,
-        files,
-        pages,
-        shares,
-        search,
-        ask,
-        links,
-        public,
-        tags,
-        sources,
-        suite,
-        service,
-    )
+ROUTERS: tuple[APIRouter, ...] = (
+    status.router,
+    session.router,
+    uploads.router,
+    documents.router,
+    files.router,
+    pages.router,
+    page_text.router,
+    shares.router,
+    search.router,
+    ask.router,
+    links.router,
+    public.router,
+    tags.router,
+    duplicates.router,
+    sources.router,
+    household.router,
+    suite.router,
+    service.router,
 )

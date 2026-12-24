@@ -1,0 +1,138 @@
+// TODO-contract: contracts/openapi.json does not describe these shapes on this branch. The first
+// group mirrors the Pydantic models of the API and search lanes name for name, so each becomes
+// components['schemas'][...] at merge. The second group has no model anywhere yet.
+import type { Box } from '#lib/viewer/boxes.ts';
+import type { components } from './schema';
+
+type Schema = components['schemas'];
+export type TagList = Schema['TagList'];
+export type Tag = Schema['Tag'];
+export type YearList = Schema['YearList'];
+export type Duplicate = Schema['Duplicate'];
+export type DuplicateList = Schema['DuplicateList'];
+export type Activity = Schema['Activity'];
+export type ActivityList = Schema['ActivityList'];
+export type GuestDocument = Schema['GuestDocument'];
+export type LinkCreated = Schema['LinkCreated'];
+export type LinkList = Schema['LinkList'];
+export type LinkSession = Schema['LinkSession'];
+export type Version = Schema['Version'];
+export type VersionList = Schema['VersionList'];
+
+export type Visibility = 'private' | 'family' | 'household';
+export type BlobKind = 'pdf' | 'image' | 'office' | 'email' | 'text' | 'other';
+export type BlobState = 'new' | 'processing' | 'ready' | 'failed';
+export type Scope = 'mine' | 'shared' | 'family' | 'all';
+type Role = 'admin' | 'member' | 'child';
+export type Permission = 'view' | 'edit';
+export type TeamKey = 'family' | 'kids';
+export type Stage =
+  'store' | 'analyze' | 'convert' | 'ocr' | 'layout' | 'chunk' | 'embed' | 'classify';
+export type StageState = 'queued' | 'running' | 'done' | 'failed' | 'skipped' | 'waiting_gpu';
+export type AskErrorCode = 'llm_unavailable' | 'ask_disabled' | 'no_results' | 'not_ready';
+
+export type Refusal = { code: string; message: string };
+
+type PersonRef = { id: string; name: string };
+
+export type Me = {
+  id: string;
+  name: string;
+  email: string | null;
+  role: Role;
+  ask_enabled: boolean;
+};
+
+export type DocumentCard = {
+  id: string;
+  title: string;
+  kind: BlobKind;
+  state: BlobState;
+  page_count: number | null;
+  visibility: Visibility;
+  doc_date: string | null;
+  added_at: string;
+  owner: PersonRef;
+  mine: boolean;
+};
+
+export type DocumentList = { items: DocumentCard[]; next_cursor: string | null };
+
+export type DocumentDetail = DocumentCard & {
+  mime: string;
+  size_bytes: number;
+  filename: string;
+  updated_at: string;
+  revision: number;
+  sensitive: boolean;
+  can_edit: boolean;
+  can_manage: boolean;
+  has_sheet: boolean;
+};
+
+export type PageInfo = {
+  page_no: number;
+  width_pt: number;
+  height_pt: number;
+  rotation: number;
+};
+
+export type PageList = { items: PageInfo[]; next_cursor: string | null };
+
+export type DocumentEvent = {
+  state: BlobState;
+  stages: { stage: Stage; state: StageState; error_code: string | null }[];
+};
+
+export type ShareList = {
+  items: { person: PersonRef | null; team: TeamKey | null; permission: Permission }[];
+  people: PersonRef[];
+};
+
+type DocumentRef = { id: string; title: string; kind: BlobKind };
+
+export type SearchHit = {
+  document: DocumentRef;
+  page: number;
+  chunk: string;
+  boxes: Box[];
+  snippet: string;
+  marks: [number, number][];
+  score: number;
+};
+
+type FacetValue = { value: string; label: string; count: number };
+
+export type SearchOut = {
+  hits: SearchHit[];
+  facets: { kind: FacetValue[]; tag: FacetValue[]; year: FacetValue[]; owner: FacetValue[] };
+  next_cursor: string | null;
+};
+
+type Offered = { n: number; document: DocumentRef; page: number; chunk: string };
+
+/** A passage given to the model; its boxes arrive as the answer cites it. */
+export type AskSource = Offered & { boxes: Box[] };
+
+export type AskEvent =
+  | { type: 'citations'; citations: Offered[] }
+  | { type: 'delta'; text: string }
+  | { type: 'cite'; n: number; document: string; page: number; boxes: Box[] }
+  | { type: 'done' }
+  | { type: 'error'; code: AskErrorCode };
+
+// No model in any lane yet: guesses to be settled with the API lane.
+
+export type ChunkAnchor = { elements: { page: number; box: Box }[] };
+
+export type Email = {
+  headers: { label: string; value: string }[];
+  body_text: string;
+  body_html: string | null;
+  attachments: { id: string; filename: string }[];
+};
+
+export type Status = Schema['Status'];
+export type Source = Schema['Source'];
+export type SourceList = Schema['SourceList'];
+export type HouseholdSettings = Schema['HouseholdSettings'];

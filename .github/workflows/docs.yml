@@ -1,5 +1,5 @@
 # Provenance: copied from OpenSuite's .github/workflows/docs.yml (commit 4752f1a).
-# Builds docs-site/ on a pull request or a push to any branch that touches it: the docs-site-build
+# Builds docs-site/ on a pull request or a push to main or int/** that touches it: the docs-site-build
 # hook does not build in CI, so this workflow is the check there. Publishing to GitHub Pages
 # is off until the owner switches it on: the deploy job needs the repository variable
 # DOCS_DEPLOY set to "true".
@@ -15,8 +15,9 @@ name: docs
 
 on:
   push:
-    # Every branch, no tags: path filters are not applied to a tag push.
-    branches: ["**"]
+    # The branches work lands on, no tags (path filters are not applied to a tag push). A pull
+    # request runs on its own trigger, so a branch push is not built twice.
+    branches: [main, "int/**"]
     paths:
       - "docs-site/**"
       - ".github/workflows/docs.yml"

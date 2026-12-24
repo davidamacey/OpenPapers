@@ -8,5 +8,16 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+fast_image_resize = { workspace = true }
+image = { workspace = true, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+image_hasher = { workspace = true }
+libheif-rs = { workspace = true, features = ["v1_17"] }
+papers_core = { workspace = true }
+turbojpeg = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
 [lints]
 workspace = true

@@ -1,58 +1,47 @@
+<!-- Provenance: the shell is OpenAudio's frontend/src/routes/+layout.svelte. -->
 <script lang="ts">
-  import Files from '@lucide/svelte/icons/files';
-  import '@fontsource/inter/latin-400.css';
-  import '@fontsource/inter/latin-500.css';
-  import '@fontsource/inter/latin-600.css';
-  import '@fontsource/inter/latin-700.css';
-  import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import Backdrop from '#lib/components/Backdrop.svelte';
-  import { periodOf, type Period } from '#lib/words.ts';
+  import Announcer from '#lib/components/Announcer.svelte';
+  import AppSidebar from '#lib/components/shell/AppSidebar.svelte';
+  import { pending } from '#lib/library/pending.svelte.ts';
   import '../app.css';
 
-  let { children } = $props();
+  let { data, children } = $props();
 
-  // The clock is the visitor's: it is only read in the browser.
-  let period = $state<Period | null>(null);
+  // A file dropped anywhere goes to the upload page.
+  const takes = (event: DragEvent) =>
+    Boolean(data.me) && Boolean(event.dataTransfer?.types.includes('Files'));
 
-  onMount(() => {
-    const read = () => (period = periodOf(new Date()));
-    read();
-    const clock = setInterval(read, 60_000);
-    return () => clearInterval(clock);
-  });
+  function over(event: DragEvent): void {
+    if (takes(event)) event.preventDefault();
+  }
+
+  async function drop(event: DragEvent): Promise<void> {
+    if (!takes(event)) return;
+    event.preventDefault();
+    pending.push(...(event.dataTransfer?.files ?? []));
+    await goto(resolve('/upload'));
+  }
 </script>
 
-<Backdrop {period} />
+<svelte:window ondragover={over} ondrop={drop} />
 
-<header>
-  <a class="brand" href={resolve('/')}>
-    <Files size={20} aria-hidden="true" />
-    OpenPapers
-  </a>
-</header>
+<a
+  href="#main"
+  class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-surface-3 focus:px-3 focus:py-2"
+>
+  Skip to content
+</a>
+<div class="min-h-dvh md:flex">
+  {#if data.me && !data.guest}
+    <AppSidebar />
+  {/if}
+  <div class="min-w-0 flex-1">
+    <main id="main" tabindex="-1">
+      {@render children()}
+    </main>
+  </div>
+</div>
 
-{@render children()}
-
-<style>
-  header {
-    max-width: 75rem;
-    margin: 0 auto;
-    padding: 1rem 1rem 0;
-  }
-
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding: 0 1rem;
-    background: var(--glass-strong);
-    border: 1px solid var(--edge);
-    border-radius: 999px;
-    backdrop-filter: blur(16px);
-    color: var(--text);
-    font-weight: 600;
-    text-decoration: none;
-  }
-</style>
+<Announcer />

@@ -22,7 +22,7 @@ services:
     command:
       - postgres
       - -c
-      - shared_preload_libraries=vchord
+      - shared_preload_libraries=vchord,pg_textsearch
       - -c
       - shared_buffers=1GB
       - -c
@@ -41,8 +41,9 @@ services:
       POSTGRES_DB: openpapers_test
     ports: ["127.0.0.1:5875:5432"]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
-    # Two million chunks with vectors and indexes fit; tmpfs pages count against mem_limit.
-    tmpfs: ["/tmp", "/var/run/postgresql", "/var/lib/postgresql:size=24g"]
+    # Two million chunks with vectors and indexes fit; tmpfs pages count against mem_limit. A small
+    # host (CI) sets smaller sizes and seeds fewer chunks (OPENPAPERS_TEST_SEARCH_CHUNKS).
+    tmpfs: ["/tmp", "/var/run/postgresql", "/var/lib/postgresql:size=${OPENPAPERS_TEST_DB_DISK:-24g}"]
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "openpapers", "-d", "openpapers_test"]
       interval: 5s
@@ -51,7 +52,7 @@ services:
       start_interval: 1s
       retries: 5
     shm_size: 2g
-    mem_limit: 32g
+    mem_limit: ${OPENPAPERS_TEST_DB_MEMORY:-32g}
     # Docker refuses more CPUs than the host has: a small host (CI) sets its own count.
     cpus: ${OPENPAPERS_TEST_DB_CPUS:-8}
     pids_limit: 512

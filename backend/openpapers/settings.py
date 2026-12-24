@@ -8,12 +8,13 @@ an optional service is switched off.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
     NestedSecretsSettingsSource,
+    NoDecode,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
 )
@@ -35,7 +36,9 @@ class Settings(BaseSettings):
     # Files and addresses
     store_dir: Path
     libraries_config: Path = Path("config/libraries.yaml")
+    mail_config: Path = Path("config/mail.yaml")
     bind: str = "127.0.0.1"
+    hearth_network: str = "run_openwebui_oi_net"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     # Database and queue
@@ -62,6 +65,8 @@ class Settings(BaseSettings):
     # Processing
     max_upload_mb: int = Field(default=512, ge=1)
     max_pages: int = Field(default=3000, ge=1)
+    # Celery's --concurrency: documents the worker processes at once.
+    worker_cpus: int = Field(default=6, ge=1, le=64)
     engine_timeout_s: int = Field(default=300, ge=1)
     engine_memory_mb: int = Field(default=2048, ge=128)
     gotenberg_url: str = "http://gotenberg:3000"
@@ -72,12 +77,23 @@ class Settings(BaseSettings):
     ocr_engine: Literal["tesseract", "openprocessor"] = "tesseract"
     openprocessor_url: str = "http://openprocessor-api:4603"
     op_inference_key: SecretStr | None = None
+    # The cards OpenProcessor runs OCR on, as ``gpu_lease.py status`` numbers them (a comma list).
+    # Not card 0 by default: Docling and Glimmer hold it.
+    openprocessor_gpus: Annotated[list[int], NoDecode] = Field(default=[1, 2], min_length=1)
     ocr_max_wait_h: float = Field(default=12.0, ge=0)
     gpu_lease_status_cmd: str = ""
+    # How a date like 03/04/2025 in a document is read.
+    date_order: Literal["MDY", "DMY"] = "MDY"
     scan_interval_s: int = Field(default=900, ge=60)
     backfill_docs_per_hour: int = Field(default=600, ge=1)
 
     # Embeddings, search and Ask
+    embed_backend: Literal["fastembed", "http"] = "fastembed"
+    rerank_backend: Literal["off", "fastembed", "http"] = "off"
+    # A local OpenAI-compatible model server; empty: off.
+    local_llm_url: str = ""
+    local_llm_model: str = ""
+    facts_llm: bool = False
     embed_model: str = "BAAI/bge-small-en-v1.5"
     embed_revision: str = ""
     models_dir: Path = Path("/mnt/nas/ai/models/opensuite")
@@ -90,6 +106,14 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     ask_max_chunks: int = Field(default=10, ge=1, le=50)
     ask_concurrency: int = Field(default=2, ge=1, le=16)
+
+    @field_validator("openprocessor_gpus", mode="before")
+    @classmethod
+    def _comma_list(cls, value: object) -> object:
+        """``1,2`` in the environment (NoDecode keeps it from being read as JSON)."""
+        if isinstance(value, str):
+            return [int(part) for part in value.split(",") if part.strip()]
+        return value
 
     @classmethod
     def settings_customise_sources(

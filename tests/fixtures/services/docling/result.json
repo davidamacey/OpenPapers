@@ -1,0 +1,105 @@
+{
+  "document": {
+    "filename": "document.pdf",
+    "json_content": {
+      "schema_name": "DoclingDocument",
+      "version": "1.13.0",
+      "name": "document",
+      "furniture": {
+        "self_ref": "#/furniture",
+        "children": [],
+        "content_layer": "furniture",
+        "name": "_root_",
+        "label": "unspecified"
+      },
+      "body": {
+        "self_ref": "#/body",
+        "children": [
+          {
+            "$ref": "#/texts/0"
+          },
+          {
+            "$ref": "#/texts/1"
+          }
+        ],
+        "content_layer": "body",
+        "name": "_root_",
+        "label": "unspecified"
+      },
+      "groups": [],
+      "texts": [
+        {
+          "self_ref": "#/texts/0",
+          "parent": {
+            "$ref": "#/body"
+          },
+          "children": [],
+          "content_layer": "body",
+          "label": "paragraph",
+          "prov": [
+            {
+              "page_no": 1,
+              "bbox": {
+                "l": 60.0,
+                "t": 80.0,
+                "r": 300.0,
+                "b": 120.0,
+                "coord_origin": "TOPLEFT"
+              },
+              "charspan": [
+                0,
+                42
+              ]
+            }
+          ],
+          "orig": "Synthetic paragraph measured from the top.",
+          "text": "Synthetic paragraph measured from the top."
+        },
+        {
+          "self_ref": "#/texts/1",
+          "parent": {
+            "$ref": "#/body"
+          },
+          "children": [],
+          "content_layer": "body",
+          "label": "paragraph",
+          "prov": [
+            {
+              "page_no": 1,
+              "bbox": {
+                "l": 60.0,
+                "t": 600.0,
+                "r": 300.0,
+                "b": 560.0,
+                "coord_origin": "BOTTOMLEFT"
+              },
+              "charspan": [
+                0,
+                45
+              ]
+            }
+          ],
+          "orig": "Synthetic paragraph measured from the bottom.",
+          "text": "Synthetic paragraph measured from the bottom."
+        }
+      ],
+      "pictures": [],
+      "tables": [],
+      "key_value_items": [],
+      "form_items": [],
+      "pages": {
+        "1": {
+          "size": {
+            "width": 600.0,
+            "height": 800.0
+          },
+          "page_no": 1
+        }
+      }
+    }
+  },
+  "status": "success",
+  "processing_time": 1.5,
+  "timings": {},
+  "errors": []
+}

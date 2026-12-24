@@ -13,6 +13,8 @@ ruff==0.17.8
 mypy==2.5.0
 types-PyYAML==6.0.12.20261223
 celery-types==0.26.0
+types-dateparser==1.5.0.20261223
+types-regex==2026.12.19.20261222
 pre-commit==4.7.0
 pillow==13.0.0
 # Test documents (scripts/make_fixtures.py, scripts/make_scan_fixtures.py and the spike).

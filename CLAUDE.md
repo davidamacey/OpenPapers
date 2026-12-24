@@ -15,7 +15,7 @@ State: skeleton (phase 0). Only `/healthz` answers; every `/v1` route answers 50
 | Path | What |
 | --- | --- |
 | `backend/openpapers/` | FastAPI API: `settings`, `errors`, `schemas/`, `routes/`, `db/` |
-| `engine/` | Rust workspace (`papers_*` crates, binary `papers-engine`); `papers_spike` is throw-away |
+| `engine/` | Rust workspace (`papers_*` crates, binary `papers-engine`) |
 | `frontend/` | SvelteKit 3 + Svelte 5, adapter-node |
 | `contracts/openapi.json` | Generated contract; `frontend/src/lib/api/schema.d.ts` is generated from it |
 | `tests/` | One folder per tier (`scripts/guards/tiers.toml`); `fixtures/docs/` is synthetic |
